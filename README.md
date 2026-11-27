@@ -51,6 +51,7 @@ Whoever is already holding the tray takes the photos, so the workflow shouldn't 
 |---|---|
 | [`app/`](app/) | Our code (`app/config.py` = shared settings) |
 | [`mobile/`](mobile/) | Expo / React Native app (Android + iOS): `make mobile-install`, copy `mobile/.env.example` to `mobile/.env.local` (your PC's Wi-Fi IP), then `make mobile` and scan the QR code with Expo Go. Photos go to IRIS as FHIR `Binary` + `DocumentReference` |
+| [`docs/ux-mvp-nemocnicni-strava.md`](docs/ux-mvp-nemocnicni-strava.md) | First Czech UX and FastAPI flow proposal for ward staff: scan, before/after photos, component review and clinical handoff |
 | [`submodules/FHIR-AI-Hackathon-Kit`](https://github.com/intersystems-community/FHIR-AI-Hackathon-Kit) | Tutorials, Docker IRIS for Health + FHIR server, sample data |
 | [`submodules/iris-agentic-dev`](https://github.com/intersystems-community/iris-agentic-dev) | MCP server/CLI that lets coding agents work with a live IRIS, plus ObjectScript skills |
 
