@@ -12,10 +12,21 @@ export type PlatePhoto = {
   height: number;
 };
 
+// Identifier system for the code printed on the patient's wristband QR.
+export const WRISTBAND_SYSTEM = 'urn:stoptusinapp:wristband';
+
+export type Patient = {
+  resourceType: 'Patient';
+  id: string;
+  identifier: { system: string; value: string }[];
+  meta?: { versionId?: string; lastUpdated?: string };
+};
+
 export type DocumentReference = {
   resourceType: 'DocumentReference';
   id?: string;
   status: 'current';
+  subject: { reference: string };
   type: { text: string };
   description: string;
   date: string;
@@ -40,12 +51,19 @@ function headers(): Record<string, string> {
   };
 }
 
+function requireBaseUrl() {
+  if (!FHIR_BASE_URL) {
+    throw new Error('EXPO_PUBLIC_FHIR_BASE_URL is not set (see mobile/.env.example)');
+  }
+}
+
 // POST a resource and return it as stored (falls back to reading the Location header).
-async function create<T extends { id?: string }>(resource: object): Promise<T> {
+// `ifNoneExist` makes it a FHIR conditional create: an existing match is returned instead.
+async function create<T extends { id?: string }>(resource: object, ifNoneExist?: string): Promise<T> {
   const type = (resource as { resourceType: string }).resourceType;
   const res = await fetch(`${FHIR_BASE_URL}/${type}`, {
     method: 'POST',
-    headers: headers(),
+    headers: ifNoneExist ? { ...headers(), 'If-None-Exist': ifNoneExist } : headers(),
     body: JSON.stringify(resource),
   });
   const text = await res.text();
@@ -63,10 +81,26 @@ function base64ByteLength(b64: string): number {
   return Math.floor((b64.length * 3) / 4) - padding;
 }
 
-export async function uploadPlatePhoto(photo: PlatePhoto): Promise<DocumentReference> {
-  if (!FHIR_BASE_URL) {
-    throw new Error('EXPO_PUBLIC_FHIR_BASE_URL is not set (see mobile/.env.example)');
-  }
+// Wristband codes are random hex from the wristband page; reject anything else
+// (URLs, product barcodes) before it reaches a FHIR search.
+const WRISTBAND_CODE = /^[A-Za-z0-9._-]{4,128}$/;
+
+export function isWristbandCode(value: string): boolean {
+  return WRISTBAND_CODE.test(value);
+}
+
+// Find the Patient for a wristband code, creating it on first scan.
+export async function getOrCreatePatient(code: string): Promise<Patient> {
+  requireBaseUrl();
+  if (!isWristbandCode(code)) throw new Error(`Not a wristband code: ${code.slice(0, 60)}`);
+  return create<Patient>(
+    { resourceType: 'Patient', identifier: [{ system: WRISTBAND_SYSTEM, value: code }] },
+    `identifier=${encodeURIComponent(`${WRISTBAND_SYSTEM}|${code}`)}`,
+  );
+}
+
+export async function uploadPlatePhoto(photo: PlatePhoto, patientId: string): Promise<DocumentReference> {
+  requireBaseUrl();
 
   // 1. Blob
   const binary = await create<{ id?: string }>({
@@ -81,6 +115,7 @@ export async function uploadPlatePhoto(photo: PlatePhoto): Promise<DocumentRefer
   return create<DocumentReference>({
     resourceType: 'DocumentReference',
     status: 'current',
+    subject: { reference: `Patient/${patientId}` },
     type: { text: 'Plate photo' },
     description: `Plate photo ${photo.width}x${photo.height}`,
     date: now,

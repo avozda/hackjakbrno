@@ -2,7 +2,7 @@ KIT    := submodules/FHIR-AI-Hackathon-Kit
 IAD    := submodules/iris-agentic-dev
 PY     := .venv/bin/python
 
-.PHONY: help setup submodules venv env tools check-llm iris-up iris-down iris-reset iris-shell jupyter data update mobile-install mobile
+.PHONY: help setup submodules venv env tools check-llm iris-up iris-down iris-reset iris-shell jupyter data update mobile-install mobile wristband
 
 help:            ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -67,3 +67,6 @@ mobile:          ## Start the Expo dev server (scan the QR code with Expo Go; ad
 
 update:          ## Pull latest upstream commits for both submodules
 	git submodule update --remote --merge
+
+wristband:       ## Serve the wristband QR page (random patient code per refresh) on http://localhost:8090
+	python3 -m http.server 8090 --bind 0.0.0.0 -d wristband
