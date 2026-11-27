@@ -1,0 +1,35 @@
+# Datasety pro „Kolik toho pacient snědl“
+
+Stav rešerše: 27. 11. 2026. Priorita vychází ze zadání FNUSA: porovnat fotku podnosu před jídlem a po něm, určit snědený podíl **zvlášť po složkách** (zejména maso, příloha, zelenina, polévka) a z nemocniční receptury spočítat přijatou energii a bílkoviny. V prototypu se fotí telefonem; skutečné pacientské fotky mají zůstat na serveru nemocnice.
+
+## Doporučené pořadí
+
+| Priorita | Zdroj | Co obsahuje | Přínos a omezení |
+| --- | --- | --- | --- |
+| **0 — vlastní reference** | FNUSA: [popis dat](../hack-jak-brno-kolik-toho-pacient-snedl/CTI-ME.txt), [párování fotek a receptur](../hack-jak-brno-kolik-toho-pacient-snedl/fotky-parovani.csv), [opravené nutriční hodnoty](../hack-jak-brno-kolik-toho-pacient-snedl/nutricni-hodnoty-receptury-doplnene.csv) | 14 fotek plných podnosů, 244 řádků původních receptur, 555 záznamů surovin, týden jídelníčku pro diety 3, 4 a 9. | **Zdroj českých jídel, plánovaných porcí a živin.** Zatím chybí skutečné fotky vrácených podnosů. Tři fotky se částečně liší od plánu kuchyně. |
+| **1 — hlavní externí dataset** | [FLIC: studie](https://www.mdpi.com/2076-3417/16/11/5465), [data](https://drive.google.com/drive/folders/1IGCjr7y-_zsZfHTsL4CyxdkspTp8Uhnt) | 401 dvojic fotek celého podnosu před/po, segmentační masky, vážení jídla po talířích. | Nejbližší úloze odhadu zbytků. Snímky vznikly z pevné kamery nad podnosem v italské jídelně pro děti. Hmotnost je po talířích, ne vždy po jednotlivých složkách. Autoři ze svého pokusu odhadu hmotnosti vyřadili 111 podnosů se smíchaným hlavním chodem a přílohou. Nemá nutriční hodnoty. |
+| **2 — živiny a zbytky po složkách** | [Food Waste Dataset, AI Service Centre Berlin-Brandenburg](https://huggingface.co/datasets/AI-ServicesBB/food-waste-dataset) | 375 fotek po jídle, vrácené gramy po ingrediencích, hmotnost porce, energie a makroživiny. Licence CC BY 4.0. | Dobré pro návrh výpočtu přijatých živin po složkách. **Nemá vstupní fotky plné porce.** Fotky představují jen 16 různých jídel (12 v trénovací a 4 v testovací sadě), takže 375 snímků není 375 nezávislých příkladů. |
+| **3 — další párové podnosy** | [UNIMIB2015: původní studie](https://boa.unimib.it/handle/10281/88791) | Fotky podnosů před/po a polygonové anotace potravin. | Vhodné pro párování a segmentaci. Chybí fyzicky měřená hmotnost a živiny; aranžované podnosy jsou méně realistické. Původní stránka pro stažení nebyla při rešerši dostupná. [Srovnání ve FLIC](https://www.mdpi.com/2076-3417/16/11/5465). |
+| **4 — kontrola odhadu podílu** | [LeFood-Set](https://data.mendeley.com/datasets/cchsk79jkt/1) | 524 párů před/po z nemocničního prostředí v Indonésii, hmotnost před/po a vizuální skóre zbytku. Licence CC BY 4.0. | Má měřený snědený podíl, ale na snímku je převážně **jeden pokrm** na podložce s mřížkou, nikoli celý podnos. |
+| **5 — doplňková segmentace z telefonu** | [Ferreira et al.: studie](https://www.mdpi.com/2076-3417/15/13/7137), [data Roboflow](https://universe.roboflow.com/project-eyfif/proj3-food-waste-detection) | 175 reálných snímků ze školní jídelny, včetně plných a vrácených talířů, segmentační anotace. Licence datasetu CC BY 4.0. | Blízký způsob focení telefonem. Snímky **netvoří páry téhož jídla** a nemají zvážené zbytky; samy neověří přesnost snědeného podílu. |
+| **6 — plná jídla z telefonu** | [NutritionVerse-Real: studie](https://arxiv.org/abs/2401.08598), [data](https://www.kaggle.com/datasets/nutritionverse/nutritionverse-real) | 889 snímků 251 jídel, 45 druhů potravin, různé úhly telefonu, masky části snímků a nutriční údaje. | Pomůže s rozpoznáním složek při proměnlivém úhlu. Zachycuje pouze plná jídla, nikoli zbytky. |
+| **7 — rozsáhlá data o plných porcích** | [Nutrition5k](https://github.com/google-research-datasets/Nutrition5k) | 5 006 jídel, hmotnosti ingrediencí, energie a makroživiny, videa a snímky RGB-D. Licence Creative Commons Attribution 4.0. | Potenciálně pro odhad plné porce; nevysvětluje vrácené jídlo a snímky vznikly ve speciálním zařízení. Celý archiv má 181,4 GB, lze stáhnout jen vybrané části. |
+| **8 — izolované potraviny** | [ECUSTFD](https://github.com/Liang-yc/ECUSTFD-resized-) | 2 978 snímků 19 typů potravin, hmotnost, objem a energie jednotlivých položek. | Nízký přímý přínos: kontrolované scény, samostatné položky a žádné zbytky. V původním repozitáři jsem nenašel explicitní licenci. |
+| **9 — malý benchmark porcí** | [SimpleFood45: studie](https://arxiv.org/abs/2404.12257), [data](https://lorenz.ecn.purdue.edu/~gvinod/simplefood45/) | 513 snímků 45 potravin z 12 kategorií, hmotnost, objem a energie. | Nízký přímý přínos: jedna položka na kalibrační mřížce, bez zbytků. Archiv má přibližně 1,1 GB; podmínky použití je třeba ověřit. |
+
+„FLIC Dataset Acquisition“ je kapitola o způsobu sběru FLIC, nikoli samostatný dataset. FLIC fotografoval celé podnosy a vážil jednotlivé talíře před jídlem i po něm; páry spojoval kódem. Jeho jednoduchý převod viditelné plochy na hmotnost předpokládá pevnou vzdálenost a úhel kamery. Na fotografie z telefonu FNUSA proto nelze bez vlastního ověření přenést chybu uvedenou ve studii.
+
+## Co použít v prototypu
+
+1. **FNUSA** pro identitu jídla, receptury, nutriční hodnoty a skutečný vzhled českých podnosů. Při párování respektovat položky `na_fotce = navic` a `jine`; plán jídelníčku není vždy přesným obrazem vydané porce.
+2. **FLIC** pro vývoj a test odhadu podílu zbytků na celém podnosu. Zvážená hmotnost je referencí po talířích; smíchané složky vyžadují zvláštní zacházení.
+3. **Food Waste Dataset** pro kontrolu převodu vráceného množství jednotlivých složek na energii a bílkoviny. Při vyhodnocení seskupovat snímky podle `bonid`, aby různé fotografie téhož jídla nepůsobily jako nezávislé vzorky.
+4. **Vlastní ověření ve FNUSA:** pořídit skutečné snímky po jídle, u části podnosů zvážit zbytky po složkách a porovnat chybu odhadu snědeného podílu, kcal a bílkovin s běžným vizuálním odhadem. Syntetické „snědené“ varianty mohou pomoci při vývoji, ale nejsou nezávislým měřením reality.
+
+### Poznámky k použití dat
+
+- Veřejně přístupný soubor automaticky neznamená otevřenou licenci. FLIC zveřejňuje data přes Google Drive, ale v článku jsem nenašel samostatnou licenci datových souborů; před jejich převzetím do distribuovaného trénovacího korpusu ji ověřit. U UNIMIB2015, ECUSTFD a SimpleFood45 také není licence v nalezených primárních zdrojích jasná.
+- V německém Food Waste Datasetu `Gewicht_nachher` podle [popisu autora](https://huggingface.co/datasets/AI-ServicesBB/food-waste-dataset) vyjadřuje **snědenou hmotnost vypočtenou z váhy talíře**, zatímco `Menge_Rückläufer` je zvlášť seškrábnutý a zvážený zbytek po ingrediencích. Nejde o dvě zaměnitelná měření.
+- Předpověď kcal a bílkovin musí vznikat součtem **po složkách**. Stejný celkový podíl snědeného jídla může znamenat jiný příjem bílkovin, když pacient nechá maso a sní přílohu.
+
+Základní srovnání všech veřejných sad a metodiku FLIC uvádí [původní článek FLIC](https://www.mdpi.com/2076-3417/16/11/5465).
