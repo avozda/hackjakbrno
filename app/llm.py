@@ -10,6 +10,9 @@ Store vectors in IRIS with  INSERT ... VALUES (..., TO_VECTOR(?))  passing str(v
 in a  VECTOR(DOUBLE, EMBEDDING_DIM)  column, and search with VECTOR_COSINE.
 """
 
+import re
+import sys
+import time
 from functools import lru_cache
 
 from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
@@ -37,11 +40,31 @@ def embeddings() -> GoogleGenerativeAIEmbeddings:
     )
 
 
-def embed(texts: list[str]) -> list[list[float]]:
-    """Embed documents/chunks for storage."""
-    return embeddings().embed_documents(texts, task_type="RETRIEVAL_DOCUMENT")
+def _with_rate_limit_retry(fn, *args, attempts: int = 8, **kwargs):
+    """Call fn, sleeping and retrying when Gemini returns 429 (free tier: ~100 embed requests/min)."""
+    for attempt in range(attempts):
+        try:
+            return fn(*args, **kwargs)
+        except Exception as e:  # langchain wraps the API error; match on its text
+            msg = str(e)
+            if "RESOURCE_EXHAUSTED" not in msg or attempt == attempts - 1:
+                raise
+            m = re.search(r"retry in ([\d.]+)s", msg)
+            wait = float(m.group(1)) + 1 if m else 2**attempt * 5
+            print(f"  Gemini rate limit hit, waiting {wait:.0f}s...", file=sys.stderr)
+            time.sleep(wait)
+
+
+def embed(texts: list[str], batch_size: int = 50) -> list[list[float]]:
+    """Embed documents/chunks for storage. Batches and waits out free-tier rate limits."""
+    out: list[list[float]] = []
+    for i in range(0, len(texts), batch_size):
+        out += _with_rate_limit_retry(
+            embeddings().embed_documents, texts[i : i + batch_size], task_type="RETRIEVAL_DOCUMENT"
+        )
+    return out
 
 
 def embed_query(text: str) -> list[float]:
     """Embed a search query (uses the query-side task type for better retrieval)."""
-    return embeddings().embed_query(text, task_type="RETRIEVAL_QUERY")
+    return _with_rate_limit_retry(embeddings().embed_query, text, task_type="RETRIEVAL_QUERY")

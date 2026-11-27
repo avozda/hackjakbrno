@@ -21,9 +21,21 @@ env:             ## Create .env from template and link it into the kit (its note
 	@test -f .env || (cp .env.example .env && echo "Created .env - add your GOOGLE_API_KEY")
 	@ln -sfn ../../.env $(KIT)/.env
 
-tools:           ## Install the iris-agentic-dev binary (MCP server / CLI) via Homebrew
-	brew tap intersystems-community/tap
-	brew install iris-agentic-dev
+tools:           ## Install the iris-agentic-dev binary to ~/.local/bin (latest release, SHA256-verified)
+	@set -e; \
+	case "$$(uname -s)-$$(uname -m)" in \
+	  Darwin-arm64) asset=iris-agentic-dev-macos-arm64 ;; \
+	  Darwin-x86_64) asset=iris-agentic-dev-macos-x86_64 ;; \
+	  Linux-x86_64) asset=iris-agentic-dev-linux-x86_64 ;; \
+	  Linux-aarch64) asset=iris-agentic-dev-linux-aarch64 ;; \
+	  *) echo "Unsupported platform, see $(IAD)/README.md"; exit 1 ;; \
+	esac; \
+	base=https://github.com/intersystems-community/iris-agentic-dev/releases/latest/download; \
+	tmp=$$(mktemp -d); cd $$tmp; \
+	curl -fsSLO $$base/$$asset; curl -fsSLO $$base/SHA256SUMS; \
+	grep " $$asset$$" SHA256SUMS | shasum -a 256 -c -; \
+	mkdir -p ~/.local/bin; install -m 0755 $$asset ~/.local/bin/iris-agentic-dev; \
+	~/.local/bin/iris-agentic-dev --version
 
 check-llm:       ## Verify GOOGLE_API_KEY and the configured Gemini models
 	$(PY) -m app.scripts.check_gemini

@@ -12,7 +12,7 @@ Hackathon workspace for building AI apps on **InterSystems IRIS for Health**: FH
 
 ## Prerequisites
 
-Docker, [uv](https://docs.astral.sh/uv/), a [Google Gemini API key](https://aistudio.google.com/apikey), and Homebrew if you want the MCP binary.
+Docker, [uv](https://docs.astral.sh/uv/), a [Google Gemini API key](https://aistudio.google.com/apikey). `make tools` downloads the MCP binary.
 
 ## Quick start
 
