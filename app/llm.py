@@ -40,8 +40,26 @@ def embeddings() -> GoogleGenerativeAIEmbeddings:
     )
 
 
+MAX_RETRY_WAIT = 300  # seconds; a longer server-requested wait means a quota, not a burst limit
+
+
+def _retry_delay(msg: str) -> float | None:
+    """Seconds Gemini asks us to wait: RetryInfo 'retryDelay': '46808s', or 'retry in 13h8.2s' / '54.1s'."""
+    m = re.search(r"'retryDelay': '([\d.]+)s'", msg)
+    if m:
+        return float(m.group(1))
+    m = re.search(r"retry in ((?:[\d.]+h)?(?:[\d.]+m(?!s))?(?:[\d.]+s)?)", msg)
+    if not m or not m.group(1):
+        return None
+    units = {"h": 3600, "m": 60, "s": 1}
+    return sum(float(n) * units[u] for n, u in re.findall(r"([\d.]+)([hms])", m.group(1)))
+
+
 def _with_rate_limit_retry(fn, *args, attempts: int = 8, **kwargs):
-    """Call fn, sleeping and retrying when Gemini returns 429 (free tier: ~100 embed requests/min)."""
+    """Call fn, sleeping and retrying when Gemini returns 429 (free tier: ~100 embed requests/min).
+
+    Daily quotas (free tier: 1000 embed requests/day per model) fail immediately: waiting can't help.
+    """
     for attempt in range(attempts):
         try:
             return fn(*args, **kwargs)
@@ -49,8 +67,13 @@ def _with_rate_limit_retry(fn, *args, attempts: int = 8, **kwargs):
             msg = str(e)
             if "RESOURCE_EXHAUSTED" not in msg or attempt == attempts - 1:
                 raise
-            m = re.search(r"retry in ([\d.]+)s", msg)
-            wait = float(m.group(1)) + 1 if m else 2**attempt * 5
+            delay = _retry_delay(msg)
+            if "PerDay" in msg or (delay is not None and delay > MAX_RETRY_WAIT):
+                hours = f" (resets in ~{delay / 3600:.1f} h)" if delay else ""
+                raise RuntimeError(
+                    f"Gemini quota exhausted{hours}. Use another key/model in .env or wait. Details: {msg[:300]}"
+                ) from e
+            wait = delay + 1 if delay is not None else 2**attempt * 5
             print(f"  Gemini rate limit hit, waiting {wait:.0f}s...", file=sys.stderr)
             time.sleep(wait)
 
