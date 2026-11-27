@@ -4,6 +4,14 @@
 # LLM: Google Gemini (chat + embeddings)
 langchain-google-genai
 
+# Tray tag reading (local vision model via Ollama) + HTTP endpoint
+ollama
+opencv-python-headless
+pillow
+
+# Backend services (FastAPI api + inference, Kafka)
+-r requirements-services.txt
+
 # Dev extras
 ipykernel
 pytest

@@ -1,12 +1,12 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
-import type { PlatePhoto } from './fhir';
+import type { PhotoFile } from './api';
 
 // Long edge of the uploaded image. Enough for a plate, keeps uploads to a few hundred KB.
 const MAX_EDGE = 1280;
 
-export type CapturedPhoto = PlatePhoto & { previewUri: string };
+export type CapturedPhoto = PhotoFile & { width: number; height: number; previewUri: string };
 
 // Opens the camera; resolves to null if the user cancels.
 export async function capturePlatePhoto(): Promise<CapturedPhoto | null> {
@@ -21,12 +21,10 @@ export async function capturePlatePhoto(): Promise<CapturedPhoto | null> {
   const image = await ImageManipulator.manipulate(asset.uri)
     .resize(landscape ? { width: Math.min(MAX_EDGE, asset.width) } : { height: Math.min(MAX_EDGE, asset.height) })
     .renderAsync();
-  const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: true });
-  if (!saved.base64) throw new Error('Image manipulator returned no Base64 data');
+  const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.7 });
 
   return {
-    base64: saved.base64,
-    contentType: 'image/jpeg',
+    uri: saved.uri,
     width: saved.width,
     height: saved.height,
     previewUri: asset.uri,

@@ -1,0 +1,7 @@
+# Backend services (app/api, app/inference). Also installed into .venv via requirements.txt.
+fastapi
+uvicorn[standard]
+httpx
+python-multipart
+aiokafka
+python-dotenv

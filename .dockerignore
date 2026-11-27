@@ -1,0 +1,5 @@
+# Only services.Dockerfile builds from the repo root; keep the context small.
+*
+!requirements-services.txt
+!app/
+app/**/__pycache__

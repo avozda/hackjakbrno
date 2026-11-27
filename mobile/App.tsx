@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 
-import type { Patient } from './src/fhir';
+import type { Patient } from './src/api';
 import { PatientScreen } from './src/PatientScreen';
 import { ScanScreen } from './src/ScanScreen';
 

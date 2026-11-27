@@ -45,12 +45,30 @@ Whoever is already holding the tray takes the photos, so the workflow shouldn't 
 
 **Goal.** A tool that is **more accurate than an eyeball estimate and doesn't slow staff down**. Catching low intake in the first days of a stay lets nutritional support start earlier. In the Swiss EFFORT trial, such support cut 30-day mortality from 10% to 7%.
 
+## Tray tag → menu items (implemented)
+
+The server takes a tray photo, reads the kitchen's paper tag (diet, meal, date) and returns the menu items with their nutrition. Everything runs locally, so photos never leave the machine.
+
+1. **OpenCV** finds the white tag on the tray, cuts it out and turns it upright (`app/tray/tag_crop.py`).
+2. **`qwen3-vl:2b-instruct`** (1.9 GB, Ollama) reads the upright tag. If the tag is small in the photo or needed a 180° retry, the model also checks which of the day's meals is on the plate. When tag and plate disagree, the tray is flagged for confirmation and nothing is stored.
+3. **IRIS SQL** (`Kitchen.*`, loaded by `make kitchen`) maps the tag to the menu: tag diet 2 = menu diet 4; diet 9 trays carry breakfast + morning snack or dinner + second dinner.
+4. **FHIR R4**: the tray code finds the `Patient`; the result is saved as a `NutritionOrder` (diet, meal, dishes, nutrient totals) plus the photo as `Media`.
+
+```sh
+brew install ollama && brew services start ollama
+make ollama-model kitchen tray-patients
+make tray-api     # curl -F image=@tray.jpg -F tray_code=TRAY-001 localhost:8000/tray/identify
+make eval-tags    # accuracy on the 14 kitchen photos
+```
+
+Evaluation on the 14 photos × 3 versions (original, rotated 90°, downscaled to 1000 px): diet, meal and date are all correct on 14/14 original and 14/14 rotated photos, and 13/14 at 1000 px (measured with the plate check run on every image). FHIR round trip: 14/14. Typical time is about 5 s per tray on an M4. It is only 14 photos from one phone, so re-check on photos from the ward.
+
 ## Contents
 
 | Path | What |
 |---|---|
-| [`app/`](app/) | Our code (`app/config.py` = shared settings) |
-| [`mobile/`](mobile/) | Expo / React Native app (Android + iOS): `make mobile-install`, copy `mobile/.env.example` to `mobile/.env.local` (your PC's Wi-Fi IP), then `make mobile` and scan the QR code with Expo Go. Photos go to IRIS as FHIR `Binary` + `DocumentReference` |
+| [`app/`](app/) | Our code (`app/config.py` = shared settings). Backend: `app/api` (FastAPI, :8000) and `app/inference` (FastAPI + Kafka consumer, :8001), started with `make services-up` |
+| [`mobile/`](mobile/) | Expo / React Native app (Android + iOS): `make mobile-install`, copy `mobile/.env.example` to `mobile/.env.local` (your PC's Wi-Fi IP, api port 8000), then `make mobile` and scan the QR code with Expo Go. Talks only to the api service |
 | [`docs/ux-mvp-nemocnicni-strava.md`](docs/ux-mvp-nemocnicni-strava.md) | First Czech UX and FastAPI flow proposal for ward staff: scan, before/after photos, component review and clinical handoff |
 | [`wristband/`](wristband/) | Fake patient wristband: `make wristband`, open http://localhost:8090, scan the QR in the app (new code on every refresh) |
 | [`submodules/FHIR-AI-Hackathon-Kit`](https://github.com/intersystems-community/FHIR-AI-Hackathon-Kit) | Tutorials, Docker IRIS for Health + FHIR server, sample data |
@@ -94,6 +112,7 @@ Run `make help` to see every target.
 - FHIR R4: http://localhost:52773/fhir/r4/ ([Swagger UI](http://localhost:52773/fhir/swagger-ui/index.html))
 - Management Portal: http://localhost:52773/csp/sys/UtilHome.csp
 - Python driver: `localhost:1972`, namespace `FHIRSERVER`
+- api service: http://localhost:8000 ([OpenAPI docs](http://localhost:8000/docs)), inference: http://localhost:8001 ([docs](http://localhost:8001/docs)), Kafka: `localhost:9094`
 
 ## AI coding agents
 
