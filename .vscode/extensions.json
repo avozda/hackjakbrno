@@ -1,0 +1,8 @@
+{
+  "recommendations": [
+    "ms-python.python",
+    "ms-toolsai.jupyter",
+    "intersystems-community.vscode-objectscript",
+    "intersystems-community.vscode-iris-agentic-dev"
+  ]
+}

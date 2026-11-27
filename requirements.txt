@@ -1,0 +1,6 @@
+# Everything the hackathon kit tutorials need (IRIS driver, FHIR clients, LangChain, FastMCP, ...)
+-r submodules/FHIR-AI-Hackathon-Kit/requirements.txt
+
+# Dev extras
+ipykernel
+pytest

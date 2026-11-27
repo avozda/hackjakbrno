@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "iris-agentic-dev": {
+      "command": "iris-agentic-dev",
+      "args": ["mcp", "--no-skills"],
+      "env": {
+        "IRIS_HOST": "localhost",
+        "IRIS_WEB_PORT": "52773",
+        "IRIS_USERNAME": "SuperUser",
+        "IRIS_PASSWORD": "SYS",
+        "IRIS_NAMESPACE": "FHIRSERVER",
+        "IRIS_CONTAINER": "iris-fhir"
+      }
+    }
+  }
+}

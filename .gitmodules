@@ -1,0 +1,6 @@
+[submodule "FHIR-AI-Hackathon-Kit"]
+	path = submodules/FHIR-AI-Hackathon-Kit
+	url = https://github.com/intersystems-community/FHIR-AI-Hackathon-Kit.git
+[submodule "iris-agentic-dev"]
+	path = submodules/iris-agentic-dev
+	url = https://github.com/intersystems-community/iris-agentic-dev.git
