@@ -1,6 +1,9 @@
 # Everything the hackathon kit tutorials need (IRIS driver, FHIR clients, LangChain, FastMCP, ...)
 -r submodules/FHIR-AI-Hackathon-Kit/requirements.txt
 
+# LLM: Google Gemini (chat + embeddings)
+langchain-google-genai
+
 # Dev extras
 ipykernel
 pytest

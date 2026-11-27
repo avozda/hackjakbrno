@@ -8,7 +8,10 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+CHAT_MODEL = os.getenv("CHAT_MODEL", "gemini-3.5-flash")
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "gemini-embedding-001")
+EMBEDDING_DIM = int(os.getenv("EMBEDDING_DIM", "1536"))
 
 IRIS_HOST = os.getenv("IRIS_HOST", "localhost")
 IRIS_PORT = int(os.getenv("IRIS_PORT", "1972"))
