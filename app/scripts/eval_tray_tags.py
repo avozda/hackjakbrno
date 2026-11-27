@@ -11,11 +11,12 @@ from PIL import Image, ImageOps
 
 from app.config import ROOT
 from app.tray import fhir_store, menu
-from app.tray.tag_reader import OllamaBackend, read_tag
+from app.tray.tag_reader import ChatBackend, read_tag
 
 DATA = ROOT / "hack-jak-brno-kolik-toho-pacient-snedl"
 PHOTOS = DATA / "fotky"
-TRAY_CODES = ["TRAY-001", "TRAY-002", "TRAY-003", "TRAY-004", "TRAY-005"]
+EVAL_WRISTBAND = "eval-tray-tags"  # test Patient the --persist round trip writes to
+WRISTBAND_SYSTEM = "urn:stoptusinapp:wristband"
 
 
 def variant(im: Image.Image, name: str) -> Image.Image:
@@ -47,15 +48,19 @@ def ground_truth():
     return prehled, expected
 
 
-def fhir_round_trip(tag, recipes, totals, tray_code: str, image_bytes: bytes) -> tuple[bool, str]:
+def eval_patient_id(s) -> str:
+    found = fhir_store._search_one(s, "Patient", {"identifier": f"{WRISTBAND_SYSTEM}|{EVAL_WRISTBAND}"})
+    if found:
+        return found["id"]
+    body = {"resourceType": "Patient", "identifier": [{"system": WRISTBAND_SYSTEM, "value": EVAL_WRISTBAND}]}
+    return fhir_store._write(s, "POST", "Patient", body)["id"]
+
+
+def fhir_round_trip(tag, recipes, totals) -> tuple[bool, str]:
     s = fhir_store._session()
-    patient = fhir_store.find_patient(tray_code, s)
-    if patient is None:
-        return False, "patient missing (run app.scripts.seed_tray_patients)"
-    order = fhir_store.save_nutrition_order(patient["id"], tray_code, tag, recipes, totals, s)
-    media = fhir_store.save_media(patient["id"], image_bytes, order["id"], f"eval {tray_code}", s)
+    patient_id = eval_patient_id(s)
+    order = fhir_store.save_nutrition_order(patient_id, tag, recipes, totals, s)
     back = fhir_store.get("NutritionOrder", order["id"], s)
-    media_back = fhir_store.get("Media", media["id"], s)
     want = {(r.meal, r.name) for r in recipes}
     got = {tuple(n["text"].split(" | ")[:2]) for n in back.get("note", [])}
     nut = {n["modifier"]["text"]: n["amount"]["value"] for n in back["oralDiet"]["nutrient"]}
@@ -66,23 +71,22 @@ def fhir_round_trip(tag, recipes, totals, tray_code: str, image_bytes: bytes) ->
         problems.append("totals differ")
     if back["oralDiet"]["type"][0]["coding"][0]["code"] != str(tag.diet):
         problems.append("diet differs")
-    if media_back["subject"]["reference"] != f"Patient/{patient['id']}" or \
-            media_back["partOf"][0]["reference"] != f"NutritionOrder/{order['id']}":
-        problems.append("media links wrong")
-    s.delete(fhir_store._url(f"Media/{media['id']}"))
+    if back["patient"]["reference"] != f"Patient/{patient_id}":
+        problems.append("patient link wrong")
     return not problems, "; ".join(problems) or f"NutritionOrder/{order['id']}"
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Evaluate tray tag reading on the kitchen photos")
-    ap.add_argument("--model", default=None)
+    ap.add_argument("--model", default=None, help="model name (default: TAG_MODEL)")
+    ap.add_argument("--url", default=None, help="OpenAI-compatible base URL (default: TAG_MODEL_URL)")
     ap.add_argument("--variants", default="orig,rot90,small1000")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--persist", action="store_true", help="also write and read back FHIR records (orig variant)")
     ap.add_argument("--out", default=str(ROOT / "eval_results"))
     args = ap.parse_args()
 
-    backend = OllamaBackend(args.model)
+    backend = ChatBackend(args.model, args.url)
     known_dates = menu.menu_dates()
     prehled, expected = ground_truth()
     if args.limit:
@@ -120,10 +124,7 @@ def main() -> None:
             }
             if args.persist and v == "orig" and reading.valid and not reading.needs_confirmation:
                 recipes = menu.lookup(reading.date, reading.diet, reading.meal)
-                buf = io.BytesIO()
-                im.save(buf, "JPEG", quality=90)
-                ok, msg = fhir_round_trip(reading, recipes, menu.totals(recipes),
-                                          TRAY_CODES[len(rows) % len(TRAY_CODES)], buf.getvalue())
+                ok, msg = fhir_round_trip(reading, recipes, menu.totals(recipes))
                 row["fhir"] = ("ok " if ok else "FAIL ") + msg
             rows.append(row)
             raw_f.write(json.dumps({"photo": gt["foto"], "variant": v, "reading": reading.dict()},

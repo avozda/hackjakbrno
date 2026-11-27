@@ -118,3 +118,39 @@ async def store_plate_photo(
         },
     )
     return binary, document
+
+
+# --- Tray tag-reading jobs: one FHIR Task per stored photo ---------------------------------
+# Task.status: requested -> in-progress -> completed | failed. The full result (TrayMatch)
+# is in Task.output as JSON; app/api/tray.py does the work.
+
+TASK_SYSTEM = "urn:stoptusinapp:task"
+TASK_CODE = "tray-tag-reading"
+TASK_ID_SYSTEM = "urn:stoptusinapp:tray-task"  # identifier value = DocumentReference id
+
+
+def tray_task(patient_id: str, document_id: str) -> Resource:
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return {
+        "resourceType": "Task",
+        "identifier": [{"system": TASK_ID_SYSTEM, "value": document_id}],
+        "status": "requested",
+        "intent": "order",
+        "code": {"coding": [{"system": TASK_SYSTEM, "code": TASK_CODE}], "text": "Read tray tag"},
+        "focus": {"reference": f"DocumentReference/{document_id}"},
+        "for": {"reference": f"Patient/{patient_id}"},
+        "authoredOn": now,
+        "lastModified": now,
+    }
+
+
+async def create_tray_task(http: httpx.AsyncClient, patient_id: str, document_id: str) -> Resource:
+    return await _create(http, tray_task(patient_id, document_id))
+
+
+async def get_tray_task(http: httpx.AsyncClient, document_id: str) -> Resource | None:
+    res = await http.get("Task", params={"identifier": f"{TASK_ID_SYSTEM}|{document_id}"})
+    if res.status_code != 200:
+        raise FhirError(f"Task search failed: HTTP {res.status_code} {res.text[:300]}")
+    entries = res.json().get("entry") or []
+    return entries[0]["resource"] if entries else None

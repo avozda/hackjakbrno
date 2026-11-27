@@ -1,15 +1,20 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from functools import lru_cache
 
 from app.tray import fhir_store, menu
 from app.tray.tag_reader import TagReading, read_tag
 
 
-@lru_cache(maxsize=1)
+_dates: tuple[str, ...] = ()
+
+
 def _menu_dates() -> tuple[str, ...]:
-    return tuple(menu.menu_dates())
+    # Cached once non-empty: an empty menu (IRIS not seeded yet) is re-read next time.
+    global _dates
+    if not _dates:
+        _dates = tuple(menu.menu_dates())
+    return _dates
 
 
 @dataclass
@@ -19,7 +24,6 @@ class TrayMatch:
     totals: dict = field(default_factory=dict)
     patient_id: str | None = None
     nutrition_order_id: str | None = None
-    media_id: str | None = None
     warnings: list[str] = field(default_factory=list)
 
     @property
@@ -33,16 +37,20 @@ class TrayMatch:
             "tag": self.tag.dict(),
             "recipes": [r.dict() for r in self.recipes],
             "totals": self.totals,
-            "fhir": {"patient": self.patient_id, "nutrition_order": self.nutrition_order_id, "media": self.media_id},
+            "fhir": {"patient": self.patient_id, "nutrition_order": self.nutrition_order_id},
             "warnings": self.warnings,
         }
 
 
-def identify_tray(image_bytes: bytes, tray_code: str | None = None, persist: bool = True,
+def identify_tray(image_bytes: bytes, patient_id: str | None = None, persist: bool = True,
                   backend=None) -> TrayMatch:
+    """Read the tray tag, look the meal up on the menu and (with a patient) save a NutritionOrder.
+
+    The photo itself is already in IRIS (Binary + DocumentReference, stored by the api).
+    """
     tag = read_tag(image_bytes, backend=backend, known_dates=list(_menu_dates()),
                    meal_candidates=menu.meal_candidates)
-    match = TrayMatch(tag=tag, warnings=list(tag.errors) + list(tag.notes))
+    match = TrayMatch(tag=tag, patient_id=patient_id, warnings=list(tag.errors) + list(tag.notes))
     if not tag.valid:
         match.warnings.append("tag not read reliably; needs manual confirmation")
         return match
@@ -56,16 +64,7 @@ def identify_tray(image_bytes: bytes, tray_code: str | None = None, persist: boo
         match.warnings.append("tag and plate disagree; needs manual confirmation, nothing stored")
         return match
 
-    if persist and tray_code:
-        s = fhir_store._session()
-        patient = fhir_store.find_patient(tray_code, s)
-        if patient is None:
-            match.warnings.append(f"no Patient with tray code {tray_code}; nothing stored")
-            return match
-        match.patient_id = patient["id"]
-        order = fhir_store.save_nutrition_order(patient["id"], tray_code, tag, match.recipes, match.totals, s)
+    if persist and patient_id:
+        order = fhir_store.save_nutrition_order(patient_id, tag, match.recipes, match.totals)
         match.nutrition_order_id = order["id"]
-        media = fhir_store.save_media(patient["id"], image_bytes, order["id"],
-                                      f"tray {tray_code} {tag.date} {tag.meal}", s)
-        match.media_id = media["id"]
     return match

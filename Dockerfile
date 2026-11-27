@@ -1,0 +1,21 @@
+# api service (FastAPI). Railway builds this (railway.json); IRIS has its own image in deploy/iris.
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=8000
+WORKDIR /srv
+
+COPY requirements-services.txt .
+RUN pip install --no-cache-dir -r requirements-services.txt
+
+# Kitchen menu CSVs: loaded into IRIS by the pre-deploy bootstrap (app/scripts/bootstrap_iris.py)
+COPY hack-jak-brno-kolik-toho-pacient-snedl/*.csv hack-jak-brno-kolik-toho-pacient-snedl/
+COPY app/__init__.py app/config.py app/
+COPY app/api app/api
+COPY app/tray app/tray
+COPY app/scripts/__init__.py app/scripts/bootstrap_iris.py app/scripts/load_kitchen.py app/scripts/
+
+RUN useradd --create-home --uid 10001 svc
+USER svc
+
+EXPOSE 8000
+CMD ["sh", "-c", "exec uvicorn app.api.main:app --host 0.0.0.0 --port ${PORT}"]

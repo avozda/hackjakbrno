@@ -1,13 +1,9 @@
 from __future__ import annotations
 
-import base64
-from datetime import datetime, timezone
-
 import requests
 
 from app import config
 
-TRAY_SYSTEM = "urn:fnusa:tray-code"
 ORDER_SYSTEM = "urn:fnusa:tray-meal"
 DIET_SYSTEM = "urn:fnusa:diet"
 MEAL_SYSTEM = "urn:fnusa:meal"
@@ -62,26 +58,9 @@ def _search_one(s, resource: str, params: dict) -> dict | None:
     return entries[0]["resource"] if entries else None
 
 
-def find_patient(tray_code: str, s=None) -> dict | None:
-    return _search_one(s or _session(), "Patient", {"identifier": f"{TRAY_SYSTEM}|{tray_code}"})
-
-
-def ensure_patient(tray_code: str, family: str, given: str, s=None) -> dict:
-    s = s or _session()
-    existing = find_patient(tray_code, s)
-    if existing:
-        return existing
-    patient = {
-        "resourceType": "Patient",
-        "identifier": [{"system": TRAY_SYSTEM, "value": tray_code}],
-        "name": [{"family": family, "given": [given]}],
-        "active": True,
-    }
-    return _write(s, "POST", "Patient", patient)
-
-
-def nutrition_order(patient_id: str, tray_code: str, tag, recipes, totals: dict) -> dict:
-    order_key = f"{tray_code}:{tag.date}:{tag.meal}"
+def nutrition_order(patient_id: str, tag, recipes, totals: dict) -> dict:
+    # One order per patient, day and meal: re-photographing the same tray updates it.
+    order_key = f"{patient_id}:{tag.date}:{tag.meal}"
     return {
         "resourceType": "NutritionOrder",
         "identifier": [{"system": ORDER_SYSTEM, "value": order_key}],
@@ -105,31 +84,14 @@ def nutrition_order(patient_id: str, tray_code: str, tag, recipes, totals: dict)
     }
 
 
-def save_nutrition_order(patient_id: str, tray_code: str, tag, recipes, totals: dict, s=None) -> dict:
+def save_nutrition_order(patient_id: str, tag, recipes, totals: dict, s=None) -> dict:
     s = s or _session()
-    body = nutrition_order(patient_id, tray_code, tag, recipes, totals)
+    body = nutrition_order(patient_id, tag, recipes, totals)
     existing = _search_one(s, "NutritionOrder", {"identifier": f"{ORDER_SYSTEM}|{body['identifier'][0]['value']}"})
     if existing:
         body["id"] = existing["id"]
         return _write(s, "PUT", f"NutritionOrder/{existing['id']}", body)
     return _write(s, "POST", "NutritionOrder", body)
-
-
-def save_media(patient_id: str, image_bytes: bytes, order_id: str | None, title: str, s=None) -> dict:
-    s = s or _session()
-    media = {
-        "resourceType": "Media",
-        "status": "completed",
-        "type": {"coding": [{"system": "http://terminology.hl7.org/CodeSystem/media-type", "code": "image"}]},
-        "subject": {"reference": f"Patient/{patient_id}"},
-        "createdDateTime": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "content": {"contentType": "image/jpeg", "title": title,
-                    "data": base64.b64encode(image_bytes).decode()},
-        "note": [{"text": "tray-before"}],
-    }
-    if order_id:
-        media["partOf"] = [{"reference": f"NutritionOrder/{order_id}"}]
-    return _write(s, "POST", "Media", media)
 
 
 def get(resource: str, rid: str, s=None) -> dict:

@@ -3,9 +3,37 @@ import { File } from 'expo-file-system';
 import { API_URL } from './config';
 
 // Client for the api service (app/api/main.py). The server resolves wristbands to FHIR
-// Patients, stores photos in IRIS and queues them for inference.
+// Patients, stores photos in IRIS and reads each photo's tray tag in the background.
 
 export type Patient = { patient_id: string; code: string };
+
+export type Recipe = {
+  meal: string;
+  name: string;
+  energy_kj: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+};
+
+export type TrayMatch = {
+  ok: boolean;
+  needs_confirmation: boolean;
+  tag: { diet: number | null; meal: string | null; date: string | null; seconds: number };
+  recipes: Recipe[];
+  totals: Partial<Record<'energy_kj' | 'protein_g' | 'carbs_g' | 'fat_g', number>>;
+  fhir: { patient: string | null; nutrition_order: string | null };
+  warnings: string[];
+};
+
+// FHIR Task.status of the background tag reading.
+export type TrayStatus = {
+  status: 'requested' | 'in-progress' | 'completed' | 'failed';
+  task_id: string | null;
+  updated_at: string | null;
+  result: TrayMatch | null;
+  error: string | null;
+};
 
 export type StoredPhoto = {
   patient_id: string;
@@ -14,6 +42,7 @@ export type StoredPhoto = {
   content_type: string;
   size: number;
   created_at: string;
+  tray: TrayStatus;
 };
 
 export type PhotoFile = { uri: string }; // local JPEG/PNG file (file:// URI)
@@ -63,4 +92,28 @@ export async function uploadPlatePhoto(patientId: string, photo: PhotoFile): Pro
     body: form,
   });
   return parse<StoredPhoto>(res, 'Photo upload');
+}
+
+export async function getTrayStatus(documentReferenceId: string): Promise<TrayStatus> {
+  const res = await fetch(url(`/v1/photos/${encodeURIComponent(documentReferenceId)}/tray`), {
+    headers: { Accept: 'application/json' },
+  });
+  return parse<TrayStatus>(res, 'Tray status');
+}
+
+// Polls until the tag has been read (or failed). The first photo after a quiet period can take
+// a minute or more while the model on Modal starts up.
+export async function waitForTray(
+  documentReferenceId: string,
+  onUpdate?: (status: TrayStatus) => void,
+  { intervalMs = 2000, timeoutMs = 4 * 60 * 1000 } = {},
+): Promise<TrayStatus> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const status = await getTrayStatus(documentReferenceId);
+    onUpdate?.(status);
+    if (status.status === 'completed' || status.status === 'failed') return status;
+    if (Date.now() > deadline) throw new Error('Tag reading is taking too long, try again later');
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
 }

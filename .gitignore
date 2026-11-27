@@ -22,3 +22,6 @@ eval_results/
 data/
 models/
 runs/
+
+# Node (Railway IaC SDK for .railway/railway.ts)
+node_modules/

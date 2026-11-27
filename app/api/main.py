@@ -1,21 +1,22 @@
 """api service: the only thing the mobile app talks to.
 
-Resolves wristband codes to FHIR Patients, stores tray photos in IRIS, and announces each
-stored photo on Kafka (topic PLATE_PHOTO_TOPIC) for the inference service.
+Resolves wristband codes to FHIR Patients, stores tray photos in IRIS and reads each photo's
+tray tag in the background (app/api/tray.py); the app polls GET /v1/photos/{id}/tray.
 
-Run: `make services-up` (Docker) or `.venv/bin/uvicorn app.api.main:app --reload --port 8000`.
+Run: `make api` locally, or the Dockerfile on Railway (see docs/deploy.md).
 """
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from app import config, events
-from app.api import fhir
+from app import config
+from app.api import fhir, tray
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("api")
@@ -31,14 +32,26 @@ def sniff_image_type(data: bytes) -> str | None:
     return None
 
 
+async def resume_unfinished_tasks() -> None:
+    """Re-run tray Tasks a previous api process left unfinished."""
+    try:
+        ids = await asyncio.to_thread(tray.unfinished_task_ids)
+    except Exception as exc:  # IRIS not up yet: not fatal, new uploads still work
+        log.warning("could not look for unfinished tray tasks: %s", exc)
+        return
+    for task_id in ids:
+        log.info("resuming Task/%s", task_id)
+        await asyncio.to_thread(tray.process_task, task_id)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.fhir = fhir.client()
-    app.state.producer = await events.start_producer()
+    resume = asyncio.create_task(resume_unfinished_tasks())
     try:
         yield
     finally:
-        await app.state.producer.stop()
+        resume.cancel()
         await app.state.fhir.aclose()
 
 
@@ -54,6 +67,14 @@ class PatientOut(BaseModel):
     code: str
 
 
+class TrayStatus(BaseModel):
+    status: str  # FHIR Task.status: requested | in-progress | completed | failed
+    task_id: str | None = None
+    updated_at: str | None = None
+    result: dict | None = None  # tray match once completed (tag, recipes, totals, warnings)
+    error: str | None = None
+
+
 class PhotoOut(BaseModel):
     patient_id: str
     document_reference_id: str
@@ -61,6 +82,7 @@ class PhotoOut(BaseModel):
     content_type: str
     size: int
     created_at: str
+    tray: TrayStatus
 
 
 @app.exception_handler(fhir.FhirError)
@@ -84,8 +106,10 @@ async def resolve_patient(body: ResolveRequest, request: Request):
 
 
 @app.post("/v1/patients/{patient_id}/photos", response_model=PhotoOut, status_code=201)
-async def upload_photo(patient_id: str, request: Request, file: UploadFile = File(...)):
-    """Multipart image upload -> Binary + DocumentReference in IRIS -> Kafka event."""
+async def upload_photo(
+    patient_id: str, request: Request, background: BackgroundTasks, file: UploadFile = File(...)
+):
+    """Multipart image upload -> Binary + DocumentReference + Task in IRIS; tag read in background."""
     data = await file.read(config.MAX_PHOTO_BYTES + 1)
     if len(data) > config.MAX_PHOTO_BYTES:
         raise HTTPException(413, f"Photo larger than {config.MAX_PHOTO_BYTES} bytes")
@@ -104,17 +128,24 @@ async def upload_photo(patient_id: str, request: Request, file: UploadFile = Fil
     binary, document = await fhir.store_plate_photo(
         http, patient, data, content_type, file.filename or "plate.jpg"
     )
-    out = PhotoOut(
+    task = await fhir.create_tray_task(http, patient_id, document["id"])
+    background.add_task(tray.process_task, task["id"])
+    log.info("stored DocumentReference/%s, queued Task/%s", document["id"], task["id"])
+    return PhotoOut(
         patient_id=patient_id,
         document_reference_id=document["id"],
         binary_id=binary["id"],
         content_type=content_type,
         size=len(data),
         created_at=datetime.now(timezone.utc).isoformat(),
+        tray=TrayStatus(**tray.task_view(task)),
     )
 
-    # Only ids go on the queue; consumers fetch the image from IRIS if they need it.
-    event = {"type": "plate_photo.stored", **out.model_dump()}
-    await request.app.state.producer.send_and_wait(config.PLATE_PHOTO_TOPIC, event, key=patient_id)
-    log.info("stored %s -> published %s", f"DocumentReference/{document['id']}", config.PLATE_PHOTO_TOPIC)
-    return out
+
+@app.get("/v1/photos/{document_reference_id}/tray", response_model=TrayStatus)
+async def tray_status(document_reference_id: str, request: Request):
+    """Poll until status is completed (result) or failed (error)."""
+    task = await fhir.get_tray_task(request.app.state.fhir, document_reference_id)
+    if task is None:
+        raise HTTPException(404, f"No tray job for DocumentReference/{document_reference_id}")
+    return TrayStatus(**tray.task_view(task))

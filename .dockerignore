@@ -1,5 +1,6 @@
-# Only services.Dockerfile builds from the repo root; keep the context small.
+# Only the root Dockerfile (api) builds from the repo root; keep the context small.
 *
 !requirements-services.txt
 !app/
+!hack-jak-brno-kolik-toho-pacient-snedl/*.csv
 app/**/__pycache__

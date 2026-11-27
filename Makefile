@@ -3,7 +3,7 @@ IAD    := submodules/iris-agentic-dev
 PY     := .venv/bin/python
 
 .PHONY: help setup submodules venv env tools check-llm iris-up iris-down iris-reset iris-shell jupyter data update mobile-install mobile wristband \
-        kitchen tray-patients ollama-model eval-tags tray-api services-up services-down services-logs
+        kitchen ollama-model eval-tags api api-image iris-image modal-deploy test
 
 help:            ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -61,18 +61,27 @@ data:            ## Create Sample.* SQL tables (kit script) + Diabetes.VectorSto
 kitchen:         ## Load the FNUSA kitchen menu CSVs into Kitchen.* SQL tables
 	$(PY) -m app.scripts.load_kitchen
 
-tray-patients:   ## Create synthetic FHIR test Patients with tray codes TRAY-001..005
-	$(PY) -m app.scripts.seed_tray_patients
-
 TAG_MODEL ?= qwen3-vl:2b-instruct
 ollama-model:    ## Pull the local vision model used to read tray tags (needs `brew install ollama`)
 	ollama pull $(TAG_MODEL)
 
-eval-tags:       ## Evaluate tray-tag reading on the 14 kitchen photos (TAG_MODEL=..., results in eval_results/)
-	$(PY) -m app.scripts.eval_tray_tags --model $(TAG_MODEL) --persist
+eval-tags:       ## Evaluate tray-tag reading on the 14 kitchen photos (TAG_MODEL / TAG_MODEL_URL from .env; results in eval_results/)
+	$(PY) -m app.scripts.eval_tray_tags --persist
 
-tray-api:        ## Serve POST /tray/identify on localhost:8000
-	$(PY) -m uvicorn app.tray.api:app --port 8000
+api:             ## Run the api on 0.0.0.0:8000 with reload (needs IRIS: make iris-up kitchen; tag model: local Ollama by default)
+	$(PY) -m uvicorn app.api.main:app --reload --host 0.0.0.0 --port 8000
+
+api-image:       ## Build the api Docker image (what Railway builds)
+	docker build -t stoptusin-api .
+
+iris-image:      ## Build the Railway IRIS image (IRIS_PASSWORD=... required)
+	docker build --build-arg IRIS_PASSWORD=$(IRIS_PASSWORD) -t stoptusin-iris deploy/iris
+
+modal-deploy:    ## Deploy the tag model (vLLM, Qwen3-VL-2B) to Modal; MIN_CONTAINERS=1 keeps a GPU warm
+	MIN_CONTAINERS=$(or $(MIN_CONTAINERS),0) .venv/bin/modal deploy deploy/modal/tag_model.py
+
+test:            ## Run the unit tests
+	$(PY) -m pytest -q tests
 
 jupyter:         ## Launch Jupyter Lab at the repo root
 	$(PY) -m jupyter lab
@@ -88,12 +97,3 @@ update:          ## Pull latest upstream commits for both submodules
 
 wristband:       ## Serve the wristband QR page (random patient code per refresh) on http://localhost:8090
 	python3 -m http.server 8090 --bind 0.0.0.0 -d wristband
-
-services-up:     ## Build + start the backend (Kafka, api on :8000, inference on :8001). Needs IRIS (make iris-up)
-	docker compose up -d --build
-
-services-down:   ## Stop the backend containers
-	docker compose down
-
-services-logs:   ## Follow api + inference logs (Ctrl+C to stop)
-	docker compose logs -f api inference

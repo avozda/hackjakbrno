@@ -51,9 +51,21 @@ def _drop(cur, table: str) -> None:
         pass
 
 
-def main() -> None:
+def _has_rows(cur, table: str) -> bool:
+    try:
+        cur.execute(f"SELECT TOP 1 1 FROM {table}")
+        return cur.fetchone() is not None
+    except Exception:
+        return False
+
+
+def main(only_if_missing: bool = False) -> None:
     conn = iris_connection()
     cur = conn.cursor()
+    if only_if_missing and all(_has_rows(cur, t) for t in [*TABLES, "Kitchen.DietMap"]):
+        print("Kitchen.* already loaded")
+        conn.close()
+        return
     for table, (cols, fname, row) in TABLES.items():
         _drop(cur, table)
         cur.execute(f"CREATE TABLE {table} ({cols})")
