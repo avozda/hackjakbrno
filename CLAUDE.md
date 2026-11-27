@@ -6,7 +6,9 @@ Hackathon project built on InterSystems IRIS for Health (FHIR R4 server, SQL, ve
 
 - `app/` — our code. `app/config.py` loads the root `.env` and exposes connection settings + `iris_connection()`.
   - `app/llm.py` — Gemini: `chat_model()` (LangChain, pass to `create_agent`), `embed()` / `embed_query()` (1536-dim by default).
-  - `app/scripts/` — `setup_vector_store.py` (Gemini rebuild of the kit's `Diabetes.VectorStore`), `check_gemini.py` (key/model smoke test).
+  - `app/tray/` — tray photo → paper tag → menu items → FHIR. `tag_crop.py` (OpenCV: find the tag, turn it upright), `tag_reader.py` (local `qwen3-vl:2b-instruct` via Ollama reads diet/meal/date; plate cross-check only when the tag is small or needed a 180° retry; tag/plate disagreement → `needs_confirmation`), `menu.py` (IRIS SQL `Kitchen.*` lookup), `fhir_store.py` (Patient by tray code, NutritionOrder, Media), `identify.py` + `api.py` (`POST /tray/identify`).
+  - `app/scripts/` — `setup_vector_store.py` (Gemini rebuild of the kit's `Diabetes.VectorStore`), `check_gemini.py` (key/model smoke test), `load_kitchen.py` (kitchen CSVs → `Kitchen.*`), `seed_tray_patients.py` (test Patients `TRAY-001..005`), `eval_tray_tags.py` (accuracy on the 14 photos).
+- `hack-jak-brno-kolik-toho-pacient-snedl/` — FNUSA challenge data: tray photos (`fotky/`), menu nutrition CSVs, photo ↔ menu pairing (ground truth). Read `CTI-ME.txt` first.
 - `mobile/` — Expo (React Native, TypeScript) app for the plate-photo client. Read `mobile/AGENTS.md` before touching Expo APIs (versions change fast). `make mobile` starts the dev server. Photos are stored in IRIS as FHIR `Binary` + `DocumentReference` (`mobile/src/fhir.ts`); the FHIR URL/credentials come from `mobile/.env.local` (copy `mobile/.env.example`; use the PC's Wi-Fi IP, not localhost).
 - `wristband/` — static page standing in for a patient wristband: QR with a random hex code, new one per refresh (`make wristband`, http://localhost:8090). The app scans it and get-or-creates a FHIR `Patient` with identifier `urn:stoptusinapp:wristband|<code>`; tray photos are linked via `DocumentReference.subject`.
 - `submodules/FHIR-AI-Hackathon-Kit/` — upstream tutorials, Docker IRIS for Health image, sample data (`Tutorials/data/`), setup scripts. **Reference only — don't edit.**
@@ -26,12 +28,14 @@ Hackathon project built on InterSystems IRIS for Health (FHIR R4 server, SQL, ve
 | Namespace | `FHIRSERVER` (FHIR repo + tutorial SQL tables `Sample.*`) |
 | Python | `.venv` (3.12, uv). Run with `.venv/bin/python` |
 | LLM | Google Gemini via `GOOGLE_API_KEY`; models set by `CHAT_MODEL` / `EMBEDDING_MODEL` / `EMBEDDING_DIM` in `.env` |
+| Tray photos | Local only: Ollama (`brew install ollama`, `brew services start ollama`) with `TAG_MODEL=qwen3-vl:2b-instruct`. Never send tray photos to Gemini |
 
 ## Commands
 
 - `make setup` — submodules, venv, `.env` (then put `GOOGLE_API_KEY` in `.env`; `make check-llm` verifies it)
 - `make iris-up` — start IRIS + configure FHIR server and load sample bundles (first build takes minutes)
 - `make data` — create `Sample.*` SQL tables and `Diabetes.VectorStore` (Gemini embeddings)
+- `make kitchen` (kitchen menu → `Kitchen.*`), `make tray-patients`, `make ollama-model`, `make eval-tags`, `make tray-api`
 - `make jupyter`, `make iris-shell`, `make update` (bump submodules to upstream)
 
 ## Conventions

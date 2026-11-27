@@ -45,6 +45,24 @@ Whoever is already holding the tray takes the photos, so the workflow shouldn't 
 
 **Goal.** A tool that is **more accurate than an eyeball estimate and doesn't slow staff down**. Catching low intake in the first days of a stay lets nutritional support start earlier. In the Swiss EFFORT trial, such support cut 30-day mortality from 10% to 7%.
 
+## Tray tag → menu items (implemented)
+
+The server takes a tray photo, reads the kitchen's paper tag (diet, meal, date) and returns the menu items with their nutrition. Everything runs locally, so photos never leave the machine.
+
+1. **OpenCV** finds the white tag on the tray, cuts it out and turns it upright (`app/tray/tag_crop.py`).
+2. **`qwen3-vl:2b-instruct`** (1.9 GB, Ollama) reads the upright tag. If the tag is small in the photo or needed a 180° retry, the model also checks which of the day's meals is on the plate. When tag and plate disagree, the tray is flagged for confirmation and nothing is stored.
+3. **IRIS SQL** (`Kitchen.*`, loaded by `make kitchen`) maps the tag to the menu: tag diet 2 = menu diet 4; diet 9 trays carry breakfast + morning snack or dinner + second dinner.
+4. **FHIR R4**: the tray code finds the `Patient`; the result is saved as a `NutritionOrder` (diet, meal, dishes, nutrient totals) plus the photo as `Media`.
+
+```sh
+brew install ollama && brew services start ollama
+make ollama-model kitchen tray-patients
+make tray-api     # curl -F image=@tray.jpg -F tray_code=TRAY-001 localhost:8000/tray/identify
+make eval-tags    # accuracy on the 14 kitchen photos
+```
+
+Evaluation on the 14 photos × 3 versions (original, rotated 90°, downscaled to 1000 px): diet, meal and date are all correct on 14/14 original and 14/14 rotated photos, and 13/14 at 1000 px (measured with the plate check run on every image). FHIR round trip: 14/14. Typical time is about 5 s per tray on an M4. It is only 14 photos from one phone, so re-check on photos from the ward.
+
 ## Contents
 
 | Path | What |

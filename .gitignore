@@ -16,3 +16,4 @@ __pycache__/
 # OS / editor
 .DS_Store
 .idea/
+eval_results/

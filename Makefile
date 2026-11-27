@@ -2,7 +2,8 @@ KIT    := submodules/FHIR-AI-Hackathon-Kit
 IAD    := submodules/iris-agentic-dev
 PY     := .venv/bin/python
 
-.PHONY: help setup submodules venv env tools check-llm iris-up iris-down iris-reset iris-shell jupyter data update mobile-install mobile wristband
+.PHONY: help setup submodules venv env tools check-llm iris-up iris-down iris-reset iris-shell jupyter data update mobile-install mobile wristband \
+        kitchen tray-patients ollama-model eval-tags tray-api
 
 help:            ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -55,6 +56,23 @@ iris-shell:      ## Open an ObjectScript terminal in the FHIRSERVER namespace
 data:            ## Create Sample.* SQL tables (kit script) + Diabetes.VectorStore embedded with Gemini
 	$(PY) $(KIT)/Tutorials/setup-scripts/setup_csv_data.py
 	$(PY) -m app.scripts.setup_vector_store
+	$(MAKE) kitchen
+
+kitchen:         ## Load the FNUSA kitchen menu CSVs into Kitchen.* SQL tables
+	$(PY) -m app.scripts.load_kitchen
+
+tray-patients:   ## Create synthetic FHIR test Patients with tray codes TRAY-001..005
+	$(PY) -m app.scripts.seed_tray_patients
+
+TAG_MODEL ?= qwen3-vl:2b-instruct
+ollama-model:    ## Pull the local vision model used to read tray tags (needs `brew install ollama`)
+	ollama pull $(TAG_MODEL)
+
+eval-tags:       ## Evaluate tray-tag reading on the 14 kitchen photos (TAG_MODEL=..., results in eval_results/)
+	$(PY) -m app.scripts.eval_tray_tags --model $(TAG_MODEL) --persist
+
+tray-api:        ## Serve POST /tray/identify on localhost:8000
+	$(PY) -m uvicorn app.tray.api:app --port 8000
 
 jupyter:         ## Launch Jupyter Lab at the repo root
 	$(PY) -m jupyter lab
