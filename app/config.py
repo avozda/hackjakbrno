@@ -28,3 +28,10 @@ def iris_connection(namespace: str | None = None):
     import iris
 
     return iris.connect(IRIS_HOST, IRIS_PORT, namespace or IRIS_NAMESPACE, IRIS_USERNAME, IRIS_PASSWORD)
+
+# --- Backend services (app/api, app/inference) ---
+# Docker Compose overrides these for the containers (kafka:9092, host.docker.internal for IRIS).
+KAFKA_BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9094")
+PLATE_PHOTO_TOPIC = os.getenv("PLATE_PHOTO_TOPIC", "plate-photos")
+INFERENCE_GROUP_ID = os.getenv("INFERENCE_GROUP_ID", "inference")
+MAX_PHOTO_BYTES = int(os.getenv("MAX_PHOTO_BYTES", str(10 * 1024 * 1024)))

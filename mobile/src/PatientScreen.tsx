@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { uploadPlatePhoto, WRISTBAND_SYSTEM, type Patient } from './fhir';
+import { uploadPlatePhoto, type Patient } from './api';
 import { capturePlatePhoto } from './photo';
 
 type Props = { patient: Patient; onDone: () => void };
@@ -15,7 +15,6 @@ type Status =
 export function PatientScreen({ patient, onDone }: Props) {
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const [previewUri, setPreviewUri] = useState<string | null>(null);
-  const code = patient.identifier.find((i) => i.system === WRISTBAND_SYSTEM)?.value ?? '—';
 
   async function takeTrayPhoto() {
     try {
@@ -23,15 +22,14 @@ export function PatientScreen({ patient, onDone }: Props) {
       if (!photo) return;
       setPreviewUri(photo.previewUri);
 
-      setStatus({ kind: 'busy', message: 'Uploading to IRIS…' });
-      const documentReference = await uploadPlatePhoto(photo, patient.id);
+      setStatus({ kind: 'busy', message: 'Uploading…' });
+      const stored = await uploadPlatePhoto(patient.patient_id, photo);
 
       // Shows up in the terminal running `make mobile`.
-      console.log('Plate photo stored in IRIS:', JSON.stringify(documentReference, null, 2));
-      const attachment = documentReference.content[0].attachment;
+      console.log('Plate photo stored in IRIS:', JSON.stringify(stored, null, 2));
       setStatus({
         kind: 'done',
-        message: `Saved ${attachment.url} (${Math.round(attachment.size / 1024)} KB)\nDocumentReference/${documentReference.id}`,
+        message: `Saved Binary/${stored.binary_id} (${Math.round(stored.size / 1024)} KB)\nDocumentReference/${stored.document_reference_id}`,
       });
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
@@ -48,9 +46,9 @@ export function PatientScreen({ patient, onDone }: Props) {
         <Silhouette />
         <Text style={styles.label}>Patient</Text>
         <Text style={styles.code} selectable>
-          {code}
+          {patient.code}
         </Text>
-        <Text style={styles.meta}>Patient/{patient.id}</Text>
+        <Text style={styles.meta}>Patient/{patient.patient_id}</Text>
       </View>
 
       {previewUri && <Image source={{ uri: previewUri }} style={styles.preview} />}

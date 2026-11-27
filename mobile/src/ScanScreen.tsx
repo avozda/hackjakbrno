@@ -2,7 +2,7 @@ import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'ex
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { getOrCreatePatient, isWristbandCode, type Patient } from './fhir';
+import { isWristbandCode, resolvePatient, type Patient } from './api';
 
 type Props = { onPatient: (patient: Patient) => void };
 
@@ -24,8 +24,8 @@ export function ScanScreen({ onPatient }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const patient = await getOrCreatePatient(code);
-      console.log('Patient for wristband', code, '->', `Patient/${patient.id}`);
+      const patient = await resolvePatient(code);
+      console.log('Patient for wristband', code, '->', `Patient/${patient.patient_id}`);
       onPatient(patient);
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);

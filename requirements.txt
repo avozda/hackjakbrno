@@ -8,9 +8,9 @@ langchain-google-genai
 ollama
 opencv-python-headless
 pillow
-fastapi
-uvicorn
-python-multipart
+
+# Backend services (FastAPI api + inference, Kafka)
+-r requirements-services.txt
 
 # Dev extras
 ipykernel

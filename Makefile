@@ -3,7 +3,7 @@ IAD    := submodules/iris-agentic-dev
 PY     := .venv/bin/python
 
 .PHONY: help setup submodules venv env tools check-llm iris-up iris-down iris-reset iris-shell jupyter data update mobile-install mobile wristband \
-        kitchen tray-patients ollama-model eval-tags tray-api
+        kitchen tray-patients ollama-model eval-tags tray-api services-up services-down services-logs
 
 help:            ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -88,3 +88,12 @@ update:          ## Pull latest upstream commits for both submodules
 
 wristband:       ## Serve the wristband QR page (random patient code per refresh) on http://localhost:8090
 	python3 -m http.server 8090 --bind 0.0.0.0 -d wristband
+
+services-up:     ## Build + start the backend (Kafka, api on :8000, inference on :8001). Needs IRIS (make iris-up)
+	docker compose up -d --build
+
+services-down:   ## Stop the backend containers
+	docker compose down
+
+services-logs:   ## Follow api + inference logs (Ctrl+C to stop)
+	docker compose logs -f api inference

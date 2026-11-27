@@ -67,8 +67,8 @@ Evaluation on the 14 photos × 3 versions (original, rotated 90°, downscaled to
 
 | Path | What |
 |---|---|
-| [`app/`](app/) | Our code (`app/config.py` = shared settings) |
-| [`mobile/`](mobile/) | Expo / React Native app (Android + iOS): `make mobile-install`, copy `mobile/.env.example` to `mobile/.env.local` (your PC's Wi-Fi IP), then `make mobile` and scan the QR code with Expo Go. Photos go to IRIS as FHIR `Binary` + `DocumentReference` |
+| [`app/`](app/) | Our code (`app/config.py` = shared settings). Backend: `app/api` (FastAPI, :8000) and `app/inference` (FastAPI + Kafka consumer, :8001), started with `make services-up` |
+| [`mobile/`](mobile/) | Expo / React Native app (Android + iOS): `make mobile-install`, copy `mobile/.env.example` to `mobile/.env.local` (your PC's Wi-Fi IP, api port 8000), then `make mobile` and scan the QR code with Expo Go. Talks only to the api service |
 | [`docs/ux-mvp-nemocnicni-strava.md`](docs/ux-mvp-nemocnicni-strava.md) | First Czech UX and FastAPI flow proposal for ward staff: scan, before/after photos, component review and clinical handoff |
 | [`wristband/`](wristband/) | Fake patient wristband: `make wristband`, open http://localhost:8090, scan the QR in the app (new code on every refresh) |
 | [`submodules/FHIR-AI-Hackathon-Kit`](https://github.com/intersystems-community/FHIR-AI-Hackathon-Kit) | Tutorials, Docker IRIS for Health + FHIR server, sample data |
@@ -112,6 +112,7 @@ Run `make help` to see every target.
 - FHIR R4: http://localhost:52773/fhir/r4/ ([Swagger UI](http://localhost:52773/fhir/swagger-ui/index.html))
 - Management Portal: http://localhost:52773/csp/sys/UtilHome.csp
 - Python driver: `localhost:1972`, namespace `FHIRSERVER`
+- api service: http://localhost:8000 ([OpenAPI docs](http://localhost:8000/docs)), inference: http://localhost:8001 ([docs](http://localhost:8001/docs)), Kafka: `localhost:9094`
 
 ## AI coding agents
 
