@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import io
 import json
 import os
@@ -13,7 +14,6 @@ from PIL import Image, ImageOps
 
 from app.tray.tag_crop import find_tag
 
-DEFAULT_MODEL = "qwen3-vl:2b-instruct"
 VALID_DIETS = {2, 3, 9}
 VALID_MEALS = {"Sn", "Ob", "Ve"}
 _MEAL_WORDS = {
@@ -111,26 +111,49 @@ def _parse_json(text: str) -> dict:
     return json.loads(m.group(0))
 
 
-class OllamaBackend:
-    def __init__(self, model: str | None = None, host: str | None = None):
-        import ollama
+class ChatBackend:
+    """Any OpenAI-compatible vision chat endpoint: vLLM on Modal, or Ollama's /v1 locally."""
 
-        self.model = model or os.getenv("TAG_MODEL", DEFAULT_MODEL)
-        self.client = ollama.Client(host=host or os.getenv("OLLAMA_URL", "http://localhost:11434"))
+    def __init__(self, model: str | None = None, base_url: str | None = None, api_key: str | None = None,
+                 timeout: float | None = None):
+        import httpx
+
+        from app import config
+
+        self.model = model or config.TAG_MODEL
+        self.base_url = (base_url or config.TAG_MODEL_URL).rstrip("/")
+        key = config.TAG_MODEL_API_KEY if api_key is None else api_key
+        self.client = httpx.Client(
+            base_url=self.base_url + "/",
+            headers={"Authorization": f"Bearer {key}"} if key else {},
+            timeout=timeout or config.TAG_MODEL_TIMEOUT,
+            # Modal answers a request that waits >150 s (cold start) with a 303 to poll for it.
+            follow_redirects=True,
+        )
 
     @property
     def name(self) -> str:
-        return f"ollama:{self.model}"
+        return self.model
+
+    def request_body(self, prompt: str, im: Image.Image, schema: dict) -> dict:
+        image_url = "data:image/jpeg;base64," + base64.b64encode(jpeg_bytes(im)).decode()
+        return {
+            "model": self.model,
+            "messages": [{"role": "user", "content": [
+                {"type": "image_url", "image_url": {"url": image_url}},
+                {"type": "text", "text": prompt},
+            ]}],
+            "response_format": {"type": "json_schema",
+                                "json_schema": {"name": "answer", "schema": schema, "strict": True}},
+            "temperature": 0,
+            "max_tokens": 300,
+        }
 
     def ask(self, prompt: str, im: Image.Image, schema: dict) -> dict:
-        r = self.client.chat(
-            model=self.model,
-            messages=[{"role": "user", "content": prompt, "images": [jpeg_bytes(im)]}],
-            format=schema,
-            options={"temperature": 0, "num_predict": 300},
-            keep_alive="30m",
-        )
-        return _parse_json(r.message.content)
+        r = self.client.post("chat/completions", json=self.request_body(prompt, im, schema))
+        if r.status_code >= 400:
+            raise RuntimeError(f"tag model HTTP {r.status_code}: {r.text[:300]}")
+        return _parse_json(r.json()["choices"][0]["message"]["content"] or "")
 
 
 def normalise_meal(value) -> str | None:
@@ -259,7 +282,7 @@ def _apply_plate(r: TagReading, plate: str | None) -> None:
 def read_tag(image, backend=None, known_dates: list[str] | None = None,
              meal_candidates: MealCandidates | None = None, long_side: int = 1600) -> TagReading:
     t0 = time.perf_counter()
-    backend = backend or OllamaBackend()
+    backend = backend or ChatBackend()
     full_res = load_image(image)
     view = resize_long(full_res, long_side)
 

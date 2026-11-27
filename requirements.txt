@@ -4,13 +4,11 @@
 # LLM: Google Gemini (chat + embeddings)
 langchain-google-genai
 
-# Tray tag reading (local vision model via Ollama) + HTTP endpoint
-ollama
-opencv-python-headless
-pillow
-
-# Backend services (FastAPI api + inference, Kafka)
+# api service + tray tag reading (OpenCV crop; model behind an OpenAI-compatible endpoint)
 -r requirements-services.txt
+
+# Deploy the tag model to Modal (deploy/modal/tag_model.py)
+modal
 
 # Dev extras
 ipykernel

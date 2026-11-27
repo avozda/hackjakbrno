@@ -1,0 +1,11 @@
+# `railway up` uploads only what the api image needs (the Dockerfile + .dockerignore pick from it).
+submodules/
+mobile/
+wristband/
+docs/
+eval_results/
+tests/
+deploy/
+hack-jak-brno-kolik-toho-pacient-snedl/fotky/
+.venv/
+.claude/

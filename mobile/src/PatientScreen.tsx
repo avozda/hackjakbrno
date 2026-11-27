@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { uploadPlatePhoto, type Patient } from './api';
+import { uploadPlatePhoto, waitForTray, type Patient, type TrayMatch } from './api';
 import { capturePlatePhoto } from './photo';
 
 type Props = { patient: Patient; onDone: () => void };
@@ -15,22 +15,34 @@ type Status =
 export function PatientScreen({ patient, onDone }: Props) {
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const [previewUri, setPreviewUri] = useState<string | null>(null);
+  const [tray, setTray] = useState<TrayMatch | null>(null);
 
   async function takeTrayPhoto() {
     try {
       const photo = await capturePlatePhoto();
       if (!photo) return;
       setPreviewUri(photo.previewUri);
+      setTray(null);
 
       setStatus({ kind: 'busy', message: 'Uploading…' });
       const stored = await uploadPlatePhoto(patient.patient_id, photo);
-
       // Shows up in the terminal running `make mobile`.
-      console.log('Plate photo stored in IRIS:', JSON.stringify(stored, null, 2));
-      setStatus({
-        kind: 'done',
-        message: `Saved Binary/${stored.binary_id} (${Math.round(stored.size / 1024)} KB)\nDocumentReference/${stored.document_reference_id}`,
+      console.log('Plate photo stored in IRIS:', stored.document_reference_id);
+
+      setStatus({ kind: 'busy', message: 'Reading the tray tag…' });
+      const result = await waitForTray(stored.document_reference_id, (s) => {
+        if (s.status === 'requested')
+          setStatus({ kind: 'busy', message: 'Reading the tray tag… (first photo can take a minute)' });
       });
+      if (result.status === 'failed' || !result.result) {
+        throw new Error(`Tag reading failed: ${result.error ?? 'unknown error'}`);
+      }
+      setTray(result.result);
+      setStatus(
+        result.result.ok
+          ? { kind: 'done', message: 'Tray matched to the menu' }
+          : { kind: 'error', message: 'Needs manual confirmation' },
+      );
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       console.error('Plate photo upload failed:', message);
@@ -53,6 +65,8 @@ export function PatientScreen({ patient, onDone }: Props) {
 
       {previewUri && <Image source={{ uri: previewUri }} style={styles.preview} />}
 
+      {tray && <TrayResult tray={tray} />}
+
       <Pressable
         onPress={takeTrayPhoto}
         disabled={busy}
@@ -72,6 +86,35 @@ export function PatientScreen({ patient, onDone }: Props) {
         <Text style={styles.link}>Scan another wristband</Text>
       </Pressable>
     </View>
+  );
+}
+
+const MEALS: Record<string, string> = { Sn: 'Breakfast', Ob: 'Lunch', Ve: 'Dinner' };
+
+function TrayResult({ tray }: { tray: TrayMatch }) {
+  const { tag, totals } = tray;
+  return (
+    <ScrollView style={styles.result} contentContainerStyle={{ gap: 4 }}>
+      <Text style={styles.resultTitle}>
+        Diet {tag.diet ?? '?'} · {MEALS[tag.meal ?? ''] ?? tag.meal ?? '?'} · {tag.date ?? '?'}
+      </Text>
+      {tray.recipes.map((r) => (
+        <Text key={`${r.meal}-${r.name}`} style={styles.resultLine}>
+          • {r.name} ({Math.round(r.energy_kj)} kJ)
+        </Text>
+      ))}
+      {tray.recipes.length > 0 && (
+        <Text style={styles.resultTotals}>
+          {Math.round(totals.energy_kj ?? 0)} kJ · protein {totals.protein_g ?? 0} g · carbs {totals.carbs_g ?? 0} g ·
+          fat {totals.fat_g ?? 0} g
+        </Text>
+      )}
+      {tray.warnings.map((w) => (
+        <Text key={w} style={styles.warning}>
+          ⚠ {w}
+        </Text>
+      ))}
+    </ScrollView>
   );
 }
 
@@ -113,4 +156,9 @@ const styles = StyleSheet.create({
   status: { textAlign: 'center', color: '#333' },
   error: { color: '#c62828' },
   link: { color: '#1f6feb', fontSize: 16 },
+  result: { alignSelf: 'stretch', maxHeight: 220, backgroundColor: '#f6f8fa', borderRadius: 12, padding: 12 },
+  resultTitle: { fontSize: 16, fontWeight: '600', marginBottom: 4 },
+  resultLine: { fontSize: 14, color: '#333' },
+  resultTotals: { fontSize: 13, color: '#555', marginTop: 6 },
+  warning: { fontSize: 13, color: '#b26a00' },
 });

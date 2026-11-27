@@ -17,3 +17,6 @@ __pycache__/
 .DS_Store
 .idea/
 eval_results/
+
+# Node (Railway IaC SDK for .railway/railway.ts)
+node_modules/

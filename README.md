@@ -47,18 +47,18 @@ Whoever is already holding the tray takes the photos, so the workflow shouldn't 
 
 ## Tray tag → menu items (implemented)
 
-The server takes a tray photo, reads the kitchen's paper tag (diet, meal, date) and returns the menu items with their nutrition. Everything runs locally, so photos never leave the machine.
+The api takes a tray photo, reads the kitchen's paper tag (diet, meal, date) in the background and returns the menu items with their nutrition. The vision model is self-hosted: Ollama on a laptop for development, vLLM on Modal when deployed.
 
 1. **OpenCV** finds the white tag on the tray, cuts it out and turns it upright (`app/tray/tag_crop.py`).
-2. **`qwen3-vl:2b-instruct`** (1.9 GB, Ollama) reads the upright tag. If the tag is small in the photo or needed a 180° retry, the model also checks which of the day's meals is on the plate. When tag and plate disagree, the tray is flagged for confirmation and nothing is stored.
+2. **Qwen3-VL 2B** (`qwen3-vl:2b-instruct` on Ollama locally, `Qwen/Qwen3-VL-2B-Instruct` on vLLM/Modal in production) reads the upright tag. If the tag is small in the photo or needed a 180° retry, the model also checks which of the day's meals is on the plate. When tag and plate disagree, the tray is flagged for confirmation and nothing is stored.
 3. **IRIS SQL** (`Kitchen.*`, loaded by `make kitchen`) maps the tag to the menu: tag diet 2 = menu diet 4; diet 9 trays carry breakfast + morning snack or dinner + second dinner.
-4. **FHIR R4**: the tray code finds the `Patient`; the result is saved as a `NutritionOrder` (diet, meal, dishes, nutrient totals) plus the photo as `Media`.
+4. **FHIR R4**: the photo is a `Binary` + `DocumentReference` of the wristband `Patient`; a `Task` tracks the reading (the app polls it) and the result is saved as a `NutritionOrder` (diet, meal, dishes, nutrient totals).
 
 ```sh
 brew install ollama && brew services start ollama
-make ollama-model kitchen tray-patients
-make tray-api     # curl -F image=@tray.jpg -F tray_code=TRAY-001 localhost:8000/tray/identify
-make eval-tags    # accuracy on the 14 kitchen photos
+make ollama-model kitchen
+make api          # then: POST /v1/patients/resolve, POST /v1/patients/{id}/photos, GET /v1/photos/{doc}/tray
+make eval-tags    # accuracy on the 14 kitchen photos (TAG_MODEL_URL/TAG_MODEL pick the endpoint)
 ```
 
 Evaluation on the 14 photos × 3 versions (original, rotated 90°, downscaled to 1000 px): diet, meal and date are all correct on 14/14 original and 14/14 rotated photos, and 13/14 at 1000 px (measured with the plate check run on every image). FHIR round trip: 14/14. Typical time is about 5 s per tray on an M4. It is only 14 photos from one phone, so re-check on photos from the ward.
@@ -67,7 +67,8 @@ Evaluation on the 14 photos × 3 versions (original, rotated 90°, downscaled to
 
 | Path | What |
 |---|---|
-| [`app/`](app/) | Our code (`app/config.py` = shared settings). Backend: `app/api` (FastAPI, :8000) and `app/inference` (FastAPI + Kafka consumer, :8001), started with `make services-up` |
+| [`app/`](app/) | Our code (`app/config.py` = shared settings). Backend: `app/api` (FastAPI, :8000; `make api`), tray pipeline in `app/tray` |
+| [`deploy/`](deploy/), [`.railway/`](.railway/railway.ts), [`docs/deploy.md`](docs/deploy.md) | Production: api + IRIS on Railway, tag model (vLLM) on Modal |
 | [`mobile/`](mobile/) | Expo / React Native app (Android + iOS): `make mobile-install`, copy `mobile/.env.example` to `mobile/.env.local` (your PC's Wi-Fi IP, api port 8000), then `make mobile` and scan the QR code with Expo Go. Talks only to the api service |
 | [`docs/ux-mvp-nemocnicni-strava.md`](docs/ux-mvp-nemocnicni-strava.md) | First Czech UX and FastAPI flow proposal for ward staff: scan, before/after photos, component review and clinical handoff |
 | [`wristband/`](wristband/) | Fake patient wristband: `make wristband`, open http://localhost:8090, scan the QR in the app (new code on every refresh) |
@@ -112,7 +113,7 @@ Run `make help` to see every target.
 - FHIR R4: http://localhost:52773/fhir/r4/ ([Swagger UI](http://localhost:52773/fhir/swagger-ui/index.html))
 - Management Portal: http://localhost:52773/csp/sys/UtilHome.csp
 - Python driver: `localhost:1972`, namespace `FHIRSERVER`
-- api service: http://localhost:8000 ([OpenAPI docs](http://localhost:8000/docs)), inference: http://localhost:8001 ([docs](http://localhost:8001/docs)), Kafka: `localhost:9094`
+- api service: http://localhost:8000 ([OpenAPI docs](http://localhost:8000/docs)) with `make api`; deployed on Railway (see [docs/deploy.md](docs/deploy.md))
 
 ## AI coding agents
 

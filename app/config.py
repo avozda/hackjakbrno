@@ -29,9 +29,14 @@ def iris_connection(namespace: str | None = None):
 
     return iris.connect(IRIS_HOST, IRIS_PORT, namespace or IRIS_NAMESPACE, IRIS_USERNAME, IRIS_PASSWORD)
 
-# --- Backend services (app/api, app/inference) ---
-# Docker Compose overrides these for the containers (kafka:9092, host.docker.internal for IRIS).
-KAFKA_BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9094")
-PLATE_PHOTO_TOPIC = os.getenv("PLATE_PHOTO_TOPIC", "plate-photos")
-INFERENCE_GROUP_ID = os.getenv("INFERENCE_GROUP_ID", "inference")
+# --- api service (app/api) ---
 MAX_PHOTO_BYTES = int(os.getenv("MAX_PHOTO_BYTES", str(10 * 1024 * 1024)))
+
+# --- Tray tag reader: any OpenAI-compatible vision endpoint ---
+# Local dev: Ollama (http://localhost:11434/v1, qwen3-vl:2b-instruct).
+# Deployed: vLLM on Modal (deploy/modal/tag_model.py, Qwen/Qwen3-VL-2B-Instruct).
+TAG_MODEL_URL = os.getenv("TAG_MODEL_URL", "http://localhost:11434/v1")
+TAG_MODEL = os.getenv("TAG_MODEL", "qwen3-vl:2b-instruct")
+TAG_MODEL_API_KEY = os.getenv("TAG_MODEL_API_KEY", "")
+# Long enough to cover a Modal cold start (vLLM loading the model).
+TAG_MODEL_TIMEOUT = float(os.getenv("TAG_MODEL_TIMEOUT", "300"))
