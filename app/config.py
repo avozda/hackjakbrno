@@ -10,7 +10,7 @@ load_dotenv(ROOT / ".env")
 
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 CHAT_MODEL = os.getenv("CHAT_MODEL", "gemini-4-hydrogen")
-EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "gemini-embedding-001")
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "gemini-embedding-2")
 EMBEDDING_DIM = int(os.getenv("EMBEDDING_DIM", "1536"))
 
 IRIS_HOST = os.getenv("IRIS_HOST", "localhost")
