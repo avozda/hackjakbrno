@@ -26,6 +26,16 @@
         "projectId": "203098d8-e980-42c5-8146-83ca89def312"
       }
     },
-    "owner": "stoptusin"
+    "owner": "stoptusin",
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow $(PRODUCT_NAME) to photograph meal trays.",
+          "photosPermission": false,
+          "microphonePermission": false
+        }
+      ]
+    ]
   }
 }

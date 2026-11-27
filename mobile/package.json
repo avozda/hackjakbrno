@@ -4,6 +4,8 @@
   "main": "index.ts",
   "dependencies": {
     "expo": "~58.1.0",
+    "expo-image-manipulator": "~58.0.16",
+    "expo-image-picker": "~58.0.10",
     "expo-status-bar": "~58.0.5",
     "react": "19.3.0",
     "react-native": "0.88.1"
