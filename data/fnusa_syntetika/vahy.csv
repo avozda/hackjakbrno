@@ -1,0 +1,521 @@
+id,datum,jidlo,dieta,receptura,gramy_pred,gramy_po,synteticke,simulovano
+syn_414522_v00,2026-11-23,Ob,3,*vepřová pečeně selská N,100,100.0,1,1
+syn_414522_v00,2026-11-23,Ob,3,*brambory vařené N,100,75.5,1,1
+syn_414522_v00,2026-11-23,Ob,3,*kapusta - N,100,100.0,1,1
+syn_414522_v00,2026-11-23,Ob,3,*polévka drůbeží s drobením N + D,100,75.0,1,1
+syn_414522_v01,2026-11-23,Ob,3,*vepřová pečeně selská N,100,24.9,1,1
+syn_414522_v01,2026-11-23,Ob,3,*brambory vařené N,100,52.7,1,1
+syn_414522_v01,2026-11-23,Ob,3,*kapusta - N,100,0.1,1,1
+syn_414522_v01,2026-11-23,Ob,3,*polévka drůbeží s drobením N + D,100,100.0,1,1
+syn_414522_v02,2026-11-23,Ob,3,*vepřová pečeně selská N,100,0.0,1,1
+syn_414522_v02,2026-11-23,Ob,3,*brambory vařené N,100,100.0,1,1
+syn_414522_v02,2026-11-23,Ob,3,*kapusta - N,100,100.0,1,1
+syn_414522_v02,2026-11-23,Ob,3,*polévka drůbeží s drobením N + D,100,75.0,1,1
+syn_414522_v03,2026-11-23,Ob,3,*vepřová pečeně selská N,100,49.9,1,1
+syn_414522_v03,2026-11-23,Ob,3,*brambory vařené N,100,0.1,1,1
+syn_414522_v03,2026-11-23,Ob,3,*kapusta - N,100,100.0,1,1
+syn_414522_v03,2026-11-23,Ob,3,*polévka drůbeží s drobením N + D,100,25.0,1,1
+syn_414522_v04,2026-11-23,Ob,3,*vepřová pečeně selská N,100,100.0,1,1
+syn_414522_v04,2026-11-23,Ob,3,*brambory vařené N,100,50.9,1,1
+syn_414522_v04,2026-11-23,Ob,3,*kapusta - N,100,100.0,1,1
+syn_414522_v04,2026-11-23,Ob,3,*polévka drůbeží s drobením N + D,100,75.0,1,1
+syn_414522_v05,2026-11-23,Ob,3,*vepřová pečeně selská N,100,100.0,1,1
+syn_414522_v05,2026-11-23,Ob,3,*brambory vařené N,100,52.0,1,1
+syn_414522_v05,2026-11-23,Ob,3,*kapusta - N,100,25.1,1,1
+syn_414522_v05,2026-11-23,Ob,3,*polévka drůbeží s drobením N + D,100,50.0,1,1
+syn_414522_v06,2026-11-23,Ob,3,*vepřová pečeně selská N,100,50.0,1,1
+syn_414522_v06,2026-11-23,Ob,3,*brambory vařené N,100,26.3,1,1
+syn_414522_v06,2026-11-23,Ob,3,*kapusta - N,100,50.0,1,1
+syn_414522_v06,2026-11-23,Ob,3,*polévka drůbeží s drobením N + D,100,100.0,1,1
+syn_414522_v07,2026-11-23,Ob,3,*vepřová pečeně selská N,100,50.0,1,1
+syn_414522_v07,2026-11-23,Ob,3,*brambory vařené N,100,75.5,1,1
+syn_414522_v07,2026-11-23,Ob,3,*kapusta - N,100,100.0,1,1
+syn_414522_v07,2026-11-23,Ob,3,*polévka drůbeží s drobením N + D,100,50.0,1,1
+syn_414522_v08,2026-11-23,Ob,3,*vepřová pečeně selská N,100,75.0,1,1
+syn_414522_v08,2026-11-23,Ob,3,*brambory vařené N,100,27.5,1,1
+syn_414522_v08,2026-11-23,Ob,3,*kapusta - N,100,100.0,1,1
+syn_414522_v08,2026-11-23,Ob,3,*polévka drůbeží s drobením N + D,100,25.0,1,1
+syn_414522_v09,2026-11-23,Ob,3,*vepřová pečeně selská N,100,50.0,1,1
+syn_414522_v09,2026-11-23,Ob,3,*brambory vařené N,100,100.0,1,1
+syn_414522_v09,2026-11-23,Ob,3,*kapusta - N,100,100.0,1,1
+syn_414522_v09,2026-11-23,Ob,3,*polévka drůbeží s drobením N + D,100,75.0,1,1
+syn_347262_v00,2026-11-24,Ob,4,*brambory s pažitkou a máslem D-čerstvá,100,0.0,1,1
+syn_347262_v00,2026-11-24,Ob,4,*pečené filé na bylinkách D,100,75.0,1,1
+syn_347262_v00,2026-11-24,Ob,4,*salát z čínského zelí,100,75.0,1,1
+syn_347262_v00,2026-11-24,Ob,4,*polévka rajská s rýží D-DIA,100,100.0,1,1
+syn_347262_v01,2026-11-24,Ob,4,*brambory s pažitkou a máslem D-čerstvá,100,0.0,1,1
+syn_347262_v01,2026-11-24,Ob,4,*pečené filé na bylinkách D,100,25.0,1,1
+syn_347262_v01,2026-11-24,Ob,4,*salát z čínského zelí,100,75.1,1,1
+syn_347262_v01,2026-11-24,Ob,4,*polévka rajská s rýží D-DIA,100,0.0,1,1
+syn_347262_v02,2026-11-24,Ob,4,*brambory s pažitkou a máslem D-čerstvá,100,100.0,1,1
+syn_347262_v02,2026-11-24,Ob,4,*pečené filé na bylinkách D,100,49.8,1,1
+syn_347262_v02,2026-11-24,Ob,4,*salát z čínského zelí,100,25.0,1,1
+syn_347262_v02,2026-11-24,Ob,4,*polévka rajská s rýží D-DIA,100,0.0,1,1
+syn_347262_v03,2026-11-24,Ob,4,*brambory s pažitkou a máslem D-čerstvá,100,26.6,1,1
+syn_347262_v03,2026-11-24,Ob,4,*pečené filé na bylinkách D,100,49.8,1,1
+syn_347262_v03,2026-11-24,Ob,4,*salát z čínského zelí,100,50.2,1,1
+syn_347262_v03,2026-11-24,Ob,4,*polévka rajská s rýží D-DIA,100,50.0,1,1
+syn_347262_v04,2026-11-24,Ob,4,*brambory s pažitkou a máslem D-čerstvá,100,51.1,1,1
+syn_347262_v04,2026-11-24,Ob,4,*pečené filé na bylinkách D,100,100.0,1,1
+syn_347262_v04,2026-11-24,Ob,4,*salát z čínského zelí,100,100.0,1,1
+syn_347262_v04,2026-11-24,Ob,4,*polévka rajská s rýží D-DIA,100,75.0,1,1
+syn_347262_v05,2026-11-24,Ob,4,*brambory s pažitkou a máslem D-čerstvá,100,100.0,1,1
+syn_347262_v05,2026-11-24,Ob,4,*pečené filé na bylinkách D,100,100.0,1,1
+syn_347262_v05,2026-11-24,Ob,4,*salát z čínského zelí,100,50.3,1,1
+syn_347262_v05,2026-11-24,Ob,4,*polévka rajská s rýží D-DIA,100,0.0,1,1
+syn_347262_v06,2026-11-24,Ob,4,*brambory s pažitkou a máslem D-čerstvá,100,75.6,1,1
+syn_347262_v06,2026-11-24,Ob,4,*pečené filé na bylinkách D,100,0.0,1,1
+syn_347262_v06,2026-11-24,Ob,4,*salát z čínského zelí,100,75.2,1,1
+syn_347262_v06,2026-11-24,Ob,4,*polévka rajská s rýží D-DIA,100,25.0,1,1
+syn_347262_v07,2026-11-24,Ob,4,*brambory s pažitkou a máslem D-čerstvá,100,100.0,1,1
+syn_347262_v07,2026-11-24,Ob,4,*pečené filé na bylinkách D,100,25.0,1,1
+syn_347262_v07,2026-11-24,Ob,4,*salát z čínského zelí,100,25.1,1,1
+syn_347262_v07,2026-11-24,Ob,4,*polévka rajská s rýží D-DIA,100,0.0,1,1
+syn_347262_v08,2026-11-24,Ob,4,*brambory s pažitkou a máslem D-čerstvá,100,77.3,1,1
+syn_347262_v08,2026-11-24,Ob,4,*pečené filé na bylinkách D,100,25.0,1,1
+syn_347262_v08,2026-11-24,Ob,4,*salát z čínského zelí,100,49.3,1,1
+syn_347262_v08,2026-11-24,Ob,4,*polévka rajská s rýží D-DIA,100,0.0,1,1
+syn_347262_v09,2026-11-24,Ob,4,*brambory s pažitkou a máslem D-čerstvá,100,100.0,1,1
+syn_347262_v09,2026-11-24,Ob,4,*pečené filé na bylinkách D,100,100.0,1,1
+syn_347262_v09,2026-11-24,Ob,4,*salát z čínského zelí,100,100.0,1,1
+syn_347262_v09,2026-11-24,Ob,4,*polévka rajská s rýží D-DIA,100,0.0,1,1
+syn_529078_v00,2026-11-23,Ob,4,*polévka cuketová krémová s řapíkatým celerem D,100,100.0,1,1
+syn_529078_v00,2026-11-23,Ob,4,*vepřový perkelt (nudličky) dietní,100,0.0,1,1
+syn_529078_v00,2026-11-23,Ob,4,*těstoviny špecle,100,100.0,1,1
+syn_529078_v01,2026-11-23,Ob,4,*polévka cuketová krémová s řapíkatým celerem D,100,50.0,1,1
+syn_529078_v01,2026-11-23,Ob,4,*vepřový perkelt (nudličky) dietní,100,100.0,1,1
+syn_529078_v01,2026-11-23,Ob,4,*těstoviny špecle,100,100.0,1,1
+syn_529078_v02,2026-11-23,Ob,4,*polévka cuketová krémová s řapíkatým celerem D,100,75.0,1,1
+syn_529078_v02,2026-11-23,Ob,4,*vepřový perkelt (nudličky) dietní,100,50.0,1,1
+syn_529078_v02,2026-11-23,Ob,4,*těstoviny špecle,100,73.8,1,1
+syn_529078_v03,2026-11-23,Ob,4,*polévka cuketová krémová s řapíkatým celerem D,100,50.0,1,1
+syn_529078_v03,2026-11-23,Ob,4,*vepřový perkelt (nudličky) dietní,100,23.9,1,1
+syn_529078_v03,2026-11-23,Ob,4,*těstoviny špecle,100,49.6,1,1
+syn_529078_v04,2026-11-23,Ob,4,*polévka cuketová krémová s řapíkatým celerem D,100,100.0,1,1
+syn_529078_v04,2026-11-23,Ob,4,*vepřový perkelt (nudličky) dietní,100,50.0,1,1
+syn_529078_v04,2026-11-23,Ob,4,*těstoviny špecle,100,0.0,1,1
+syn_529078_v05,2026-11-23,Ob,4,*polévka cuketová krémová s řapíkatým celerem D,100,100.0,1,1
+syn_529078_v05,2026-11-23,Ob,4,*vepřový perkelt (nudličky) dietní,100,100.0,1,1
+syn_529078_v05,2026-11-23,Ob,4,*těstoviny špecle,100,0.0,1,1
+syn_529078_v06,2026-11-23,Ob,4,*polévka cuketová krémová s řapíkatým celerem D,100,0.0,1,1
+syn_529078_v06,2026-11-23,Ob,4,*vepřový perkelt (nudličky) dietní,100,100.0,1,1
+syn_529078_v06,2026-11-23,Ob,4,*těstoviny špecle,100,75.0,1,1
+syn_529078_v07,2026-11-23,Ob,4,*polévka cuketová krémová s řapíkatým celerem D,100,0.0,1,1
+syn_529078_v07,2026-11-23,Ob,4,*vepřový perkelt (nudličky) dietní,100,25.1,1,1
+syn_529078_v07,2026-11-23,Ob,4,*těstoviny špecle,100,74.6,1,1
+syn_529078_v08,2026-11-23,Ob,4,*polévka cuketová krémová s řapíkatým celerem D,100,100.0,1,1
+syn_529078_v08,2026-11-23,Ob,4,*vepřový perkelt (nudličky) dietní,100,50.0,1,1
+syn_529078_v08,2026-11-23,Ob,4,*těstoviny špecle,100,24.6,1,1
+syn_529078_v09,2026-11-23,Ob,4,*polévka cuketová krémová s řapíkatým celerem D,100,75.0,1,1
+syn_529078_v09,2026-11-23,Ob,4,*vepřový perkelt (nudličky) dietní,100,23.7,1,1
+syn_529078_v09,2026-11-23,Ob,4,*těstoviny špecle,100,100.0,1,1
+syn_WA0016_v00,2026-11-23,Ve,3,*hruška,100,74.3,1,1
+syn_WA0016_v00,2026-11-23,Ve,3,"*CHLEB_chléb 0,12",100,48.6,1,1
+syn_WA0016_v00,2026-11-23,Ve,3,*pomazánka hermelínová,100,100.0,1,0
+syn_WA0016_v01,2026-11-23,Ve,3,*hruška,100,32.9,1,1
+syn_WA0016_v01,2026-11-23,Ve,3,"*CHLEB_chléb 0,12",100,26.1,1,1
+syn_WA0016_v01,2026-11-23,Ve,3,*pomazánka hermelínová,100,100.0,1,0
+syn_WA0016_v02,2026-11-23,Ve,3,*hruška,100,23.4,1,1
+syn_WA0016_v02,2026-11-23,Ve,3,"*CHLEB_chléb 0,12",100,0.0,1,1
+syn_WA0016_v02,2026-11-23,Ve,3,*pomazánka hermelínová,100,100.0,1,0
+syn_WA0016_v03,2026-11-23,Ve,3,*hruška,100,31.5,1,1
+syn_WA0016_v03,2026-11-23,Ve,3,"*CHLEB_chléb 0,12",100,48.6,1,1
+syn_WA0016_v03,2026-11-23,Ve,3,*pomazánka hermelínová,100,100.0,1,0
+syn_WA0016_v04,2026-11-23,Ve,3,*hruška,100,24.0,1,1
+syn_WA0016_v04,2026-11-23,Ve,3,"*CHLEB_chléb 0,12",100,100.0,1,1
+syn_WA0016_v04,2026-11-23,Ve,3,*pomazánka hermelínová,100,100.0,1,0
+syn_WA0016_v05,2026-11-23,Ve,3,*hruška,100,31.8,1,1
+syn_WA0016_v05,2026-11-23,Ve,3,"*CHLEB_chléb 0,12",100,0.0,1,1
+syn_WA0016_v05,2026-11-23,Ve,3,*pomazánka hermelínová,100,100.0,1,0
+syn_WA0016_v06,2026-11-23,Ve,3,*hruška,100,33.1,1,1
+syn_WA0016_v06,2026-11-23,Ve,3,"*CHLEB_chléb 0,12",100,73.9,1,1
+syn_WA0016_v06,2026-11-23,Ve,3,*pomazánka hermelínová,100,100.0,1,0
+syn_WA0016_v07,2026-11-23,Ve,3,*hruška,100,23.3,1,1
+syn_WA0016_v07,2026-11-23,Ve,3,"*CHLEB_chléb 0,12",100,0.0,1,1
+syn_WA0016_v07,2026-11-23,Ve,3,*pomazánka hermelínová,100,100.0,1,0
+syn_WA0016_v08,2026-11-23,Ve,3,*hruška,100,100.0,1,1
+syn_WA0016_v08,2026-11-23,Ve,3,"*CHLEB_chléb 0,12",100,100.0,1,1
+syn_WA0016_v08,2026-11-23,Ve,3,*pomazánka hermelínová,100,100.0,1,0
+syn_WA0016_v09,2026-11-23,Ve,3,*hruška,100,23.7,1,1
+syn_WA0016_v09,2026-11-23,Ve,3,"*CHLEB_chléb 0,12",100,24.2,1,1
+syn_WA0016_v09,2026-11-23,Ve,3,*pomazánka hermelínová,100,100.0,1,0
+syn_WA0017_v00,2026-11-23,Ve,4,*banán ks,100,100.0,1,1
+syn_WA0017_v00,2026-11-23,Ve,4,*pomazánka zakarpatská D,100,100.0,1,0
+syn_WA0017_v00,2026-11-23,Ve,4,*ROHLIK_rohlík 2ks,100,49.0,1,1
+syn_WA0017_v01,2026-11-23,Ve,4,*banán ks,100,0.0,1,1
+syn_WA0017_v01,2026-11-23,Ve,4,*pomazánka zakarpatská D,100,100.0,1,0
+syn_WA0017_v01,2026-11-23,Ve,4,*ROHLIK_rohlík 2ks,100,73.7,1,1
+syn_WA0017_v02,2026-11-23,Ve,4,*banán ks,100,0.0,1,1
+syn_WA0017_v02,2026-11-23,Ve,4,*pomazánka zakarpatská D,100,100.0,1,0
+syn_WA0017_v02,2026-11-23,Ve,4,*ROHLIK_rohlík 2ks,100,48.2,1,1
+syn_WA0017_v03,2026-11-23,Ve,4,*banán ks,100,100.0,1,1
+syn_WA0017_v03,2026-11-23,Ve,4,*pomazánka zakarpatská D,100,100.0,1,0
+syn_WA0017_v03,2026-11-23,Ve,4,*ROHLIK_rohlík 2ks,100,48.5,1,1
+syn_WA0017_v04,2026-11-23,Ve,4,*banán ks,100,100.0,1,1
+syn_WA0017_v04,2026-11-23,Ve,4,*pomazánka zakarpatská D,100,100.0,1,0
+syn_WA0017_v04,2026-11-23,Ve,4,*ROHLIK_rohlík 2ks,100,100.0,1,1
+syn_WA0017_v05,2026-11-23,Ve,4,*banán ks,100,0.0,1,1
+syn_WA0017_v05,2026-11-23,Ve,4,*pomazánka zakarpatská D,100,100.0,1,0
+syn_WA0017_v05,2026-11-23,Ve,4,*ROHLIK_rohlík 2ks,100,0.0,1,1
+syn_WA0017_v06,2026-11-23,Ve,4,*banán ks,100,100.0,1,1
+syn_WA0017_v06,2026-11-23,Ve,4,*pomazánka zakarpatská D,100,100.0,1,0
+syn_WA0017_v06,2026-11-23,Ve,4,*ROHLIK_rohlík 2ks,100,100.0,1,1
+syn_WA0017_v07,2026-11-23,Ve,4,*banán ks,100,0.0,1,1
+syn_WA0017_v07,2026-11-23,Ve,4,*pomazánka zakarpatská D,100,100.0,1,0
+syn_WA0017_v07,2026-11-23,Ve,4,*ROHLIK_rohlík 2ks,100,0.0,1,1
+syn_WA0017_v08,2026-11-23,Ve,4,*banán ks,100,0.0,1,1
+syn_WA0017_v08,2026-11-23,Ve,4,*pomazánka zakarpatská D,100,100.0,1,0
+syn_WA0017_v08,2026-11-23,Ve,4,*ROHLIK_rohlík 2ks,100,72.8,1,1
+syn_WA0017_v09,2026-11-23,Ve,4,*banán ks,100,0.0,1,1
+syn_WA0017_v09,2026-11-23,Ve,4,*pomazánka zakarpatská D,100,100.0,1,0
+syn_WA0017_v09,2026-11-23,Ve,4,*ROHLIK_rohlík 2ks,100,24.0,1,1
+syn_WA0015_v00,2026-11-23,Ve,9,*hruška,100,31.8,1,1
+syn_WA0015_v00,2026-11-23,Ve,9,"*CHLEB_chléb 0,12",100,23.7,1,1
+syn_WA0015_v00,2026-11-23,Ve,9,*pomazánka hermelínová,100,100.0,1,0
+syn_WA0015_v00,2026-11-23,V2,9,*GRAHAM_grahamová banketka,100,73.5,1,1
+syn_WA0015_v00,2026-11-23,V2,9,*sýr Eidam 50g kg,100,100.0,1,0
+syn_WA0015_v01,2026-11-23,Ve,9,*hruška,100,24.1,1,1
+syn_WA0015_v01,2026-11-23,Ve,9,"*CHLEB_chléb 0,12",100,23.8,1,1
+syn_WA0015_v01,2026-11-23,Ve,9,*pomazánka hermelínová,100,100.0,1,0
+syn_WA0015_v01,2026-11-23,V2,9,*GRAHAM_grahamová banketka,100,74.2,1,1
+syn_WA0015_v01,2026-11-23,V2,9,*sýr Eidam 50g kg,100,100.0,1,0
+syn_WA0015_v02,2026-11-23,Ve,9,*hruška,100,31.5,1,1
+syn_WA0015_v02,2026-11-23,Ve,9,"*CHLEB_chléb 0,12",100,0.0,1,1
+syn_WA0015_v02,2026-11-23,Ve,9,*pomazánka hermelínová,100,100.0,1,0
+syn_WA0015_v02,2026-11-23,V2,9,*GRAHAM_grahamová banketka,100,73.0,1,1
+syn_WA0015_v02,2026-11-23,V2,9,*sýr Eidam 50g kg,100,100.0,1,0
+syn_WA0015_v03,2026-11-23,Ve,9,*hruška,100,24.9,1,1
+syn_WA0015_v03,2026-11-23,Ve,9,"*CHLEB_chléb 0,12",100,23.7,1,1
+syn_WA0015_v03,2026-11-23,Ve,9,*pomazánka hermelínová,100,100.0,1,0
+syn_WA0015_v03,2026-11-23,V2,9,*GRAHAM_grahamová banketka,100,74.2,1,1
+syn_WA0015_v03,2026-11-23,V2,9,*sýr Eidam 50g kg,100,100.0,1,0
+syn_WA0015_v04,2026-11-23,Ve,9,*hruška,100,22.7,1,1
+syn_WA0015_v04,2026-11-23,Ve,9,"*CHLEB_chléb 0,12",100,0.0,1,1
+syn_WA0015_v04,2026-11-23,Ve,9,*pomazánka hermelínová,100,100.0,1,0
+syn_WA0015_v04,2026-11-23,V2,9,*GRAHAM_grahamová banketka,100,23.5,1,1
+syn_WA0015_v04,2026-11-23,V2,9,*sýr Eidam 50g kg,100,100.0,1,0
+syn_WA0015_v05,2026-11-23,Ve,9,*hruška,100,32.1,1,1
+syn_WA0015_v05,2026-11-23,Ve,9,"*CHLEB_chléb 0,12",100,73.6,1,1
+syn_WA0015_v05,2026-11-23,Ve,9,*pomazánka hermelínová,100,100.0,1,0
+syn_WA0015_v05,2026-11-23,V2,9,*GRAHAM_grahamová banketka,100,0.0,1,1
+syn_WA0015_v05,2026-11-23,V2,9,*sýr Eidam 50g kg,100,100.0,1,0
+syn_WA0015_v06,2026-11-23,Ve,9,*hruška,100,25.2,1,1
+syn_WA0015_v06,2026-11-23,Ve,9,"*CHLEB_chléb 0,12",100,100.0,1,1
+syn_WA0015_v06,2026-11-23,Ve,9,*pomazánka hermelínová,100,100.0,1,0
+syn_WA0015_v06,2026-11-23,V2,9,*GRAHAM_grahamová banketka,100,23.4,1,1
+syn_WA0015_v06,2026-11-23,V2,9,*sýr Eidam 50g kg,100,100.0,1,0
+syn_WA0015_v07,2026-11-23,Ve,9,*hruška,100,23.5,1,1
+syn_WA0015_v07,2026-11-23,Ve,9,"*CHLEB_chléb 0,12",100,0.0,1,1
+syn_WA0015_v07,2026-11-23,Ve,9,*pomazánka hermelínová,100,100.0,1,0
+syn_WA0015_v07,2026-11-23,V2,9,*GRAHAM_grahamová banketka,100,100.0,1,1
+syn_WA0015_v07,2026-11-23,V2,9,*sýr Eidam 50g kg,100,100.0,1,0
+syn_WA0015_v08,2026-11-23,Ve,9,*hruška,100,73.8,1,1
+syn_WA0015_v08,2026-11-23,Ve,9,"*CHLEB_chléb 0,12",100,24.0,1,1
+syn_WA0015_v08,2026-11-23,Ve,9,*pomazánka hermelínová,100,100.0,1,0
+syn_WA0015_v08,2026-11-23,V2,9,*GRAHAM_grahamová banketka,100,48.7,1,1
+syn_WA0015_v08,2026-11-23,V2,9,*sýr Eidam 50g kg,100,100.0,1,0
+syn_WA0015_v09,2026-11-23,Ve,9,*hruška,100,32.6,1,1
+syn_WA0015_v09,2026-11-23,Ve,9,"*CHLEB_chléb 0,12",100,73.3,1,1
+syn_WA0015_v09,2026-11-23,Ve,9,*pomazánka hermelínová,100,100.0,1,0
+syn_WA0015_v09,2026-11-23,V2,9,*GRAHAM_grahamová banketka,100,24.4,1,1
+syn_WA0015_v09,2026-11-23,V2,9,*sýr Eidam 50g kg,100,100.0,1,0
+syn_WA0013_v00,2026-11-24,Sn,3,"*CHLEB_chléb 0,12",100,0.0,1,1
+syn_WA0013_v00,2026-11-24,Sn,3,*jablko,100,74.2,1,1
+syn_WA0013_v00,2026-11-24,Sn,3,*máslo flora,100,100.0,1,0
+syn_WA0013_v00,2026-11-24,Sn,3,*šunka mini 50g,100,100.0,1,0
+syn_WA0013_v01,2026-11-24,Sn,3,"*CHLEB_chléb 0,12",100,0.0,1,1
+syn_WA0013_v01,2026-11-24,Sn,3,*jablko,100,73.6,1,1
+syn_WA0013_v01,2026-11-24,Sn,3,*máslo flora,100,100.0,1,0
+syn_WA0013_v01,2026-11-24,Sn,3,*šunka mini 50g,100,100.0,1,0
+syn_WA0013_v02,2026-11-24,Sn,3,"*CHLEB_chléb 0,12",100,48.1,1,1
+syn_WA0013_v02,2026-11-24,Sn,3,*jablko,100,100.0,1,1
+syn_WA0013_v02,2026-11-24,Sn,3,*máslo flora,100,100.0,1,0
+syn_WA0013_v02,2026-11-24,Sn,3,*šunka mini 50g,100,100.0,1,0
+syn_WA0013_v03,2026-11-24,Sn,3,"*CHLEB_chléb 0,12",100,0.0,1,1
+syn_WA0013_v03,2026-11-24,Sn,3,*jablko,100,73.6,1,1
+syn_WA0013_v03,2026-11-24,Sn,3,*máslo flora,100,100.0,1,0
+syn_WA0013_v03,2026-11-24,Sn,3,*šunka mini 50g,100,100.0,1,0
+syn_WA0013_v04,2026-11-24,Sn,3,"*CHLEB_chléb 0,12",100,23.4,1,1
+syn_WA0013_v04,2026-11-24,Sn,3,*jablko,100,74.1,1,1
+syn_WA0013_v04,2026-11-24,Sn,3,*máslo flora,100,100.0,1,0
+syn_WA0013_v04,2026-11-24,Sn,3,*šunka mini 50g,100,100.0,1,0
+syn_WA0013_v05,2026-11-24,Sn,3,"*CHLEB_chléb 0,12",100,0.0,1,1
+syn_WA0013_v05,2026-11-24,Sn,3,*jablko,100,100.0,1,1
+syn_WA0013_v05,2026-11-24,Sn,3,*máslo flora,100,100.0,1,0
+syn_WA0013_v05,2026-11-24,Sn,3,*šunka mini 50g,100,100.0,1,0
+syn_WA0013_v06,2026-11-24,Sn,3,"*CHLEB_chléb 0,12",100,49.0,1,1
+syn_WA0013_v06,2026-11-24,Sn,3,*jablko,100,24.7,1,1
+syn_WA0013_v06,2026-11-24,Sn,3,*máslo flora,100,100.0,1,0
+syn_WA0013_v06,2026-11-24,Sn,3,*šunka mini 50g,100,100.0,1,0
+syn_WA0013_v07,2026-11-24,Sn,3,"*CHLEB_chléb 0,12",100,24.0,1,1
+syn_WA0013_v07,2026-11-24,Sn,3,*jablko,100,31.1,1,1
+syn_WA0013_v07,2026-11-24,Sn,3,*máslo flora,100,100.0,1,0
+syn_WA0013_v07,2026-11-24,Sn,3,*šunka mini 50g,100,100.0,1,0
+syn_WA0013_v08,2026-11-24,Sn,3,"*CHLEB_chléb 0,12",100,0.0,1,1
+syn_WA0013_v08,2026-11-24,Sn,3,*jablko,100,32.2,1,1
+syn_WA0013_v08,2026-11-24,Sn,3,*máslo flora,100,100.0,1,0
+syn_WA0013_v08,2026-11-24,Sn,3,*šunka mini 50g,100,100.0,1,0
+syn_WA0013_v09,2026-11-24,Sn,3,"*CHLEB_chléb 0,12",100,100.0,1,1
+syn_WA0013_v09,2026-11-24,Sn,3,*jablko,100,100.0,1,1
+syn_WA0013_v09,2026-11-24,Sn,3,*máslo flora,100,100.0,1,0
+syn_WA0013_v09,2026-11-24,Sn,3,*šunka mini 50g,100,100.0,1,0
+syn_WA0012_v00,2026-11-24,Sn,4,*jablko,100,100.0,1,1
+syn_WA0012_v00,2026-11-24,Sn,4,*máslo flora,100,100.0,1,0
+syn_WA0012_v00,2026-11-24,Sn,4,*šunka mini 50g,100,100.0,1,0
+syn_WA0012_v00,2026-11-24,Sn,4,*TOUST 4 PL_chléb,100,100.0,1,1
+syn_WA0012_v01,2026-11-24,Sn,4,*jablko,100,74.5,1,1
+syn_WA0012_v01,2026-11-24,Sn,4,*máslo flora,100,100.0,1,0
+syn_WA0012_v01,2026-11-24,Sn,4,*šunka mini 50g,100,100.0,1,0
+syn_WA0012_v01,2026-11-24,Sn,4,*TOUST 4 PL_chléb,100,25.3,1,1
+syn_WA0012_v02,2026-11-24,Sn,4,*jablko,100,32.6,1,1
+syn_WA0012_v02,2026-11-24,Sn,4,*máslo flora,100,100.0,1,0
+syn_WA0012_v02,2026-11-24,Sn,4,*šunka mini 50g,100,100.0,1,0
+syn_WA0012_v02,2026-11-24,Sn,4,*TOUST 4 PL_chléb,100,74.0,1,1
+syn_WA0012_v03,2026-11-24,Sn,4,*jablko,100,23.1,1,1
+syn_WA0012_v03,2026-11-24,Sn,4,*máslo flora,100,100.0,1,0
+syn_WA0012_v03,2026-11-24,Sn,4,*šunka mini 50g,100,100.0,1,0
+syn_WA0012_v03,2026-11-24,Sn,4,*TOUST 4 PL_chléb,100,24.3,1,1
+syn_WA0012_v04,2026-11-24,Sn,4,*jablko,100,31.4,1,1
+syn_WA0012_v04,2026-11-24,Sn,4,*máslo flora,100,100.0,1,0
+syn_WA0012_v04,2026-11-24,Sn,4,*šunka mini 50g,100,100.0,1,0
+syn_WA0012_v04,2026-11-24,Sn,4,*TOUST 4 PL_chléb,100,0.0,1,1
+syn_WA0012_v05,2026-11-24,Sn,4,*jablko,100,73.6,1,1
+syn_WA0012_v05,2026-11-24,Sn,4,*máslo flora,100,100.0,1,0
+syn_WA0012_v05,2026-11-24,Sn,4,*šunka mini 50g,100,100.0,1,0
+syn_WA0012_v05,2026-11-24,Sn,4,*TOUST 4 PL_chléb,100,24.4,1,1
+syn_WA0012_v06,2026-11-24,Sn,4,*jablko,100,100.0,1,1
+syn_WA0012_v06,2026-11-24,Sn,4,*máslo flora,100,100.0,1,0
+syn_WA0012_v06,2026-11-24,Sn,4,*šunka mini 50g,100,100.0,1,0
+syn_WA0012_v06,2026-11-24,Sn,4,*TOUST 4 PL_chléb,100,47.7,1,1
+syn_WA0012_v07,2026-11-24,Sn,4,*jablko,100,33.2,1,1
+syn_WA0012_v07,2026-11-24,Sn,4,*máslo flora,100,100.0,1,0
+syn_WA0012_v07,2026-11-24,Sn,4,*šunka mini 50g,100,100.0,1,0
+syn_WA0012_v07,2026-11-24,Sn,4,*TOUST 4 PL_chléb,100,48.4,1,1
+syn_WA0012_v08,2026-11-24,Sn,4,*jablko,100,32.1,1,1
+syn_WA0012_v08,2026-11-24,Sn,4,*máslo flora,100,100.0,1,0
+syn_WA0012_v08,2026-11-24,Sn,4,*šunka mini 50g,100,100.0,1,0
+syn_WA0012_v08,2026-11-24,Sn,4,*TOUST 4 PL_chléb,100,100.0,1,1
+syn_WA0012_v09,2026-11-24,Sn,4,*jablko,100,100.0,1,1
+syn_WA0012_v09,2026-11-24,Sn,4,*máslo flora,100,100.0,1,0
+syn_WA0012_v09,2026-11-24,Sn,4,*šunka mini 50g,100,100.0,1,0
+syn_WA0012_v09,2026-11-24,Sn,4,*TOUST 4 PL_chléb,100,24.2,1,1
+syn_WA0014_v00,2026-11-24,Sn,9,*GRAHAM_grahamová banketka,100,0.0,1,1
+syn_WA0014_v00,2026-11-24,Sn,9,"*CHLEB_chléb 0,12",100,48.3,1,1
+syn_WA0014_v00,2026-11-24,Sn,9,*máslo flora,100,100.0,1,0
+syn_WA0014_v00,2026-11-24,Sn,9,*šunka mini 50g,100,100.0,1,0
+syn_WA0014_v00,2026-11-24,Př,9,*jablko,100,32.3,1,1
+syn_WA0014_v01,2026-11-24,Sn,9,*GRAHAM_grahamová banketka,100,48.0,1,1
+syn_WA0014_v01,2026-11-24,Sn,9,"*CHLEB_chléb 0,12",100,48.0,1,1
+syn_WA0014_v01,2026-11-24,Sn,9,*máslo flora,100,100.0,1,0
+syn_WA0014_v01,2026-11-24,Sn,9,*šunka mini 50g,100,100.0,1,0
+syn_WA0014_v01,2026-11-24,Př,9,*jablko,100,23.8,1,1
+syn_WA0014_v02,2026-11-24,Sn,9,*GRAHAM_grahamová banketka,100,73.6,1,1
+syn_WA0014_v02,2026-11-24,Sn,9,"*CHLEB_chléb 0,12",100,48.5,1,1
+syn_WA0014_v02,2026-11-24,Sn,9,*máslo flora,100,100.0,1,0
+syn_WA0014_v02,2026-11-24,Sn,9,*šunka mini 50g,100,100.0,1,0
+syn_WA0014_v02,2026-11-24,Př,9,*jablko,100,32.4,1,1
+syn_WA0014_v03,2026-11-24,Sn,9,*GRAHAM_grahamová banketka,100,0.0,1,1
+syn_WA0014_v03,2026-11-24,Sn,9,"*CHLEB_chléb 0,12",100,48.2,1,1
+syn_WA0014_v03,2026-11-24,Sn,9,*máslo flora,100,100.0,1,0
+syn_WA0014_v03,2026-11-24,Sn,9,*šunka mini 50g,100,100.0,1,0
+syn_WA0014_v03,2026-11-24,Př,9,*jablko,100,73.8,1,1
+syn_WA0014_v04,2026-11-24,Sn,9,*GRAHAM_grahamová banketka,100,0.0,1,1
+syn_WA0014_v04,2026-11-24,Sn,9,"*CHLEB_chléb 0,12",100,0.0,1,1
+syn_WA0014_v04,2026-11-24,Sn,9,*máslo flora,100,100.0,1,0
+syn_WA0014_v04,2026-11-24,Sn,9,*šunka mini 50g,100,100.0,1,0
+syn_WA0014_v04,2026-11-24,Př,9,*jablko,100,100.0,1,1
+syn_WA0014_v05,2026-11-24,Sn,9,*GRAHAM_grahamová banketka,100,100.0,1,1
+syn_WA0014_v05,2026-11-24,Sn,9,"*CHLEB_chléb 0,12",100,48.4,1,1
+syn_WA0014_v05,2026-11-24,Sn,9,*máslo flora,100,100.0,1,0
+syn_WA0014_v05,2026-11-24,Sn,9,*šunka mini 50g,100,100.0,1,0
+syn_WA0014_v05,2026-11-24,Př,9,*jablko,100,47.8,1,1
+syn_WA0014_v06,2026-11-24,Sn,9,*GRAHAM_grahamová banketka,100,23.4,1,1
+syn_WA0014_v06,2026-11-24,Sn,9,"*CHLEB_chléb 0,12",100,72.6,1,1
+syn_WA0014_v06,2026-11-24,Sn,9,*máslo flora,100,100.0,1,0
+syn_WA0014_v06,2026-11-24,Sn,9,*šunka mini 50g,100,100.0,1,0
+syn_WA0014_v06,2026-11-24,Př,9,*jablko,100,73.4,1,1
+syn_WA0014_v07,2026-11-24,Sn,9,*GRAHAM_grahamová banketka,100,0.0,1,1
+syn_WA0014_v07,2026-11-24,Sn,9,"*CHLEB_chléb 0,12",100,73.6,1,1
+syn_WA0014_v07,2026-11-24,Sn,9,*máslo flora,100,100.0,1,0
+syn_WA0014_v07,2026-11-24,Sn,9,*šunka mini 50g,100,100.0,1,0
+syn_WA0014_v07,2026-11-24,Př,9,*jablko,100,74.1,1,1
+syn_WA0014_v08,2026-11-24,Sn,9,*GRAHAM_grahamová banketka,100,23.6,1,1
+syn_WA0014_v08,2026-11-24,Sn,9,"*CHLEB_chléb 0,12",100,25.1,1,1
+syn_WA0014_v08,2026-11-24,Sn,9,*máslo flora,100,100.0,1,0
+syn_WA0014_v08,2026-11-24,Sn,9,*šunka mini 50g,100,100.0,1,0
+syn_WA0014_v08,2026-11-24,Př,9,*jablko,100,23.7,1,1
+syn_WA0014_v09,2026-11-24,Sn,9,*GRAHAM_grahamová banketka,100,24.4,1,1
+syn_WA0014_v09,2026-11-24,Sn,9,"*CHLEB_chléb 0,12",100,100.0,1,1
+syn_WA0014_v09,2026-11-24,Sn,9,*máslo flora,100,100.0,1,0
+syn_WA0014_v09,2026-11-24,Sn,9,*šunka mini 50g,100,100.0,1,0
+syn_WA0014_v09,2026-11-24,Př,9,*jablko,100,23.7,1,1
+syn_353714_v00,2026-11-24,Ob,3,*drůbeží játra na cibulce,100,25.0,1,1
+syn_353714_v00,2026-11-24,Ob,3,*polévka květáková jemná N,100,25.0,1,1
+syn_353714_v00,2026-11-24,Ob,3,*rýže jasmínová s černou čočkou,100,100.0,1,1
+syn_353714_v01,2026-11-24,Ob,3,*drůbeží játra na cibulce,100,0.1,1,1
+syn_353714_v01,2026-11-24,Ob,3,*polévka květáková jemná N,100,25.0,1,1
+syn_353714_v01,2026-11-24,Ob,3,*rýže jasmínová s černou čočkou,100,0.0,1,1
+syn_353714_v02,2026-11-24,Ob,3,*drůbeží játra na cibulce,100,74.9,1,1
+syn_353714_v02,2026-11-24,Ob,3,*polévka květáková jemná N,100,25.0,1,1
+syn_353714_v02,2026-11-24,Ob,3,*rýže jasmínová s černou čočkou,100,50.0,1,1
+syn_353714_v03,2026-11-24,Ob,3,*drůbeží játra na cibulce,100,0.1,1,1
+syn_353714_v03,2026-11-24,Ob,3,*polévka květáková jemná N,100,50.0,1,1
+syn_353714_v03,2026-11-24,Ob,3,*rýže jasmínová s černou čočkou,100,50.0,1,1
+syn_353714_v04,2026-11-24,Ob,3,*drůbeží játra na cibulce,100,75.0,1,1
+syn_353714_v04,2026-11-24,Ob,3,*polévka květáková jemná N,100,100.0,1,1
+syn_353714_v04,2026-11-24,Ob,3,*rýže jasmínová s černou čočkou,100,25.0,1,1
+syn_353714_v05,2026-11-24,Ob,3,*drůbeží játra na cibulce,100,0.1,1,1
+syn_353714_v05,2026-11-24,Ob,3,*polévka květáková jemná N,100,75.0,1,1
+syn_353714_v05,2026-11-24,Ob,3,*rýže jasmínová s černou čočkou,100,75.1,1,1
+syn_353714_v06,2026-11-24,Ob,3,*drůbeží játra na cibulce,100,75.0,1,1
+syn_353714_v06,2026-11-24,Ob,3,*polévka květáková jemná N,100,100.0,1,1
+syn_353714_v06,2026-11-24,Ob,3,*rýže jasmínová s černou čočkou,100,50.1,1,1
+syn_353714_v07,2026-11-24,Ob,3,*drůbeží játra na cibulce,100,0.0,1,1
+syn_353714_v07,2026-11-24,Ob,3,*polévka květáková jemná N,100,25.0,1,1
+syn_353714_v07,2026-11-24,Ob,3,*rýže jasmínová s černou čočkou,100,75.0,1,1
+syn_353714_v08,2026-11-24,Ob,3,*drůbeží játra na cibulce,100,25.1,1,1
+syn_353714_v08,2026-11-24,Ob,3,*polévka květáková jemná N,100,100.0,1,1
+syn_353714_v08,2026-11-24,Ob,3,*rýže jasmínová s černou čočkou,100,24.5,1,1
+syn_353714_v09,2026-11-24,Ob,3,*drůbeží játra na cibulce,100,100.0,1,1
+syn_353714_v09,2026-11-24,Ob,3,*polévka květáková jemná N,100,100.0,1,1
+syn_353714_v09,2026-11-24,Ob,3,*rýže jasmínová s černou čočkou,100,75.0,1,1
+syn_323529_v00,2026-11-24,Ob,9,*drůbeží játra na cibulce,100,100.0,1,1
+syn_323529_v00,2026-11-24,Ob,9,*polévka květáková jemná N,100,50.0,1,1
+syn_323529_v00,2026-11-24,Ob,9,*rýže jasmínová s černou čočkou,100,23.2,1,1
+syn_323529_v01,2026-11-24,Ob,9,*drůbeží játra na cibulce,100,75.1,1,1
+syn_323529_v01,2026-11-24,Ob,9,*polévka květáková jemná N,100,100.0,1,1
+syn_323529_v01,2026-11-24,Ob,9,*rýže jasmínová s černou čočkou,100,25.0,1,1
+syn_323529_v02,2026-11-24,Ob,9,*drůbeží játra na cibulce,100,23.2,1,1
+syn_323529_v02,2026-11-24,Ob,9,*polévka květáková jemná N,100,25.0,1,1
+syn_323529_v02,2026-11-24,Ob,9,*rýže jasmínová s černou čočkou,100,74.9,1,1
+syn_323529_v03,2026-11-24,Ob,9,*drůbeží játra na cibulce,100,25.1,1,1
+syn_323529_v03,2026-11-24,Ob,9,*polévka květáková jemná N,100,75.0,1,1
+syn_323529_v03,2026-11-24,Ob,9,*rýže jasmínová s černou čočkou,100,75.0,1,1
+syn_323529_v04,2026-11-24,Ob,9,*drůbeží játra na cibulce,100,100.0,1,1
+syn_323529_v04,2026-11-24,Ob,9,*polévka květáková jemná N,100,0.0,1,1
+syn_323529_v04,2026-11-24,Ob,9,*rýže jasmínová s černou čočkou,100,50.0,1,1
+syn_323529_v05,2026-11-24,Ob,9,*drůbeží játra na cibulce,100,100.0,1,1
+syn_323529_v05,2026-11-24,Ob,9,*polévka květáková jemná N,100,100.0,1,1
+syn_323529_v05,2026-11-24,Ob,9,*rýže jasmínová s černou čočkou,100,50.0,1,1
+syn_323529_v06,2026-11-24,Ob,9,*drůbeží játra na cibulce,100,75.0,1,1
+syn_323529_v06,2026-11-24,Ob,9,*polévka květáková jemná N,100,0.0,1,1
+syn_323529_v06,2026-11-24,Ob,9,*rýže jasmínová s černou čočkou,100,75.0,1,1
+syn_323529_v07,2026-11-24,Ob,9,*drůbeží játra na cibulce,100,50.0,1,1
+syn_323529_v07,2026-11-24,Ob,9,*polévka květáková jemná N,100,25.0,1,1
+syn_323529_v07,2026-11-24,Ob,9,*rýže jasmínová s černou čočkou,100,74.9,1,1
+syn_323529_v08,2026-11-24,Ob,9,*drůbeží játra na cibulce,100,0.0,1,1
+syn_323529_v08,2026-11-24,Ob,9,*polévka květáková jemná N,100,100.0,1,1
+syn_323529_v08,2026-11-24,Ob,9,*rýže jasmínová s černou čočkou,100,0.0,1,1
+syn_323529_v09,2026-11-24,Ob,9,*drůbeží játra na cibulce,100,100.0,1,1
+syn_323529_v09,2026-11-24,Ob,9,*polévka květáková jemná N,100,0.0,1,1
+syn_323529_v09,2026-11-24,Ob,9,*rýže jasmínová s černou čočkou,100,0.1,1,1
+syn_859322_v00,2026-11-25,Sn,3,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_859322_v00,2026-11-25,Sn,3,*tvaroháček,100,100.0,1,0
+syn_859322_v00,2026-11-25,Sn,3,LOUP_loupáček 2ks,100,0.0,1,1
+syn_859322_v01,2026-11-25,Sn,3,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_859322_v01,2026-11-25,Sn,3,*tvaroháček,100,100.0,1,0
+syn_859322_v01,2026-11-25,Sn,3,LOUP_loupáček 2ks,100,46.4,1,1
+syn_859322_v02,2026-11-25,Sn,3,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_859322_v02,2026-11-25,Sn,3,*tvaroháček,100,100.0,1,0
+syn_859322_v02,2026-11-25,Sn,3,LOUP_loupáček 2ks,100,46.1,1,1
+syn_859322_v03,2026-11-25,Sn,3,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_859322_v03,2026-11-25,Sn,3,*tvaroháček,100,100.0,1,0
+syn_859322_v03,2026-11-25,Sn,3,LOUP_loupáček 2ks,100,0.0,1,1
+syn_859322_v04,2026-11-25,Sn,3,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_859322_v04,2026-11-25,Sn,3,*tvaroháček,100,100.0,1,0
+syn_859322_v04,2026-11-25,Sn,3,LOUP_loupáček 2ks,100,0.0,1,1
+syn_859322_v05,2026-11-25,Sn,3,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_859322_v05,2026-11-25,Sn,3,*tvaroháček,100,100.0,1,0
+syn_859322_v05,2026-11-25,Sn,3,LOUP_loupáček 2ks,100,100.0,1,1
+syn_859322_v06,2026-11-25,Sn,3,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_859322_v06,2026-11-25,Sn,3,*tvaroháček,100,100.0,1,0
+syn_859322_v06,2026-11-25,Sn,3,LOUP_loupáček 2ks,100,46.6,1,1
+syn_859322_v07,2026-11-25,Sn,3,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_859322_v07,2026-11-25,Sn,3,*tvaroháček,100,100.0,1,0
+syn_859322_v07,2026-11-25,Sn,3,LOUP_loupáček 2ks,100,100.0,1,1
+syn_859322_v08,2026-11-25,Sn,3,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_859322_v08,2026-11-25,Sn,3,*tvaroháček,100,100.0,1,0
+syn_859322_v08,2026-11-25,Sn,3,LOUP_loupáček 2ks,100,72.1,1,1
+syn_859322_v09,2026-11-25,Sn,3,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_859322_v09,2026-11-25,Sn,3,*tvaroháček,100,100.0,1,0
+syn_859322_v09,2026-11-25,Sn,3,LOUP_loupáček 2ks,100,0.0,1,1
+syn_784862_v00,2026-11-25,Sn,4,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_784862_v00,2026-11-25,Sn,4,*tvaroháček,100,100.0,1,0
+syn_784862_v00,2026-11-25,Sn,4,LOUP_loupáček 2ks,100,48.3,1,1
+syn_784862_v01,2026-11-25,Sn,4,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_784862_v01,2026-11-25,Sn,4,*tvaroháček,100,100.0,1,0
+syn_784862_v01,2026-11-25,Sn,4,LOUP_loupáček 2ks,100,100.0,1,1
+syn_784862_v02,2026-11-25,Sn,4,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_784862_v02,2026-11-25,Sn,4,*tvaroháček,100,100.0,1,0
+syn_784862_v02,2026-11-25,Sn,4,LOUP_loupáček 2ks,100,44.0,1,1
+syn_784862_v03,2026-11-25,Sn,4,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_784862_v03,2026-11-25,Sn,4,*tvaroháček,100,100.0,1,0
+syn_784862_v03,2026-11-25,Sn,4,LOUP_loupáček 2ks,100,72.3,1,1
+syn_784862_v04,2026-11-25,Sn,4,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_784862_v04,2026-11-25,Sn,4,*tvaroháček,100,100.0,1,0
+syn_784862_v04,2026-11-25,Sn,4,LOUP_loupáček 2ks,100,45.7,1,1
+syn_784862_v05,2026-11-25,Sn,4,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_784862_v05,2026-11-25,Sn,4,*tvaroháček,100,100.0,1,0
+syn_784862_v05,2026-11-25,Sn,4,LOUP_loupáček 2ks,100,72.6,1,1
+syn_784862_v06,2026-11-25,Sn,4,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_784862_v06,2026-11-25,Sn,4,*tvaroháček,100,100.0,1,0
+syn_784862_v06,2026-11-25,Sn,4,LOUP_loupáček 2ks,100,72.0,1,1
+syn_784862_v07,2026-11-25,Sn,4,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_784862_v07,2026-11-25,Sn,4,*tvaroháček,100,100.0,1,0
+syn_784862_v07,2026-11-25,Sn,4,LOUP_loupáček 2ks,100,47.4,1,1
+syn_784862_v08,2026-11-25,Sn,4,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_784862_v08,2026-11-25,Sn,4,*tvaroháček,100,100.0,1,0
+syn_784862_v08,2026-11-25,Sn,4,LOUP_loupáček 2ks,100,39.3,1,1
+syn_784862_v09,2026-11-25,Sn,4,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_784862_v09,2026-11-25,Sn,4,*tvaroháček,100,100.0,1,0
+syn_784862_v09,2026-11-25,Sn,4,LOUP_loupáček 2ks,100,46.0,1,1
+syn_905018_v00,2026-11-25,Sn,9,*GRAHAM_grahamová banketka,100,25.1,1,1
+syn_905018_v00,2026-11-25,Sn,9,"*CHLEB_chléb 0,12",100,73.3,1,1
+syn_905018_v00,2026-11-25,Sn,9,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_905018_v00,2026-11-25,Sn,9,*sýr žervé 50g,100,100.0,1,0
+syn_905018_v00,2026-11-25,Př,9,*jablko,100,48.7,1,1
+syn_905018_v01,2026-11-25,Sn,9,*GRAHAM_grahamová banketka,100,0.0,1,1
+syn_905018_v01,2026-11-25,Sn,9,"*CHLEB_chléb 0,12",100,23.6,1,1
+syn_905018_v01,2026-11-25,Sn,9,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_905018_v01,2026-11-25,Sn,9,*sýr žervé 50g,100,100.0,1,0
+syn_905018_v01,2026-11-25,Př,9,*jablko,100,32.3,1,1
+syn_905018_v02,2026-11-25,Sn,9,*GRAHAM_grahamová banketka,100,0.0,1,1
+syn_905018_v02,2026-11-25,Sn,9,"*CHLEB_chléb 0,12",100,23.6,1,1
+syn_905018_v02,2026-11-25,Sn,9,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_905018_v02,2026-11-25,Sn,9,*sýr žervé 50g,100,100.0,1,0
+syn_905018_v02,2026-11-25,Př,9,*jablko,100,32.8,1,1
+syn_905018_v03,2026-11-25,Sn,9,*GRAHAM_grahamová banketka,100,0.0,1,1
+syn_905018_v03,2026-11-25,Sn,9,"*CHLEB_chléb 0,12",100,0.0,1,1
+syn_905018_v03,2026-11-25,Sn,9,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_905018_v03,2026-11-25,Sn,9,*sýr žervé 50g,100,100.0,1,0
+syn_905018_v03,2026-11-25,Př,9,*jablko,100,73.7,1,1
+syn_905018_v04,2026-11-25,Sn,9,*GRAHAM_grahamová banketka,100,73.5,1,1
+syn_905018_v04,2026-11-25,Sn,9,"*CHLEB_chléb 0,12",100,100.0,1,1
+syn_905018_v04,2026-11-25,Sn,9,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_905018_v04,2026-11-25,Sn,9,*sýr žervé 50g,100,100.0,1,0
+syn_905018_v04,2026-11-25,Př,9,*jablko,100,74.3,1,1
+syn_905018_v05,2026-11-25,Sn,9,*GRAHAM_grahamová banketka,100,23.1,1,1
+syn_905018_v05,2026-11-25,Sn,9,"*CHLEB_chléb 0,12",100,0.0,1,1
+syn_905018_v05,2026-11-25,Sn,9,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_905018_v05,2026-11-25,Sn,9,*sýr žervé 50g,100,100.0,1,0
+syn_905018_v05,2026-11-25,Př,9,*jablko,100,22.9,1,1
+syn_905018_v06,2026-11-25,Sn,9,*GRAHAM_grahamová banketka,100,100.0,1,1
+syn_905018_v06,2026-11-25,Sn,9,"*CHLEB_chléb 0,12",100,100.0,1,1
+syn_905018_v06,2026-11-25,Sn,9,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_905018_v06,2026-11-25,Sn,9,*sýr žervé 50g,100,100.0,1,0
+syn_905018_v06,2026-11-25,Př,9,*jablko,100,73.4,1,1
+syn_905018_v07,2026-11-25,Sn,9,*GRAHAM_grahamová banketka,100,72.4,1,1
+syn_905018_v07,2026-11-25,Sn,9,"*CHLEB_chléb 0,12",100,72.5,1,1
+syn_905018_v07,2026-11-25,Sn,9,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_905018_v07,2026-11-25,Sn,9,*sýr žervé 50g,100,100.0,1,0
+syn_905018_v07,2026-11-25,Př,9,*jablko,100,100.0,1,1
+syn_905018_v08,2026-11-25,Sn,9,*GRAHAM_grahamová banketka,100,100.0,1,1
+syn_905018_v08,2026-11-25,Sn,9,"*CHLEB_chléb 0,12",100,100.0,1,1
+syn_905018_v08,2026-11-25,Sn,9,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_905018_v08,2026-11-25,Sn,9,*sýr žervé 50g,100,100.0,1,0
+syn_905018_v08,2026-11-25,Př,9,*jablko,100,48.8,1,1
+syn_905018_v09,2026-11-25,Sn,9,*GRAHAM_grahamová banketka,100,100.0,1,1
+syn_905018_v09,2026-11-25,Sn,9,"*CHLEB_chléb 0,12",100,23.6,1,1
+syn_905018_v09,2026-11-25,Sn,9,*máslo (10 g) 1 ks,100,100.0,1,0
+syn_905018_v09,2026-11-25,Sn,9,*sýr žervé 50g,100,100.0,1,0
+syn_905018_v09,2026-11-25,Př,9,*jablko,100,100.0,1,1
