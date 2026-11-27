@@ -7,6 +7,7 @@ Hackathon project built on InterSystems IRIS for Health (FHIR R4 server, SQL, ve
 - `app/` — our code. `app/config.py` loads the root `.env` and exposes connection settings + `iris_connection()`.
   - `app/llm.py` — Gemini: `chat_model()` (LangChain, pass to `create_agent`), `embed()` / `embed_query()` (1536-dim by default).
   - `app/scripts/` — `setup_vector_store.py` (Gemini rebuild of the kit's `Diabetes.VectorStore`), `check_gemini.py` (key/model smoke test).
+- `mobile/` — Expo (React Native, TypeScript) app for the plate-photo client. Read `mobile/AGENTS.md` before touching Expo APIs (versions change fast). `make mobile` starts the dev server.
 - `submodules/FHIR-AI-Hackathon-Kit/` — upstream tutorials, Docker IRIS for Health image, sample data (`Tutorials/data/`), setup scripts. **Reference only — don't edit.**
 - `submodules/iris-agentic-dev/` — upstream MCP server/CLI source and ObjectScript skills. **Reference only — don't edit.**
 - `.claude/skills/` — symlinks to skills in both submodules (kit: FHIR, SQL, vector, agents, IntegratedML; iris-agentic-dev: ObjectScript/IRIS SQL). Run `make submodules` if they appear broken.

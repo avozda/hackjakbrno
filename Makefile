@@ -2,7 +2,7 @@ KIT    := submodules/FHIR-AI-Hackathon-Kit
 IAD    := submodules/iris-agentic-dev
 PY     := .venv/bin/python
 
-.PHONY: help setup submodules venv env tools check-llm iris-up iris-down iris-reset iris-shell jupyter data update
+.PHONY: help setup submodules venv env tools check-llm iris-up iris-down iris-reset iris-shell jupyter data update mobile-install mobile
 
 help:            ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -58,6 +58,12 @@ data:            ## Create Sample.* SQL tables (kit script) + Diabetes.VectorSto
 
 jupyter:         ## Launch Jupyter Lab at the repo root
 	$(PY) -m jupyter lab
+
+mobile-install:  ## Install the Expo app's npm dependencies
+	cd mobile && npm install
+
+mobile:          ## Start the Expo dev server (scan the QR code with Expo Go; add ARGS=--tunnel from WSL)
+	cd mobile && npx expo start $(ARGS)
 
 update:          ## Pull latest upstream commits for both submodules
 	git submodule update --remote --merge

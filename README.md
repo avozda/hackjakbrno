@@ -50,6 +50,7 @@ Whoever is already holding the tray takes the photos, so the workflow shouldn't 
 | Path | What |
 |---|---|
 | [`app/`](app/) | Our code (`app/config.py` = shared settings) |
+| [`mobile/`](mobile/) | Expo / React Native app (Android + iOS): `make mobile-install`, then `make mobile` and scan the QR code with Expo Go |
 | [`submodules/FHIR-AI-Hackathon-Kit`](https://github.com/intersystems-community/FHIR-AI-Hackathon-Kit) | Tutorials, Docker IRIS for Health + FHIR server, sample data |
 | [`submodules/iris-agentic-dev`](https://github.com/intersystems-community/iris-agentic-dev) | MCP server/CLI that lets coding agents work with a live IRIS, plus ObjectScript skills |
 
