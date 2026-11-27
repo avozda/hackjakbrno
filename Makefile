@@ -29,13 +29,13 @@ check-llm:       ## Verify GOOGLE_API_KEY and the configured Gemini models
 	$(PY) -m app.scripts.check_gemini
 
 iris-up:         ## Build + start IRIS for Health and configure the FHIR server (FHIRSERVER, /fhir/r4)
-	$(KIT)/docker-iris-fhir/start.sh
+	bash $(KIT)/docker-iris-fhir/start.sh
 
 iris-down:       ## Stop IRIS (keeps data volume)
 	docker compose -f $(KIT)/docker-iris-fhir/docker-compose.yml down
 
 iris-reset:      ## Stop IRIS and delete its data volume
-	$(KIT)/docker-iris-fhir/stop_and_remove.sh
+	bash $(KIT)/docker-iris-fhir/stop_and_remove.sh
 
 iris-shell:      ## Open an ObjectScript terminal in the FHIRSERVER namespace
 	docker exec -it iris-fhir iris session IRIS -U FHIRSERVER
