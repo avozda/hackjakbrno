@@ -16,3 +16,8 @@ __pycache__/
 # OS / editor
 .DS_Store
 .idea/
+
+# Vision: downloaded datasets, model weights, run outputs
+data/
+models/
+runs/
