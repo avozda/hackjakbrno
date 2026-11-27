@@ -1,0 +1,338 @@
+"""End-to-end analysis: before + after photo + menu components -> remaining share per component,
+eaten energy and protein. See docs/model.md.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import asdict, dataclass, field
+
+import cv2
+import numpy as np
+from numpy.typing import NDArray
+from scipy.optimize import linear_sum_assignment
+
+from app.vision import align, amount, components, containers, food
+from app.vision.geometry import blur_score
+from app.vision.menu import Component
+
+Img = NDArray[np.uint8]
+MAX_SIDE = 1280
+KIND_OK = {
+    "plate": {"plate", "free"},
+    "bowl": {"bowl", "cup"},
+    "cup": {"cup", "bowl", "box", "free"},
+    "box": {"box", "cup", "free"},
+}
+
+
+@dataclass
+class ComponentResult:
+    recipe: str
+    form: str
+    container: str | None
+    remaining: float | None  # 0..1, None = could not measure (nurse must estimate)
+    eaten: float | None
+    method: str
+    energy_kj_eaten: float | None
+    protein_g_eaten: float | None
+    area_before: float = 0.0
+    area_after: float = 0.0
+    # "neurceno" = not measured (remaining is null, the nurse fills it in),
+    # "nizka" = measured but doubtful (container moved, photos not aligned, tiny portion), "ok"
+    confidence: str = "ok"
+
+
+@dataclass
+class Analysis:
+    components: list[ComponentResult]
+    energy_kj_eaten: float
+    protein_g_eaten: float
+    energy_kj_served: float
+    protein_g_served: float
+    warnings: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, object]:
+        return asdict(self)
+
+
+def load_rgb(data: bytes) -> Img:
+    arr = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    if arr is None:
+        raise ValueError("not an image")
+    h, w = arr.shape[:2]
+    s = MAX_SIDE / max(h, w)
+    if s < 1:
+        arr = cv2.resize(arr, (round(w * s), round(h * s)), interpolation=cv2.INTER_AREA)
+    return cv2.cvtColor(arr, cv2.COLOR_BGR2RGB)
+
+
+@dataclass
+class _Crop:
+    img: Img
+    mask: NDArray[np.bool_]  # container mask inside the crop
+    norm: float  # pixel area that counts as 1.0 (rim disc or container area)
+    x0: int = 0  # crop origin in the full photo
+    y0: int = 0
+
+
+def _crop(img: Img, c: containers.Container, pad: float = 0.06) -> _Crop:
+    h, w = img.shape[:2]
+    x0, y0, x1, y1 = c.box
+    px, py = (x1 - x0) * pad, (y1 - y0) * pad
+    X0, Y0, X1, Y1 = int(max(0, x0 - px)), int(max(0, y0 - py)), int(min(w, x1 + px)), int(min(h, y1 + py))
+    m = cv2.dilate(c.mask.astype(np.uint8), np.ones((15, 15), np.uint8)).astype(bool)[Y0:Y1, X0:X1]
+    norm = float(np.pi * c.ellipse.a * c.ellipse.b) if c.ellipse else max(1.0, c.area)
+    return _Crop(img[Y0:Y1, X0:X1], m, norm, X0, Y0)
+
+
+def _carried_labels(
+    lab_b: NDArray[np.int32], crb: _Crop, cra: _Crop, gshape: tuple[int, int], H: NDArray[np.float64]
+) -> NDArray[np.int32]:
+    """Before patch labels seen from the after crop's patch grid (through the tray homography)."""
+    gh, gw = gshape
+    ah, aw = cra.img.shape[:2]
+    yy, xx = np.mgrid[0:gh, 0:gw]
+    pts = np.stack([(xx + 0.5) * aw / gw + cra.x0, (yy + 0.5) * ah / gh + cra.y0], -1).reshape(-1, 1, 2)
+    back = cv2.perspectiveTransform(pts.astype(np.float64), np.linalg.inv(H)).reshape(gh, gw, 2)
+    bh, bw = crb.img.shape[:2]
+    bgh, bgw = lab_b.shape
+    gx = np.floor((back[..., 0] - crb.x0) / bw * bgw).astype(int)
+    gy = np.floor((back[..., 1] - crb.y0) / bh * bgh).astype(int)
+    inside = (gx >= 0) & (gx < bgw) & (gy >= 0) & (gy < bgh)
+    out = np.full((gh, gw), -1, np.int32)
+    out[inside] = lab_b[gy[inside], gx[inside]]
+    return out
+
+
+def _food_grid(cr: _Crop) -> tuple[NDArray[np.float32], NDArray[np.bool_], NDArray[np.bool_]]:
+    feats = food.patch_features(cr.img)
+    gh, gw = feats.shape[:2]
+    prob = food.food_prob_from_features(feats, cr.img.shape[:2])
+    pix = (prob > 0.5) & cr.mask
+    grid = cv2.resize(pix.astype(np.float32), (gw, gh), interpolation=cv2.INTER_AREA) > 0.5
+    return feats, grid, pix
+
+
+def _pixel_labels(grid_lab: NDArray[np.int32], pix: NDArray[np.bool_]) -> NDArray[np.int32]:
+    up = cv2.resize(grid_lab.astype(np.float32), (pix.shape[1], pix.shape[0]), interpolation=cv2.INTER_NEAREST)
+    lab = up.astype(np.int32)
+    # food pixels that fall on a non-food patch take the nearest labelled patch
+    if (pix & (lab < 0)).any() and (lab >= 0).any():
+        _, idx = cv2.distanceTransformWithLabels((lab < 0).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+        src = np.zeros(idx.max() + 1, np.int32)
+        ys, xs = np.nonzero(lab >= 0)
+        src[idx[ys, xs]] = lab[ys, xs]
+        lab = np.where(lab >= 0, lab, src[idx])
+    return np.where(pix, lab, -1)
+
+
+KIND_PENALTY = 3.0  # in SigLIP logit units; the detector's label is a hint, not a rule
+
+
+def _assign_to_containers(
+    img: Img, cs: list[containers.Container], comps: list[Component], food_mask: NDArray[np.bool_] | None = None
+) -> dict[int, list[int]]:
+    """container index -> component indices.
+
+    Plate components may share a container (meat, side and veg on one plate). Every other
+    component (soup, fruit, yogurt, butter...) is its own item: one-to-one Hungarian assignment on
+    SigLIP similarity minus a penalty when the detected kind does not fit. Components left without
+    a container are reported as not found instead of being squeezed into another one.
+    """
+    if not cs:
+        return {}
+    crops = [_crop(img, c).img for c in cs]
+    s = components.siglip_scores(crops, [c.prompt for c in comps])  # containers x comps
+    if food_mask is None:
+        food_mask = food.food_prob(img) > 0.5
+    has_food = [float(food_mask[c.mask].mean()) > 0.05 if c.mask.any() else False for c in cs]
+    cost = -s.copy()
+    for i, c in enumerate(cs):
+        for j, comp in enumerate(comps):
+            if c.kind not in KIND_OK.get(comp.container, {c.kind}):
+                cost[i, j] += KIND_PENALTY
+    out: dict[int, list[int]] = {}
+    shared = [j for j, c in enumerate(comps) if c.container == "plate" and c.form != "celek"]
+    single = [j for j in range(len(comps)) if j not in shared]
+    # 1) items with a container of their own (soup, fruit, yogurt, butter...): one-to-one
+    if single:
+        rows, cols = linear_sum_assignment(cost[:, single])
+        for r, c in zip(rows, cols):
+            comp = comps[single[c]]
+            if shared and cs[r].kind == "plate" and "plate" not in KIND_OK.get(comp.container, set()):
+                continue  # a plate is kept for the plate components; this item stays "not found"
+            out.setdefault(int(r), []).append(single[c])
+    # 2) plate components: spread over the remaining plate-like containers that hold food (one
+    #    course per plate where there are enough plates, as in canteens), share a plate otherwise
+    if shared:
+        plates = [i for i in range(len(cs)) if i not in out and cs[i].kind in ("plate", "bowl") and has_food[i]]
+        if not plates:
+            plates = [i for i in range(len(cs)) if i not in out] or list(range(len(cs)))
+        sub = cost[np.ix_(plates, shared)]
+        rows, cols = linear_sum_assignment(sub)
+        placed = set()
+        for r, c in zip(rows, cols):
+            out.setdefault(plates[r], []).append(shared[c])
+            placed.add(c)
+        for c in range(len(shared)):  # more components than plates: join the best plate
+            if c not in placed:
+                out.setdefault(plates[int(np.argmin(sub[:, c]))], []).append(shared[c])
+    return out
+
+
+ESTIMATOR = os.environ.get("VISION_ESTIMATOR", "pipeline")  # pipeline | food_r1
+
+
+def _jpeg(img: Img) -> bytes:
+    ok, buf = cv2.imencode(".jpg", cv2.cvtColor(img, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])
+    return buf.tobytes() if ok else b""
+
+
+def _apply_food_r1(
+    before: Img, after: Img, comps: list[Component], results: dict[int, ComponentResult], warnings: list[str]
+) -> None:
+    """Replace the remaining share by the VLM's answer; keep the pipeline value where it gives none."""
+    from app.vision import food_r1
+
+    try:
+        est = food_r1.estimate(_jpeg(before), _jpeg(after), [c.recipe for c in comps])
+    except Exception as e:  # endpoint down or bad answer: the pipeline result stays
+        warnings.append(f"Food-R1 nedostupný ({type(e).__name__}), použit odhad pipeline.")
+        return
+    for j, c in enumerate(comps):
+        r = est.get(c.recipe)
+        if r is None:
+            continue
+        results[j] = ComponentResult(
+            c.recipe, c.form, results[j].container if j in results else None, r, 1 - r, "food_r1",
+            (1 - r) * c.energy_kj, (1 - r) * c.protein_g,
+            results[j].area_before if j in results else 0.0, results[j].area_after if j in results else 0.0,
+        )
+
+
+COLORS = np.array([(230, 25, 75), (60, 180, 75), (255, 225, 25), (0, 130, 200), (245, 130, 48), (145, 30, 180)], np.uint8)
+
+
+def _overlay(cr: _Crop, pix: NDArray[np.int32]) -> Img:
+    out = cr.img.copy()
+    edge = cr.mask ^ cv2.erode(cr.mask.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool)
+    out[edge] = (255, 255, 255)
+    for k in range(int(pix.max()) + 1):
+        m = pix == k
+        out[m] = (0.45 * out[m] + 0.55 * COLORS[k % len(COLORS)]).astype(np.uint8)
+    return out
+
+
+def analyze(before: Img, after: Img, comps: list[Component], debug: list[Img] | None = None) -> Analysis:
+    """debug: if a list is given, before|after overlays per container are appended to it."""
+    warnings: list[str] = []
+    for name, im in (("před", before), ("po", after)):
+        if blur_score(cv2.cvtColor(im, cv2.COLOR_RGB2GRAY)) < 60:
+            warnings.append(f"Fotka {name} je rozmazaná.")
+
+    cb = containers.find_containers(before)
+    cb += containers.free_food(before, cb)
+    reg = align.register(before, after)
+    det = containers.find_containers(after)
+    pairs: dict[int, int] = {}
+    shifted: set[int] = set()  # before containers that moved on the tray (no position prior)
+    pred: dict[int, containers.Container | None] = {}
+    if reg.ok:
+        pred = {i: containers.carry_over(c, reg.H, after.shape[:2]) for i, c in enumerate(cb)}
+        if not containers.homography_agrees(cb, pred, det):
+            # SIFT can lock onto a repeated pattern and return a confident but wrong homography
+            # (seen on FLIC: 200+ inliers, 160 px shift, plates pushed out of the frame)
+            reg = align.Registration(reg.H, reg.inliers, False)
+    if reg.ok:
+        # Plates move on the tray (patients push them around), so the tray homography only predicts
+        # where each container should be. Containers are detected again in the after photo and
+        # matched to the predicted ones; a predicted container nobody matched keeps its predicted
+        # region (an emptied box or a fruit that is gone is still measured there).
+        ca = []
+        pred_ok = {i: p for i, p in pred.items() if p is not None}
+        matched = containers.match_predicted(pred_ok, det, float(np.hypot(*after.shape[:2])))
+        for i, p in pred_ok.items():
+            j = matched.get(i)
+            use = det[j] if j is not None and cb[i].kind != "free" else p
+            if j is not None and np.hypot(*np.subtract(det[j].center, p.center)) > 0.03 * np.hypot(*after.shape[:2]):
+                shifted.add(i)
+            pairs[i] = len(ca)
+            ca.append(use)
+    else:
+        warnings.append("Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné).")
+        ca = det + containers.free_food(after, det)
+        pairs = dict(containers.match(cb, ca, float(np.hypot(*before.shape[:2]))))
+        shifted = set(pairs)  # no trustworthy geometry: no position prior for the split either
+    by_container = _assign_to_containers(before, cb, comps)
+
+    results: dict[int, ComponentResult] = {}
+    for ib, comp_idx in by_container.items():
+        crb = _crop(before, cb[ib])
+        fb, gb, pb = _food_grid(crb)
+        sub = [comps[j] for j in comp_idx]
+        lab_b, cents = components.assign_before(crb.img, fb, gb, [c.prompt for c in sub])
+        pix_b = _pixel_labels(lab_b, pb)
+
+        ia = pairs.get(ib)
+        if ia is None:
+            warnings.append(f"Nádobu ({cb[ib].kind}) se nepodařilo najít na fotce po jídle.")
+            for j in comp_idx:
+                c = comps[j]
+                results[j] = ComponentResult(c.recipe, c.form, cb[ib].kind, None, None, "container_missing", None, None,
+                                             confidence="neurceno")
+            continue
+        cra = _crop(after, ca[ia])
+        fa, ga, pa = _food_grid(cra)
+        prior = _carried_labels(lab_b, crb, cra, ga.shape, reg.H) if reg.ok and ib not in shifted else None
+        lab_a = components.assign_after(fa, ga, cents, prior)
+        pix_a = _pixel_labels(lab_a, pa)
+        gray_b, gray_a = cv2.cvtColor(crb.img, cv2.COLOR_RGB2GRAY), cv2.cvtColor(cra.img, cv2.COLOR_RGB2GRAY)
+        if debug is not None:
+            ob, oa = _overlay(crb, pix_b), _overlay(cra, pix_a)
+            h = 360
+            debug.append(np.hstack([cv2.resize(o, (round(o.shape[1] * h / o.shape[0]), h)) for o in (ob, oa)]))
+
+        for k, j in enumerate(comp_idx):
+            c = comps[j]
+            mb, ma = pix_b == k, pix_a == k
+            obs = amount.PairObs(
+                form=c.form, container=cb[ib].kind,
+                area_before=float(mb.sum()) / crb.norm, area_after=float(ma.sum()) / cra.norm,
+                feat_before=fb[lab_b == k].mean(0) if (lab_b == k).any() else None,
+                feat_after=fa[lab_a == k].mean(0) if (lab_a == k).any() else None,
+                pieces_before=amount.n_pieces(mb), pieces_after=amount.n_pieces(ma),
+                tex_before=amount.texture(gray_b, mb), tex_after=amount.texture(gray_a, ma),
+            )
+            if obs.area_before <= 0:
+                results[j] = ComponentResult(c.recipe, c.form, cb[ib].kind, None, None, "not_found_before", None, None,
+                                             confidence="neurceno")
+                continue
+            if c.form == "tekute":
+                r, method = amount.soup_remaining(obs)
+            else:
+                r, method = amount.remaining(obs)
+            doubtful = (not reg.ok) or ib in shifted or obs.area_before < 0.02
+            results[j] = ComponentResult(
+                c.recipe, c.form, cb[ib].kind, r, 1 - r, method,
+                (1 - r) * c.energy_kj, (1 - r) * c.protein_g, obs.area_before, obs.area_after,
+                confidence="nizka" if doubtful else "ok",
+            )
+
+    if ESTIMATOR == "food_r1":
+        _apply_food_r1(before, after, comps, results, warnings)
+
+    out: list[ComponentResult] = []
+    for j, c in enumerate(comps):
+        if j not in results:
+            warnings.append(f"Složka „{c.recipe}“ nebyla na fotce nalezena.")
+            results[j] = ComponentResult(c.recipe, c.form, None, None, None, "not_found", None, None, confidence="neurceno")
+        out.append(results[j])
+    return Analysis(
+        components=out,
+        energy_kj_eaten=sum(r.energy_kj_eaten or 0.0 for r in out),
+        protein_g_eaten=sum(r.protein_g_eaten or 0.0 for r in out),
+        energy_kj_served=sum(c.energy_kj for c in comps),
+        protein_g_served=sum(c.protein_g for c in comps),
+        warnings=warnings,
+    )

@@ -1,0 +1,672 @@
+{
+  "fotky": [
+    {
+      "foto": "motion_photo_5405730499648529078.jpg",
+      "datum": "2026-11-23",
+      "dieta": "4",
+      "jidlo": "Ob",
+      "porce": [
+        {
+          "nazev": "polévka",
+          "receptura": "*polévka cuketová krémová s řapíkatým celerem D",
+          "jidlo": "Ob",
+          "typ": "polevka",
+          "zbytky": 0.0,
+          "box": [
+            745,
+            1030,
+            1135,
+            1440
+          ]
+        },
+        {
+          "nazev": "perkelt",
+          "receptura": "*vepřový perkelt (nudličky) dietní",
+          "jidlo": "Ob",
+          "typ": "kase",
+          "zbytky": 0.5,
+          "box": [
+            330,
+            400,
+            800,
+            990
+          ]
+        },
+        {
+          "nazev": "špecle",
+          "receptura": "*těstoviny špecle",
+          "jidlo": "Ob",
+          "typ": "kase",
+          "zbytky": 0.25,
+          "box": [
+            150,
+            440,
+            545,
+            990
+          ]
+        }
+      ]
+    },
+    {
+      "foto": "IMG-20261124-WA0016.jpg",
+      "datum": "2026-11-23",
+      "dieta": "3",
+      "jidlo": "Ve",
+      "porce": [
+        {
+          "nazev": "hruška",
+          "receptura": "*hruška",
+          "jidlo": "Ve",
+          "typ": "ovoce",
+          "zbytky": 0.0,
+          "box": [
+            143,
+            1085,
+            461,
+            1357
+          ]
+        },
+        {
+          "nazev": "chléb",
+          "receptura": "*CHLEB_chléb 0,12",
+          "jidlo": "Ve",
+          "typ": "kousnuti",
+          "zbytky": 0.0,
+          "box": [
+            799,
+            466,
+            1244,
+            993
+          ]
+        },
+        {
+          "nazev": "hermelínová pomazánka",
+          "receptura": "*pomazánka hermelínová",
+          "jidlo": "Ve",
+          "typ": "kase",
+          "zbytky": 0.5,
+          "box": [
+            1490,
+            1004,
+            1925,
+            1326
+          ]
+        }
+      ]
+    },
+    {
+      "foto": "IMG-20261124-WA0017.jpg",
+      "datum": "2026-11-23",
+      "dieta": "4",
+      "jidlo": "Ve",
+      "porce": [
+        {
+          "nazev": "banán",
+          "receptura": "*banán ks",
+          "jidlo": "Ve",
+          "typ": "cely",
+          "zbytky": 0.0,
+          "box": [
+            1139,
+            438,
+            1475,
+            999
+          ]
+        },
+        {
+          "nazev": "zakarpatská pomazánka",
+          "receptura": "*pomazánka zakarpatská D",
+          "jidlo": "Ve",
+          "typ": "kase",
+          "zbytky": 0.5,
+          "box": [
+            1190,
+            1085,
+            1536,
+            1393
+          ]
+        },
+        {
+          "nazev": "chléb (místo rohlíků)",
+          "receptura": "*ROHLIK_rohlík 2ks",
+          "jidlo": "Ve",
+          "typ": "kousnuti",
+          "zbytky": 0.0,
+          "box": [
+            408,
+            569,
+            862,
+            1092
+          ]
+        }
+      ]
+    },
+    {
+      "foto": "IMG-20261124-WA0015.jpg",
+      "datum": "2026-11-23",
+      "dieta": "9",
+      "jidlo": "Ve",
+      "porce": [
+        {
+          "nazev": "hruška",
+          "receptura": "*hruška",
+          "jidlo": "Ve",
+          "typ": "ovoce",
+          "zbytky": 0.0,
+          "box": [
+            59,
+            1135,
+            394,
+            1423
+          ]
+        },
+        {
+          "nazev": "chléb",
+          "receptura": "*CHLEB_chléb 0,12",
+          "jidlo": "Ve",
+          "typ": "kousnuti",
+          "zbytky": 0.0,
+          "box": [
+            737,
+            476,
+            1186,
+            1022
+          ]
+        },
+        {
+          "nazev": "hermelínová pomazánka",
+          "receptura": "*pomazánka hermelínová",
+          "jidlo": "Ve",
+          "typ": "kase",
+          "zbytky": 0.5,
+          "box": [
+            1464,
+            1009,
+            1935,
+            1367
+          ]
+        },
+        {
+          "nazev": "grahamová banketka",
+          "receptura": "*GRAHAM_grahamová banketka",
+          "jidlo": "V2",
+          "typ": "kousnuti",
+          "zbytky": 0.0,
+          "box": [
+            507,
+            435,
+            807,
+            850
+          ]
+        },
+        {
+          "nazev": "sýr Eidam",
+          "receptura": "*sýr Eidam 50g kg",
+          "jidlo": "V2",
+          "typ": "cely",
+          "zbytky": 0.0,
+          "box": [
+            1380,
+            379,
+            1821,
+            855
+          ]
+        }
+      ]
+    },
+    {
+      "foto": "IMG-20261124-WA0013.jpg",
+      "datum": "2026-11-24",
+      "dieta": "3",
+      "jidlo": "Sn",
+      "porce": [
+        {
+          "nazev": "chléb",
+          "receptura": "*CHLEB_chléb 0,12",
+          "jidlo": "Sn",
+          "typ": "kousnuti",
+          "zbytky": 0.0,
+          "box": [
+            457,
+            576,
+            957,
+            1063
+          ]
+        },
+        {
+          "nazev": "jablko",
+          "receptura": "*jablko",
+          "jidlo": "Sn",
+          "typ": "ovoce",
+          "zbytky": 0.0,
+          "box": [
+            157,
+            428,
+            371,
+            628
+          ]
+        },
+        {
+          "nazev": "máslo",
+          "receptura": "*máslo flora",
+          "jidlo": "Sn",
+          "typ": "cely",
+          "zbytky": 0.0,
+          "box": [
+            1328,
+            1085,
+            1533,
+            1251
+          ]
+        },
+        {
+          "nazev": "šunka",
+          "receptura": "*šunka mini 50g",
+          "jidlo": "Sn",
+          "typ": "cely",
+          "zbytky": 0.0,
+          "box": [
+            1129,
+            451,
+            1536,
+            998
+          ]
+        }
+      ]
+    },
+    {
+      "foto": "IMG-20261124-WA0012.jpg",
+      "datum": "2026-11-24",
+      "dieta": "4",
+      "jidlo": "Sn",
+      "porce": [
+        {
+          "nazev": "jablko",
+          "receptura": "*jablko",
+          "jidlo": "Sn",
+          "typ": "ovoce",
+          "zbytky": 0.0,
+          "box": [
+            246,
+            97,
+            500,
+            343
+          ]
+        },
+        {
+          "nazev": "máslo",
+          "receptura": "*máslo flora",
+          "jidlo": "Sn",
+          "typ": "cely",
+          "zbytky": 0.0,
+          "box": [
+            1656,
+            922,
+            1889,
+            1108
+          ]
+        },
+        {
+          "nazev": "šunka",
+          "receptura": "*šunka mini 50g",
+          "jidlo": "Sn",
+          "typ": "cely",
+          "zbytky": 0.0,
+          "box": [
+            1462,
+            108,
+            1910,
+            799
+          ]
+        },
+        {
+          "nazev": "chléb (toust)",
+          "receptura": "*TOUST 4 PL_chléb",
+          "jidlo": "Sn",
+          "typ": "kousnuti",
+          "zbytky": 0.0,
+          "box": [
+            653,
+            297,
+            1178,
+            850
+          ]
+        }
+      ]
+    },
+    {
+      "foto": "IMG-20261124-WA0014.jpg",
+      "datum": "2026-11-24",
+      "dieta": "9",
+      "jidlo": "Sn",
+      "porce": [
+        {
+          "nazev": "grahamová banketka",
+          "receptura": "*GRAHAM_grahamová banketka",
+          "jidlo": "Sn",
+          "typ": "kousnuti",
+          "zbytky": 0.0,
+          "box": [
+            655,
+            637,
+            1027,
+            1098
+          ]
+        },
+        {
+          "nazev": "chléb",
+          "receptura": "*CHLEB_chléb 0,12",
+          "jidlo": "Sn",
+          "typ": "kousnuti",
+          "zbytky": 0.0,
+          "box": [
+            399,
+            686,
+            756,
+            1152
+          ]
+        },
+        {
+          "nazev": "máslo",
+          "receptura": "*máslo flora",
+          "jidlo": "Sn",
+          "typ": "cely",
+          "zbytky": 0.0,
+          "box": [
+            1344,
+            1170,
+            1536,
+            1347
+          ]
+        },
+        {
+          "nazev": "šunka",
+          "receptura": "*šunka mini 50g",
+          "jidlo": "Sn",
+          "typ": "cely",
+          "zbytky": 0.0,
+          "box": [
+            1109,
+            517,
+            1536,
+            1101
+          ]
+        },
+        {
+          "nazev": "jablko",
+          "receptura": "*jablko",
+          "jidlo": "Př",
+          "typ": "ovoce",
+          "zbytky": 0.0,
+          "box": [
+            3,
+            530,
+            222,
+            746
+          ]
+        }
+      ]
+    },
+    {
+      "foto": "motion_photo_2281530810547353714.jpg",
+      "datum": "2026-11-24",
+      "dieta": "3",
+      "jidlo": "Ob",
+      "porce": [
+        {
+          "nazev": "játra",
+          "receptura": "*drůbeží játra na cibulce",
+          "jidlo": "Ob",
+          "typ": "kase",
+          "zbytky": 0.5,
+          "box": [
+            215,
+            660,
+            632,
+            1100
+          ]
+        },
+        {
+          "nazev": "polévka",
+          "receptura": "*polévka květáková jemná N",
+          "jidlo": "Ob",
+          "typ": "polevka",
+          "zbytky": 0.0,
+          "box": [
+            655,
+            1148,
+            924,
+            1445
+          ]
+        },
+        {
+          "nazev": "rýže s čočkou",
+          "receptura": "*rýže jasmínová s černou čočkou",
+          "jidlo": "Ob",
+          "typ": "kase",
+          "zbytky": 0.1,
+          "box": [
+            115,
+            745,
+            495,
+            1130
+          ]
+        }
+      ]
+    },
+    {
+      "foto": "motion_photo_1288807366546323529.jpg",
+      "datum": "2026-11-24",
+      "dieta": "9",
+      "jidlo": "Ob",
+      "porce": [
+        {
+          "nazev": "játra",
+          "receptura": "*drůbeží játra na cibulce",
+          "jidlo": "Ob",
+          "typ": "kase",
+          "zbytky": 0.5,
+          "box": [
+            300,
+            790,
+            650,
+            1295
+          ]
+        },
+        {
+          "nazev": "polévka",
+          "receptura": "*polévka květáková jemná N",
+          "jidlo": "Ob",
+          "typ": "polevka",
+          "zbytky": 0.0,
+          "box": [
+            632,
+            1372,
+            924,
+            1722
+          ]
+        },
+        {
+          "nazev": "rýže s čočkou",
+          "receptura": "*rýže jasmínová s černou čočkou",
+          "jidlo": "Ob",
+          "typ": "kase",
+          "zbytky": 0.1,
+          "box": [
+            55,
+            805,
+            415,
+            1325
+          ]
+        }
+      ]
+    },
+    {
+      "foto": "motion_photo_3480814956078859322.jpg",
+      "datum": "2026-11-25",
+      "dieta": "3",
+      "jidlo": "Sn",
+      "porce": [
+        {
+          "nazev": "máslo",
+          "receptura": "*máslo (10 g) 1 ks",
+          "jidlo": "Sn",
+          "typ": "cely",
+          "zbytky": 0.0,
+          "box": [
+            300,
+            120,
+            425,
+            240
+          ]
+        },
+        {
+          "nazev": "tvaroháček",
+          "receptura": "*tvaroháček",
+          "jidlo": "Sn",
+          "typ": "cely",
+          "zbytky": 0.0,
+          "box": [
+            232,
+            388,
+            497,
+            668
+          ]
+        },
+        {
+          "nazev": "loupáčky",
+          "receptura": "LOUP_loupáček 2ks",
+          "jidlo": "Sn",
+          "typ": "kousnuti",
+          "zbytky": 0.0,
+          "box": [
+            676,
+            190,
+            1160,
+            692
+          ]
+        }
+      ]
+    },
+    {
+      "foto": "motion_photo_5885195671811784862.jpg",
+      "datum": "2026-11-25",
+      "dieta": "4",
+      "jidlo": "Sn",
+      "porce": [
+        {
+          "nazev": "máslo",
+          "receptura": "*máslo (10 g) 1 ks",
+          "jidlo": "Sn",
+          "typ": "cely",
+          "zbytky": 0.0,
+          "box": [
+            708,
+            358,
+            815,
+            445
+          ]
+        },
+        {
+          "nazev": "tvaroháček",
+          "receptura": "*tvaroháček",
+          "jidlo": "Sn",
+          "typ": "cely",
+          "zbytky": 0.0,
+          "box": [
+            193,
+            308,
+            440,
+            515
+          ]
+        },
+        {
+          "nazev": "loupáčky",
+          "receptura": "LOUP_loupáček 2ks",
+          "jidlo": "Sn",
+          "typ": "kousnuti",
+          "zbytky": 0.0,
+          "box": [
+            135,
+            742,
+            650,
+            1225
+          ]
+        }
+      ]
+    },
+    {
+      "foto": "motion_photo_6739418990280905018.jpg",
+      "datum": "2026-11-25",
+      "dieta": "9",
+      "jidlo": "Sn",
+      "porce": [
+        {
+          "nazev": "grahamová banketka",
+          "receptura": "*GRAHAM_grahamová banketka",
+          "jidlo": "Sn",
+          "typ": "kousnuti",
+          "zbytky": 0.0,
+          "box": [
+            155,
+            968,
+            665,
+            1280
+          ]
+        },
+        {
+          "nazev": "chléb",
+          "receptura": "*CHLEB_chléb 0,12",
+          "jidlo": "Sn",
+          "typ": "kousnuti",
+          "zbytky": 0.0,
+          "box": [
+            165,
+            708,
+            545,
+            975
+          ]
+        },
+        {
+          "nazev": "máslo",
+          "receptura": "*máslo (10 g) 1 ks",
+          "jidlo": "Sn",
+          "typ": "cely",
+          "zbytky": 0.0,
+          "box": [
+            627,
+            417,
+            727,
+            512
+          ]
+        },
+        {
+          "nazev": "žervé",
+          "receptura": "*sýr žervé 50g",
+          "jidlo": "Sn",
+          "typ": "cely",
+          "zbytky": 0.0,
+          "box": [
+            205,
+            367,
+            377,
+            540
+          ]
+        },
+        {
+          "nazev": "jablko",
+          "receptura": "*jablko",
+          "jidlo": "Př",
+          "typ": "ovoce",
+          "zbytky": 0.0,
+          "box": [
+            3,
+            1367,
+            207,
+            1565
+          ]
+        }
+      ]
+    }
+  ]
+}

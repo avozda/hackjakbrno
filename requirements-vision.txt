@@ -1,0 +1,18 @@
+﻿# Vision model for "Kolik toho pacient snědl" (CPU only; on Windows the PyPI torch wheel is CPU)
+torch
+torchvision
+transformers>=4.56
+huggingface_hub
+sentencepiece
+protobuf
+opencv-python-headless
+pillow
+numpy
+polars
+scipy
+scikit-learn
+lightgbm
+fastapi
+uvicorn[standard]
+python-multipart
+requests
