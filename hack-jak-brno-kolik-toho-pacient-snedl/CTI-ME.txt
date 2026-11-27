@@ -1,0 +1,52 @@
+Hack jak Brno 2026, výzva „Kolik toho pacient snědl“
+Podklady z kuchyně FNUSA: fotky podnosů a nutriční hodnoty jídelníčku
+Stav k 26. 11. 2026
+
+FOTKY (složka fotky, 14 souborů JPG)
+Podnosy při výdeji z kuchyně 23. až 25. 11. 2026. Na každém je štítek s jídlem
+(Sn snídaně, Ob oběd, Ve večeře), datem a číslem diety (2, 3, 9). Na fotkách nejsou
+pacienti ani jména.
+
+  fotky-prehled.csv    jeden řádek na fotku: datum, jídlo a dieta ze štítku, sloupec
+                       jídelníčku, shoda s jídelníčkem a plánovaná energie
+  fotky-parovani.csv   jeden řádek na fotku a recepturu: co je na podnosu a jaké to má
+                       nutriční hodnoty
+
+Štítek „dieta 2“ odpovídá obsahem sloupci diety 4 v jídelníčku (stejná hlavní jídla,
+jiné pečivo). Podnosy diety 9 nesou dvě jídla najednou: snídani s přesnídávkou,
+večeři s druhou večeří.
+
+NUTRIČNÍ HODNOTY (jídelníček 23. až 29. 11. 2026, diety 3, 4 a 9)
+Energie v kJ, bílkoviny, sacharidy a tuky v gramech na porci. Sloupec
+energie_kcal_vypocet je kJ děleno 4,184.
+
+  nutricni-hodnoty-suroviny.csv    555 řádků, jedna surovina receptury na řádek,
+                                   hodnoty podle nemocničního systému
+  nutricni-hodnoty-receptury.csv   244 řádků, jedna receptura (pokrm) na řádek
+  nutricni-hodnoty-souhrny.csv     součty za jídlo a za den
+  gramaz-pokrmu.csv                normované hmotnosti porcí
+
+UPRAVENÁ VRSTVA
+Tři jídla mají v jídelníčku neúplnou recepturu a čtyři suroviny hodnoty, které si
+odporují. Úpravy jsou vedené odděleně, původní hodnoty zůstávají ve sloupcích
+s příponou _tisk.
+
+  nutricni-hodnoty-doplneni.csv            3 doplněné složky (kuře, špenát, příloha)
+                                           s předpokladem o množství a se zdrojem
+  nutricni-hodnoty-opravy.csv              11 opravených výskytů čtyř surovin
+                                           s metodou a důvodem
+  nutricni-hodnoty-receptury-doplnene.csv  receptury po úpravách ve sloupcích _tisk,
+                                           _doplneno, _opraveno a _vysledek
+  nutricni-hodnoty-souhrny-doplnene.csv    jídla a dny po úpravách
+
+Zdroj doplněných hodnot: Centrum pro databázi složení potravin, Databáze složení
+potravin ČR, verze 11.26, ÚZEI (www.nutridatabaze.cz). Kde databáze položku nemá, je
+použita hodnota nemocničního systému.
+
+OMEZENÍ
+Jídelníček je plán kuchyně, ne změřený obsah podnosu. Neuvádí hmotnosti jednotlivých
+pokrmů, jen nutriční hodnoty na porci. Fotky zachycují plné podnosy, vrácené podnosy
+mezi nimi nejsou.
+
+Kontakt: MUDr. Robert Prosecký, Ph.D., MPH, II. interní klinika FNUSA,
+robert.prosecky@fnusa.cz
