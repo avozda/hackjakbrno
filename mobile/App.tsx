@@ -11,7 +11,6 @@ import { DebugMenu } from './src/dev/debug/DebugMenu';
 import { useDebugHook } from './src/dev/debug/hooks';
 import { NurseApp } from './src/nurse/NurseApp';
 import { PatientApp } from './src/patient/PatientApp';
-import { WardApp } from './src/ward/WardApp';
 import { IntroScreen } from './src/IntroScreen';
 import { MascotLoading } from './src/Mascot';
 import { RoleScreen } from './src/RoleScreen';
@@ -59,8 +58,6 @@ export default function App() {
               <NurseApp onSwitchRole={() => choose(null)} />
             ) : role === 'patient' ? (
               <PatientApp onSwitchRole={() => choose(null)} />
-            ) : role === 'ward' ? (
-              <WardApp onSwitchRole={() => choose(null)} />
             ) : !introSeen ? (
               <IntroScreen onDone={finishIntro} />
             ) : (

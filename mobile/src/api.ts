@@ -54,12 +54,12 @@ export function isWristbandCode(value: string): boolean {
   return WRISTBAND_CODE.test(value);
 }
 
-export function url(path: string): string {
+function url(path: string): string {
   if (!API_URL) throw new Error('EXPO_PUBLIC_API_URL is not set (see mobile/.env.example)');
   return `${API_URL}${path}`;
 }
 
-export async function parse<T>(res: Response, what: string): Promise<T> {
+async function parse<T>(res: Response, what: string): Promise<T> {
   const text = await res.text();
   if (!res.ok) {
     let detail = text.slice(0, 300);
@@ -243,4 +243,27 @@ export async function getIntake(patientId: string): Promise<IntakeSummary> {
     headers: { Accept: 'application/json' },
   });
   return parse<IntakeSummary>(res, 'Intake summary');
+}
+
+// --- Recent patients (nurse view) -------------------------------------------------------------
+
+// Newest tray of a patient as GET /v1/ward/patients reports it (app/api/ward.py tray_state).
+export type TrayState = {
+  state: 'none' | 'reading' | 'failed' | 'unmatched' | 'served' | 'estimating' | 'collected';
+  before_document_reference_id?: string;
+  meal?: string | null;
+  diet?: number | null;
+  eaten_percent?: number;
+  at?: string;
+};
+
+export type PatientState = { patient_id: string; code: string | null; found: boolean; low_intake: boolean; tray: TrayState };
+
+// State of several patients in one call, in the order asked for.
+export async function getPatientStates(ids: string[]): Promise<PatientState[]> {
+  if (!ids.length) return [];
+  const res = await fetch(url(`/v1/ward/patients?ids=${ids.map(encodeURIComponent).join(',')}`), {
+    headers: { Accept: 'application/json' },
+  });
+  return (await parse<{ patients: PatientState[] }>(res, 'Patients')).patients;
 }

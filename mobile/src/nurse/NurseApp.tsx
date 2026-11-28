@@ -1,5 +1,5 @@
 import { Button, Spinner, Typography } from 'heroui-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,37 +8,45 @@ import { useDebugHook } from '../dev/debug/hooks';
 import { Icon } from '../icons';
 import { TopBar } from '../layout';
 import { ScanScreen } from '../ScanScreen';
-import { shortCode } from '../storage';
+import { addRecentPatient, loadRecentPatients, shortCode } from '../storage';
 import { formatDay, usePatientData, type PatientData } from './intake';
 import { MealsTab } from './MealsTab';
 import { OverviewTab } from './OverviewTab';
 import { PatientInfo } from './PatientInfo';
+import { RecentPatients } from './RecentPatients';
 import { ReviewScreen, type ReviewTarget } from './ReviewScreen';
 import { captureForPatient, MEALS, TrayFlow, type TrayStart } from './TrayFlow';
 
 // Nurse view, one patient at a time (scan their wristband): Přehled · ( + ) · Jídla.
-// + takes a tray photo; the header button opens the patient page.
+// + takes a tray photo; the header button opens the patient page. Scanned patients stay in a list
+// (back arrow), so switching between them needs no second scan.
 export type Screen = 'overview' | 'meals' | 'patient';
 
-type NurseAppProps = {
-  onSwitchRole: () => void;
-  // Opened for one patient from another view (recent patients): onExit goes back there instead of scanning.
-  initialPatient?: Patient;
-  onExit?: () => void;
-};
-
-export function NurseApp({ onSwitchRole, initialPatient, onExit }: NurseAppProps) {
-  const [patient, setPatient] = useState<Patient | null>(initialPatient ?? null);
+export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
+  const [patient, setPatient] = useState<Patient | null>(null);
+  const [recent, setRecent] = useState<Patient[] | null>(null); // null while loading
+  const [scanning, setScanning] = useState(false);
+  useEffect(() => {
+    loadRecentPatients()
+      .then(setRecent)
+      .catch(() => setRecent([]));
+  }, []);
   const [screen, setScreen] = useState<Screen>('overview');
   const [start, setStart] = useState<TrayStart | null>(null);
   const [capturing, setCapturing] = useState(false);
   const [review, setReview] = useState<ReviewTarget | null>(null);
   // Loaded once for both tabs; reloaded after every flow and on pull to refresh.
   const data = usePatientData(patient?.patient_id ?? null);
-  useDebugHook('openPatient', (p) => {
+  useDebugHook('openPatient', (p) => open(p));
+
+  function open(p: Patient) {
     setPatient(p);
+    setScanning(false);
     setScreen('overview');
-  });
+    addRecentPatient(p)
+      .then(setRecent)
+      .catch(() => undefined);
+  }
 
   async function newPhoto(intent: 'ask' | 'after' = 'ask') {
     if (!patient || capturing) return;
@@ -53,15 +61,21 @@ export function NurseApp({ onSwitchRole, initialPatient, onExit }: NurseAppProps
     }
   }
 
+  if (!patient && recent === null) return null;
+
+  if (!patient && recent?.length && !scanning) {
+    return (
+      <RecentPatients recent={recent} onOpen={open} onScan={() => setScanning(true)} onRecentChange={setRecent} onSwitchRole={onSwitchRole} />
+    );
+  }
+
   if (!patient) {
     return (
       <ScanScreen
         title="Naskenujte náramek pacienta"
-        onPatient={(p) => {
-          setPatient(p);
-          setScreen('overview');
-        }}
-        exit={{ label: 'Přepnout zobrazení', onPress: onSwitchRole }}
+        onPatient={open}
+        onCancel={recent?.length ? () => setScanning(false) : undefined}
+        exit={recent?.length ? undefined : { label: 'Přepnout zobrazení', onPress: onSwitchRole }}
       />
     );
   }
@@ -71,8 +85,10 @@ export function NurseApp({ onSwitchRole, initialPatient, onExit }: NurseAppProps
       <PatientInfo
         patient={patient}
         onBack={() => setScreen('overview')}
-        onScanAnother={onExit ?? (() => setPatient(null))}
-        scanAnotherLabel={onExit ? 'Zpět na seznam' : undefined}
+        onScanAnother={() => {
+          setPatient(null);
+          setScanning(true);
+        }}
         onSwitchRole={onSwitchRole}
       />
     );
@@ -110,7 +126,7 @@ export function NurseApp({ onSwitchRole, initialPatient, onExit }: NurseAppProps
       patient={patient}
       data={data}
       screen={screen}
-      onBack={onExit}
+      onBack={() => setPatient(null)}
       capturing={capturing}
       onScreen={setScreen}
       onNew={() => newPhoto('ask')}
