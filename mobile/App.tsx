@@ -43,7 +43,7 @@ export default function App() {
           ) : (
             <RoleScreen onChoose={choose} />
           )}
-          <StatusBar style="dark" />
+          <StatusBar style="auto" />
         </HeroUINativeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

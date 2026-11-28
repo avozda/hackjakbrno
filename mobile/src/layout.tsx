@@ -1,6 +1,6 @@
-import { Button, Typography } from 'heroui-native';
+import { Alert, Button, Typography } from 'heroui-native';
 import type { ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from './icons';
@@ -36,20 +36,50 @@ export function TopBar({ title, onBack, right }: TopBarProps) {
   );
 }
 
-type PageProps = { children: ReactNode; footer?: ReactNode; scroll?: boolean };
+type PageProps = {
+  children: ReactNode;
+  footer?: ReactNode;
+  scroll?: boolean;
+  refreshing?: boolean;
+  onRefresh?: () => void; // enables pull to refresh
+};
 
 // Content area below a TopBar: scrolls by default, optional pinned footer (main action).
-export function Page({ children, footer, scroll = true }: PageProps) {
+// Keeps focused inputs above the keyboard and lets buttons work while it is open.
+export function Page({ children, footer, scroll = true, refreshing = false, onRefresh }: PageProps) {
   const insets = useSafeAreaInsets();
   const body = <View className="gap-3 p-4">{children}</View>;
   return (
-    <View className="flex-1 bg-background">
-      {scroll ? <ScrollView className="flex-1">{body}</ScrollView> : <View className="flex-1">{body}</View>}
+    <KeyboardAvoidingView className="flex-1 bg-background" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {scroll ? (
+        <ScrollView
+          className="flex-1"
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
+        >
+          {body}
+        </ScrollView>
+      ) : (
+        <View className="flex-1">{body}</View>
+      )}
       {footer && (
         <View className="gap-2 border-t border-border bg-background px-4 pt-3" style={{ paddingBottom: insets.bottom + 12 }}>
           {footer}
         </View>
       )}
-    </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+// One-line status message (errors, heads-ups). Keep the text short.
+export function Notice({ status, children }: { status: 'danger' | 'warning' | 'success' | 'default'; children: string }) {
+  return (
+    <Alert status={status}>
+      <Alert.Indicator />
+      <Alert.Content>
+        <Alert.Title>{children}</Alert.Title>
+      </Alert.Content>
+    </Alert>
   );
 }

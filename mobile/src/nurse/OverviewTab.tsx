@@ -1,15 +1,14 @@
-import { Alert, Card, Spinner, Typography } from 'heroui-native';
+import { Card, Spinner, Typography } from 'heroui-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import type { Patient } from '../api';
-import { Page } from '../layout';
-import { formatDay, formatTime, isToday, KJ_PER_KCAL, LOW_PERCENT, LOW_RULE, mealsNewestFirst, usePatientData } from './intake';
+import { Notice, Page } from '../layout';
+import { formatDay, formatTime, isToday, KJ_PER_KCAL, LOW_PERCENT, LOW_RULE, mealsNewestFirst, type PatientData } from './intake';
 
 const PLOT = 140; // px for 100 %
 
-export function OverviewTab({ patient }: { patient: Patient }) {
-  const { intake, error, loading } = usePatientData(patient.patient_id);
+export function OverviewTab({ data }: { data: PatientData }) {
+  const { intake, error, loading, refreshing, reload } = data;
   const [picked, setPicked] = useState<number | null>(null);
 
   if (loading) {
@@ -22,20 +21,15 @@ export function OverviewTab({ patient }: { patient: Patient }) {
 
   const today = intake?.days.find((d) => isToday(d.date));
   const meals = mealsNewestFirst(intake).slice(0, 8).reverse(); // chronological, newest on the right
-  const sel = picked != null ? meals[picked] : meals[meals.length - 1];
+  const selIndex = picked != null && picked < meals.length ? picked : meals.length - 1;
+  const sel = meals[selIndex];
 
   return (
-    <Page>
-      <Typography.Heading type="h3">Dobrý den</Typography.Heading>
+    <Page refreshing={refreshing} onRefresh={reload}>
+      <Typography.Heading type="h3">Přehled</Typography.Heading>
 
-      {error && (
-        <Alert status="danger">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Title>{error}</Alert.Title>
-          </Alert.Content>
-        </Alert>
-      )}
+      {error && <Notice status="danger">{error}</Notice>}
+      {intake?.low_intake && <Notice status="warning">{LOW_RULE}</Notice>}
 
       <Card>
         <Card.Body className="gap-1">
@@ -44,19 +38,10 @@ export function OverviewTab({ patient }: { patient: Patient }) {
             {today ? Math.round(today.energy_kj / KJ_PER_KCAL) : 0} kcal
           </Typography>
           <Typography color="muted">
-            Bílkoviny {today ? Math.round(today.protein_g) : 0} g · {today?.meals ?? 0} jídel
+            Bílkoviny {today ? Math.round(today.protein_g) : 0} g · jídel: {today?.meals ?? 0}
           </Typography>
         </Card.Body>
       </Card>
-
-      {intake?.low_intake && (
-        <Alert status="warning">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Title>{LOW_RULE}</Alert.Title>
-          </Alert.Content>
-        </Alert>
-      )}
 
       <Card>
         <Card.Body className="gap-3">
@@ -65,7 +50,7 @@ export function OverviewTab({ patient }: { patient: Patient }) {
             <Card.Description>% energie z podané porce</Card.Description>
           </View>
           {meals.length === 0 ? (
-            <Typography color="muted">Zatím žádné vyhodnocené jídlo.</Typography>
+            <Typography color="muted">Zatím nic. Začněte fotkou podnosu tlačítkem +.</Typography>
           ) : (
             <>
               {sel && (
@@ -86,23 +71,24 @@ export function OverviewTab({ patient }: { patient: Patient }) {
                   {meals.map((m, i) => {
                     const pct = m.energy_percent ?? 0;
                     const low = m.energy_percent != null && pct <= LOW_PERCENT;
-                    const selected = (picked ?? meals.length - 1) === i;
+                    const selected = selIndex === i;
                     return (
                       <Pressable
                         key={m.at + i}
                         onPress={() => setPicked(i)}
                         accessibilityRole="button"
+                        accessibilityState={{ selected }}
                         accessibilityLabel={`${formatDay(m.at)} ${formatTime(m.at)}: ${Math.round(pct)} %${low ? ', pod hranicí' : ''}`}
                         className="flex-1 items-center justify-end gap-1"
                         style={{ height: PLOT + 18 }}
                       >
-                        {low && (
+                        {(low || selected) && (
                           <Typography type="body-xs" weight="semibold">
                             {Math.round(pct)}
                           </Typography>
                         )}
                         <View
-                          className={`w-full max-w-8 rounded-t-md ${low ? 'bg-warning' : 'bg-muted'} ${selected ? 'opacity-100' : 'opacity-70'}`}
+                          className={`w-full max-w-8 rounded-t-md ${low ? 'bg-warning' : 'bg-muted'} ${selected ? 'opacity-100' : 'opacity-60'}`}
                           style={{ height: Math.max(4, (PLOT * Math.min(pct, 110)) / 100) }}
                         />
                       </Pressable>
@@ -112,7 +98,7 @@ export function OverviewTab({ patient }: { patient: Patient }) {
               </View>
               <View className="flex-row gap-4">
                 <Legend className="bg-muted" label={`nad ${LOW_PERCENT} %`} />
-                <Legend className="bg-warning" label="pod hranicí" />
+                <Legend className="bg-warning" label={`${LOW_PERCENT} % a méně`} />
               </View>
             </>
           )}

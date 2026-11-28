@@ -1,17 +1,19 @@
-import { Alert, Button, Spinner } from 'heroui-native';
+import * as Haptics from 'expo-haptics';
+import { Button, Spinner } from 'heroui-native';
 import { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, View } from 'react-native';
 
 import { confirmLeftovers, getLeftovers, getTrayStatus, photoImageUrl, type LeftoverResult, type Patient, type Recipe } from '../api';
-import { Page, TopBar } from '../layout';
+import { Notice, Page, TopBar } from '../layout';
 import { shortCode } from '../storage';
+import { friendlyError } from '../text';
 import { LeftoversReview } from './LeftoversReview';
 
 export type ReviewTarget = { beforeId: string; afterId: string };
 
 // Opens an existing estimate (e.g. photos the patient sent) so the nurse can confirm or
 // correct it in grams.
-export function ReviewScreen({ patient, target, onClose }: { patient: Patient; target: ReviewTarget; onClose: (changed: boolean) => void }) {
+export function ReviewScreen({ patient, target, onClose }: { patient: Patient; target: ReviewTarget; onClose: () => void }) {
   const [data, setData] = useState<{ result: LeftoverResult; recipes: Recipe[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -24,7 +26,7 @@ export function ReviewScreen({ patient, target, onClose }: { patient: Patient; t
         if (!left.result || !tray.result) throw new Error('Odhad není k dispozici.');
         setData({ result: left.result, recipes: tray.result.recipes });
       })
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+      .catch((e) => setError(friendlyError(e)));
   }, [target.afterId, target.beforeId]);
 
   async function confirm(fractionsLeft: number[]) {
@@ -35,8 +37,10 @@ export function ReviewScreen({ patient, target, onClose }: { patient: Patient; t
       if (!res.result) throw new Error('Uložení se nepodařilo.');
       setData({ ...data, result: res.result });
       setSaved(true);
+      setError(null);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(friendlyError(e));
     } finally {
       setSaving(false);
     }
@@ -49,8 +53,8 @@ export function ReviewScreen({ patient, target, onClose }: { patient: Patient; t
 
   return (
     <View className="flex-1 bg-background">
-      <TopBar onBack={() => onClose(saved)} title={`Kontrola · ${shortCode(patient.code)}`} />
-      <Page footer={saved ? <Button size="lg" onPress={() => onClose(true)}>Hotovo</Button> : undefined}>
+      <TopBar onBack={onClose} title={`Kontrola · ${shortCode(patient.code)}`} />
+      <Page footer={saved ? <Button size="lg" onPress={onClose}>Hotovo</Button> : undefined}>
         <View className="flex-row gap-2">
           {photos.map((p) => (
             <Pressable key={p.id} className="flex-1" onPress={() => setZoom(photoImageUrl(p.id))} accessibilityRole="imagebutton" accessibilityLabel={p.label}>
@@ -58,14 +62,7 @@ export function ReviewScreen({ patient, target, onClose }: { patient: Patient; t
             </Pressable>
           ))}
         </View>
-        {error && (
-          <Alert status="danger">
-            <Alert.Indicator />
-            <Alert.Content>
-              <Alert.Title>{error}</Alert.Title>
-            </Alert.Content>
-          </Alert>
-        )}
+        {error && <Notice status="danger">{error}</Notice>}
         {!data && !error && (
           <View className="items-center py-8">
             <Spinner />

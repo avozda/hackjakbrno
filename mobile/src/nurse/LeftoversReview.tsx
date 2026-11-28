@@ -1,8 +1,10 @@
-import { Alert, Button, Card, Chip, Description, Input, Label, TextField, Typography } from 'heroui-native';
+import { Button, Card, Chip, Description, FieldError, Input, Label, TextField, Typography } from 'heroui-native';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import type { LeftoverItem, LeftoverResult, Recipe } from '../api';
+import { Notice } from '../layout';
+import { dishName } from '../text';
 import { KJ_PER_KCAL, LOW_PERCENT } from './intake';
 
 // Estimate per item as eaten / served grams (ml for soups). Tapping an item opens a number field
@@ -22,6 +24,7 @@ export function LeftoversReview({ result, recipes, busy, onConfirm }: Props) {
   const [edited, setEdited] = useState<boolean[]>(() => result.items.map(() => false));
   const [open, setOpen] = useState<number | null>(null);
   const [draft, setDraft] = useState('');
+  const [draftError, setDraftError] = useState<string | null>(null);
   const confirmed = !onConfirm || !!result.confirmed;
 
   const totals = useMemo(() => {
@@ -43,14 +46,18 @@ export function LeftoversReview({ result, recipes, busy, onConfirm }: Props) {
     if (open === i) return setOpen(null);
     const eaten = 1 - (left[i] ?? 1);
     setDraft(String(item.portion ? round(eaten * item.portion.amount) : round(eaten * 100)));
+    setDraftError(null);
     setOpen(i);
   }
 
   function apply(i: number, item: LeftoverItem) {
     const value = Number(draft.replace(',', '.'));
-    if (!Number.isFinite(value) || value < 0) return;
     const max = item.portion ? item.portion.amount : 100;
-    const eaten = Math.min(value, max) / max;
+    const unit = item.portion ? item.portion.unit : '%';
+    // Say what is wrong instead of silently ignoring or clamping the number.
+    if (draft.trim() === '' || !Number.isFinite(value) || value < 0) return setDraftError('Zadejte číslo.');
+    if (value > max) return setDraftError(`Nejvíc ${round(max)} ${unit}.`);
+    const eaten = value / max;
     setLeft((prev) => prev.map((v, j) => (j === i ? Math.round((1 - eaten) * 1000) / 1000 : v)));
     setEdited((prev) => prev.map((v, j) => v || j === i));
     setOpen(null);
@@ -63,12 +70,7 @@ export function LeftoversReview({ result, recipes, busy, onConfirm }: Props) {
       </Chip>
 
       {!confirmed && unsure > 0 && (
-        <Alert status="warning">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Title>{unsure === 1 ? '1 položka k ověření' : `${unsure} položky k ověření`}</Alert.Title>
-          </Alert.Content>
-        </Alert>
+        <Notice status="warning">{unsure === 1 ? '1 položka k ověření' : `Položek k ověření: ${unsure}`}</Notice>
       )}
 
       {result.items.map((item, i) => {
@@ -81,11 +83,11 @@ export function LeftoversReview({ result, recipes, busy, onConfirm }: Props) {
               disabled={confirmed}
               onPress={() => startEdit(i, item)}
               accessibilityRole="button"
-              accessibilityHint="Upravit snědené množství"
+              accessibilityLabel={`${dishName(item.name)}, upravit snědené množství`}
             >
               <Card.Body className="gap-2">
                 <View className="flex-row items-start justify-between gap-2">
-                  <Card.Title className="flex-1">{item.name.replace(/^\*+/, '')}</Card.Title>
+                  <Card.Title className="flex-1">{dishName(item.name)}</Card.Title>
                   {low && (
                     <Chip size="sm" color="warning" variant="soft">
                       Ověřit
@@ -119,20 +121,25 @@ export function LeftoversReview({ result, recipes, busy, onConfirm }: Props) {
             </Pressable>
             {open === i && !confirmed && (
               <Card.Footer className="items-end gap-2">
-                <TextField className="flex-1">
+                <TextField className="flex-1" isInvalid={!!draftError}>
                   <Label>{portion ? `Snědeno (${portion.unit})` : 'Snědeno (%)'}</Label>
                   <Input
                     value={draft}
-                    onChangeText={setDraft}
+                    onChangeText={(t) => {
+                      setDraft(t);
+                      setDraftError(null);
+                    }}
                     keyboardType="numeric"
                     autoFocus
                     selectTextOnFocus
                     returnKeyType="done"
                     onSubmitEditing={() => apply(i, item)}
                   />
-                  <Description>
-                    {portion ? `Porce ${round(portion.amount)} ${portion.unit}` : 'Porce bez gramáže'}
-                  </Description>
+                  {draftError ? (
+                    <FieldError>{draftError}</FieldError>
+                  ) : (
+                    <Description>{portion ? `Porce ${round(portion.amount)} ${portion.unit}` : 'Gramáž porce není známá'}</Description>
+                  )}
                 </TextField>
                 <Button onPress={() => apply(i, item)}>Uložit</Button>
               </Card.Footer>

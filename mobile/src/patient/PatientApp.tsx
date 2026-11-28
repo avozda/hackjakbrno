@@ -1,13 +1,15 @@
-import { Alert, Avatar, Button, Card, Chip, Spinner, Typography } from 'heroui-native';
+import * as Haptics from 'expo-haptics';
+import { Avatar, Button, Card, Chip, Spinner, Typography } from 'heroui-native';
 import { useCallback, useEffect, useState } from 'react';
 import { Image, View } from 'react-native';
 
 import { getOpenTray, uploadAfterPhoto, uploadPlatePhoto, waitForTray, type Patient } from '../api';
 import { Icon } from '../icons';
-import { Page, TopBar } from '../layout';
+import { Notice, Page, TopBar } from '../layout';
 import { capturePlatePhoto } from '../photo';
 import { ScanScreen } from '../ScanScreen';
 import { loadPairedPatient, savePairedPatient, shortCode } from '../storage';
+import { friendlyError } from '../text';
 
 // Patient view: pair the wristband once (kept on the phone), then per meal:
 // Domů -> photo before -> photo after -> "Fotky odeslány ke kontrole". No numbers or warnings;
@@ -60,10 +62,18 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       if (!photo) return;
       setBusy('Odesílám…');
       const stored = await uploadPlatePhoto(patient.patient_id, photo);
+      // Check now that the tray tag is readable: otherwise the after photo could never be
+      // accepted and the patient would be stuck after the meal.
+      setBusy('Kontroluji fotku… chvíli to trvá');
+      const tray = await waitForTray(stored.document_reference_id);
+      if (tray.status === 'failed' || !tray.result?.ok || tray.result.recipes.length === 0) {
+        setError('Na fotce není čitelný štítek. Vyfoťte celý podnos i se štítkem.');
+        return;
+      }
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
       setStep({ name: 'after', beforeId: stored.document_reference_id, beforeUri: photo.previewUri });
     } catch (e) {
-      console.error('before photo failed', e);
-      setError('Fotku se nepodařilo odeslat. Zkuste znovu.');
+      setError(friendlyError(e));
     } finally {
       setBusy(null);
     }
@@ -75,14 +85,11 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       const photo = await capturePlatePhoto();
       if (!photo) return;
       setBusy('Odesílám…');
-      // The server accepts the after photo only once the before photo has been read.
-      const tray = await waitForTray(beforeId);
-      if (tray.status === 'failed') throw new Error(tray.error ?? 'before photo could not be read');
       await uploadAfterPhoto(beforeId, photo);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
       setStep({ name: 'done', beforeUri, afterUri: photo.previewUri });
     } catch (e) {
-      console.error('after photo failed', e);
-      setError('Fotku se nepodařilo odeslat. Zkuste znovu.');
+      setError(friendlyError(e));
     } finally {
       setBusy(null);
     }
@@ -103,27 +110,21 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
         hint="Jen poprvé. Kód se uloží v telefonu."
         onPatient={paired}
         onCancel={patient ? () => goHome(patient) : undefined}
+        exit={patient ? undefined : { label: 'Přepnout zobrazení', onPress: onSwitchRole }}
       />
     );
   }
 
-  const errorAlert = error && (
-    <Alert status="danger">
-      <Alert.Indicator />
-      <Alert.Content>
-        <Alert.Title>{error}</Alert.Title>
-      </Alert.Content>
-    </Alert>
-  );
+  const errorAlert = error && <Notice status="danger">{error}</Notice>;
 
   if (step.name === 'after') {
     return (
       <View className="flex-1 bg-background">
-        <TopBar onBack={() => setStep({ name: 'home' })} title={`Pacient ${shortCode(patient.code)}`} right={<Chip size="sm" variant="soft">2 / 2</Chip>} />
+        <TopBar onBack={() => { setError(null); setStep({ name: 'home' }); }} title={`Pacient ${shortCode(patient.code)}`} right={<Chip size="sm" variant="soft">2 / 2</Chip>} />
         <Page
           footer={
             <Button size="lg" isDisabled={!!busy} onPress={() => takeAfter(step.beforeId, step.beforeUri)}>
-              {busy ? <Spinner color="#ffffff" /> : <Icon name="camera" color="#ffffff" />}
+              {busy ? <Spinner color="#ffffff" /> : <Icon name="camera" tone="accent-foreground" />}
               <Button.Label>{busy ?? 'Vyfotit po jídle'}</Button.Label>
             </Button>
           }
@@ -134,7 +135,7 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
               {step.beforeUri ? (
                 <Image source={{ uri: step.beforeUri }} className="size-14 rounded-xl" />
               ) : (
-                <Icon name="check" />
+                <Icon name="check" tone="success" />
               )}
               <View className="flex-1">
                 <Card.Title>Foto před jídlem odesláno</Card.Title>
@@ -155,7 +156,7 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
         <Page scroll={false} footer={<Button size="lg" onPress={() => goHome(patient)}>Hotovo</Button>}>
           <View className="flex-1 items-center justify-center gap-4 pt-24">
             <View className="size-24 items-center justify-center rounded-full bg-success/15">
-              <Icon name="check" size={48} color="#13612E" />
+              <Icon name="check" size={48} tone="success" />
             </View>
             <Typography.Heading type="h3" align="center" accessibilityRole="alert">
               Fotky odeslány ke kontrole
@@ -177,7 +178,7 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
         footer={
           <>
             <Button size="lg" isDisabled={!!busy} onPress={takeBefore}>
-              {busy ? <Spinner color="#ffffff" /> : <Icon name="camera" color="#ffffff" />}
+              {busy ? <Spinner color="#ffffff" /> : <Icon name="camera" tone="accent-foreground" />}
               <Button.Label>{busy ?? 'Vyfotit jídlo'}</Button.Label>
             </Button>
             <Typography type="body-sm" color="muted" align="center">

@@ -1,16 +1,17 @@
 import { Chip, ListGroup, Spinner, Typography } from 'heroui-native';
 import { View } from 'react-native';
 
-import type { IntakeMeal, Patient } from '../api';
+import type { IntakeMeal } from '../api';
 import { Icon } from '../icons';
-import { Page } from '../layout';
-import { formatDay, formatTime, LOW_PERCENT, mealsNewestFirst, usePatientData } from './intake';
+import { Notice, Page } from '../layout';
+import { shortDate } from '../text';
+import { formatDay, formatTime, LOW_PERCENT, mealsNewestFirst, type PatientData } from './intake';
 import { MEALS } from './TrayFlow';
 
-type Props = { patient: Patient; onOpenTray: () => void; onReview: (meal: IntakeMeal) => void };
+type Props = { data: PatientData; onAfterPhoto: () => void; onReview: (meal: IntakeMeal) => void };
 
-export function MealsTab({ patient, onOpenTray, onReview }: Props) {
-  const { intake, openTray, error, loading } = usePatientData(patient.patient_id);
+export function MealsTab({ data, onAfterPhoto, onReview }: Props) {
+  const { intake, openTray, error, loading, refreshing, reload } = data;
 
   if (loading) {
     return (
@@ -21,22 +22,23 @@ export function MealsTab({ patient, onOpenTray, onReview }: Props) {
   }
 
   const meals = mealsNewestFirst(intake);
+  const openTag = openTray?.tray?.result?.tag;
 
   return (
-    <Page>
+    <Page refreshing={refreshing} onRefresh={reload}>
       <Typography.Heading type="h3">Jídla</Typography.Heading>
-      {error && <Typography color="muted">{error}</Typography>}
+      {error && <Notice status="danger">{error}</Notice>}
 
       {openTray?.before_document_reference_id && (
         <ListGroup>
-          <ListGroup.Item onPress={onOpenTray}>
+          <ListGroup.Item onPress={onAfterPhoto}>
             <ListGroup.ItemPrefix>
-              <Icon name="camera" />
+              <Icon name="camera" tone="accent" />
             </ListGroup.ItemPrefix>
             <ListGroup.ItemContent>
-              <ListGroup.ItemTitle>Čeká na foto po jídle</ListGroup.ItemTitle>
+              <ListGroup.ItemTitle>Vyfotit po jídle</ListGroup.ItemTitle>
               <ListGroup.ItemDescription>
-                {openTray.tray?.result?.tag.meal ?? 'Jídlo'} · {openTray.tray?.result?.tag.date ?? ''}
+                {MEALS[openTag?.meal ?? ''] ?? 'Jídlo'} · {shortDate(openTag?.date)} · čeká na foto
               </ListGroup.ItemDescription>
             </ListGroup.ItemContent>
             <ListGroup.ItemSuffix />
@@ -45,7 +47,7 @@ export function MealsTab({ patient, onOpenTray, onReview }: Props) {
       )}
 
       {meals.length === 0 ? (
-        <Typography color="muted">Zatím žádné vyhodnocené jídlo.</Typography>
+        !openTray?.before_document_reference_id && <Typography color="muted">Zatím nic. Začněte fotkou podnosu tlačítkem +.</Typography>
       ) : (
         <ListGroup>
           {meals.map((m, i) => {
@@ -63,25 +65,19 @@ export function MealsTab({ patient, onOpenTray, onReview }: Props) {
                   <ListGroup.ItemDescription>
                     Energie {pct == null ? '?' : `${Math.round(pct)} %`} · bílkoviny{' '}
                     {m.protein_percent == null ? '?' : `${Math.round(m.protein_percent)} %`}
+                    {low ? ` · pod ${LOW_PERCENT} %` : ''}
                   </ListGroup.ItemDescription>
                 </ListGroup.ItemContent>
                 <ListGroup.ItemSuffix>
-                  <View className="flex-row items-center gap-1">
-                    {low && (
-                      <Chip size="sm" color="warning" variant="soft">
-                        Pod {LOW_PERCENT} %
-                      </Chip>
-                    )}
-                    {reviewable ? (
-                      <Chip size="sm" color="accent" variant="soft">
-                        Zkontrolovat
-                      </Chip>
-                    ) : (
-                      <Chip size="sm" color={m.status === 'final' ? 'success' : 'default'} variant="soft">
-                        {m.status === 'final' ? 'Potvrzeno' : 'Odhad'}
-                      </Chip>
-                    )}
-                  </View>
+                  {reviewable ? (
+                    <Chip size="sm" color="accent" variant="soft">
+                      Zkontrolovat
+                    </Chip>
+                  ) : (
+                    <Chip size="sm" color={low ? 'warning' : m.status === 'final' ? 'success' : 'default'} variant="soft">
+                      {m.status === 'final' ? 'Potvrzeno' : 'Odhad'}
+                    </Chip>
+                  )}
                 </ListGroup.ItemSuffix>
               </ListGroup.Item>
             );

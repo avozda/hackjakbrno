@@ -1,4 +1,4 @@
-import { Avatar, Button, Chip, Spinner, Typography } from 'heroui-native';
+import { Avatar, Button, Spinner, Typography } from 'heroui-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { Icon } from '../icons';
 import { TopBar } from '../layout';
 import { ScanScreen } from '../ScanScreen';
 import { shortCode } from '../storage';
+import { usePatientData } from './intake';
 import { MealsTab } from './MealsTab';
 import { OverviewTab } from './OverviewTab';
 import { PatientInfo } from './PatientInfo';
@@ -15,24 +16,23 @@ import { ReviewScreen, type ReviewTarget } from './ReviewScreen';
 import { captureForPatient, TrayFlow, type TrayStart } from './TrayFlow';
 
 // Nurse view, one patient at a time (scan their wristband): Přehled · ( + ) · Jídla.
-// + starts the tray photo flow; the header chip opens the patient page.
+// + takes a tray photo; the header button opens the patient page.
 type Screen = 'overview' | 'meals' | 'patient';
 
 export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   const [patient, setPatient] = useState<Patient | null>(null);
   const [screen, setScreen] = useState<Screen>('overview');
-  // Bumped after a confirmed meal so the tabs reload their data.
-  const [version, setVersion] = useState(0);
-  // + opens the camera directly; the flow screen appears only once there is a photo.
   const [start, setStart] = useState<TrayStart | null>(null);
   const [capturing, setCapturing] = useState(false);
   const [review, setReview] = useState<ReviewTarget | null>(null);
+  // Loaded once for both tabs; reloaded after every flow and on pull to refresh.
+  const data = usePatientData(patient?.patient_id ?? null);
 
-  async function newPhoto() {
+  async function newPhoto(intent: 'ask' | 'after' = 'ask') {
     if (!patient || capturing) return;
     setCapturing(true);
     try {
-      const next = await captureForPatient(patient.patient_id);
+      const next = await captureForPatient(patient.patient_id, intent);
       if (next) setStart(next);
     } catch (e) {
       console.warn('capture failed', e);
@@ -49,6 +49,7 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
           setPatient(p);
           setScreen('overview');
         }}
+        exit={{ label: 'Přepnout zobrazení', onPress: onSwitchRole }}
       />
     );
   }
@@ -69,9 +70,9 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       <ReviewScreen
         patient={patient}
         target={review}
-        onClose={(changed) => {
-          if (changed) setVersion((v) => v + 1);
+        onClose={() => {
           setReview(null);
+          data.reload();
         }}
       />
     );
@@ -82,35 +83,35 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       <TrayFlow
         patient={patient}
         start={start}
-        onClose={(changed) => {
-          if (changed) setVersion((v) => v + 1);
+        onClose={() => {
           setStart(null);
           setScreen('meals');
+          data.reload();
         }}
       />
     );
   }
 
-  const chip = (
-    <Chip variant="soft" onPress={() => setScreen('patient')} accessibilityLabel={`Pacient ${shortCode(patient.code)}`}>
-      <Avatar size="sm" alt="Pacient">
+  const patientButton = (
+    <Button variant="secondary" size="md" onPress={() => setScreen('patient')} accessibilityLabel={`Pacient ${shortCode(patient.code)}, detail`}>
+      <Avatar size="sm" alt="">
         <Avatar.Fallback />
       </Avatar>
-      <Chip.Label>{shortCode(patient.code)}</Chip.Label>
-    </Chip>
+      <Button.Label>{shortCode(patient.code)}</Button.Label>
+    </Button>
   );
+  const waiting = !!data.openTray?.before_document_reference_id;
 
   return (
     <View className="flex-1 bg-background">
-      <TopBar right={chip} />
+      <TopBar right={patientButton} />
       <View className="flex-1">
         {screen === 'overview' ? (
-          <OverviewTab key={`o${version}`} patient={patient} />
+          <OverviewTab data={data} />
         ) : (
           <MealsTab
-            key={`m${version}`}
-            patient={patient}
-            onOpenTray={newPhoto}
+            data={data}
+            onAfterPhoto={() => newPhoto('after')}
             onReview={(m) =>
               m.before_document_reference_id &&
               m.after_document_reference_id &&
@@ -119,22 +120,26 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
           />
         )}
       </View>
-      <BottomBar screen={screen} onScreen={setScreen} onNew={newPhoto} capturing={capturing} />
+      <BottomBar screen={screen} onScreen={setScreen} onNew={() => newPhoto('ask')} capturing={capturing} waiting={waiting} />
     </View>
   );
 }
 
-function BottomBar({ screen, onScreen, onNew, capturing }: { screen: Screen; onScreen: (s: Screen) => void; onNew: () => void; capturing: boolean }) {
+type BottomBarProps = { screen: Screen; onScreen: (s: Screen) => void; onNew: () => void; capturing: boolean; waiting: boolean };
+
+function BottomBar({ screen, onScreen, onNew, capturing, waiting }: BottomBarProps) {
   const insets = useSafeAreaInsets();
+  // The label says what + will do, so the nurse is not surprised by which photo it takes.
+  const label = waiting ? 'Foto po jídle' : 'Foto podnosu';
   return (
-    <View className="flex-row items-start border-t border-border bg-surface" style={{ paddingBottom: insets.bottom }}>
+    <View className="flex-row items-start border-t border-border bg-surface" style={{ paddingBottom: insets.bottom }} accessibilityRole="tablist">
       <Tab label="Přehled" icon="home" active={screen === 'overview'} onPress={() => onScreen('overview')} />
       <View className="flex-1 items-center">
-        <Button isIconOnly size="lg" className="-mt-5 size-14 rounded-full" onPress={onNew} isDisabled={capturing} accessibilityLabel="Nové foto podnosu">
-          {capturing ? <Spinner color="#ffffff" /> : <Icon name="plus" color="#ffffff" size={24} />}
+        <Button isIconOnly size="lg" className="-mt-5 size-14 rounded-full" onPress={onNew} isDisabled={capturing} accessibilityLabel={label}>
+          {capturing ? <Spinner color="#ffffff" /> : <Icon name={waiting ? 'camera' : 'plus'} tone="accent-foreground" size={24} />}
         </Button>
         <Typography type="body-xs" color="muted" weight="semibold" className="pb-2 pt-1">
-          Nové foto
+          {label}
         </Typography>
       </View>
       <Tab label="Jídla" icon="list" active={screen === 'meals'} onPress={() => onScreen('meals')} />
@@ -150,9 +155,7 @@ function Tab({ label, icon, active, onPress }: { label: string; icon: 'home' | '
       onPress={onPress}
       className="min-h-16 flex-1 items-center justify-center gap-1"
     >
-      <View style={{ opacity: active ? 1 : 0.55 }}>
-        <Icon name={icon} />
-      </View>
+      <Icon name={icon} tone={active ? 'accent' : 'muted'} />
       <Typography type="body-xs" weight="semibold" className={active ? 'text-accent' : 'text-muted'}>
         {label}
       </Typography>
