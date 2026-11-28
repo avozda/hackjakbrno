@@ -8,7 +8,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from './icons';
 import { Page, TopBar } from './layout';
 import { Mascot, MascotDot } from './Mascot';
+import { PhotoGuide } from './PhotoGuide';
 import { registerTrayCameraHandler, type RawCameraAsset, type TrayCameraRequest } from './photo';
+import { loadPhotoGuideSeen, savePhotoGuideSeen } from './storage';
 
 // Full-screen in-app tray camera using expo-camera. Shows an overhead tray framing guide and,
 // for AFTER photos, a semi-transparent ghost overlay of the BEFORE photo so the tray lines up
@@ -46,6 +48,19 @@ export function TrayCameraView({ request, onDone }: { request: TrayCameraRequest
   const [error, setError] = useState<string | null>(null);
   const cameraRef = useRef<CameraView>(null);
   const insets = useSafeAreaInsets();
+  // Before photos only: the guide covers the camera on the first one (the camera starts behind it).
+  const [guide, setGuide] = useState(false);
+  useEffect(() => {
+    if (request.ghostUri) return;
+    loadPhotoGuideSeen()
+      .then((seen) => !seen && setGuide(true))
+      .catch(() => undefined);
+  }, [request.ghostUri]);
+
+  function closeGuide() {
+    setGuide(false);
+    savePhotoGuideSeen().catch(() => undefined);
+  }
 
   async function shoot() {
     if (!ready || taking || !cameraRef.current) return;
@@ -137,9 +152,13 @@ export function TrayCameraView({ request, onDone }: { request: TrayCameraRequest
           <Button size="sm" variant="secondary" onPress={() => onDone(null)}>
             <Button.Label>Zrušit</Button.Label>
           </Button>
-          {hasGhost && (
+          {hasGhost ? (
             <Button size="sm" variant="secondary" onPress={() => setShowGhost((v) => !v)}>
               <Button.Label>{showGhost ? 'Skrýt předlohu' : 'Zobrazit předlohu'}</Button.Label>
+            </Button>
+          ) : (
+            <Button size="sm" variant="secondary" isIconOnly onPress={() => setGuide(true)} accessibilityLabel="Jak vyfotit tác">
+              <Icon name="help" size={20} />
             </Button>
           )}
         </View>
@@ -176,6 +195,12 @@ export function TrayCameraView({ request, onDone }: { request: TrayCameraRequest
           )}
         </Pressable>
       </View>
+
+      {guide && (
+        <View style={StyleSheet.absoluteFill}>
+          <PhotoGuide onDone={closeGuide} />
+        </View>
+      )}
     </View>
   );
 }

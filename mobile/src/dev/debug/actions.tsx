@@ -222,6 +222,15 @@ export const DEBUG_ACTIONS: DebugAction[] = [
     },
   },
   {
+    section: 'Pohled',
+    title: 'Návod k focení',
+    description: 'Ukáže návod „Jak vyfotit tác“ znovu u příští fotky před jídlem',
+    run: async () => {
+      await AsyncStorage.removeItem(`${APP_PREFIX}photoGuide`);
+      return 'Hotovo: návod se ukáže u příští fotky před jídlem.';
+    },
+  },
+  {
     section: 'Aplikace',
     title: 'Restart appky',
     description: 'Načte znovu uložená data a obrazovky, bez vypnutí appky',

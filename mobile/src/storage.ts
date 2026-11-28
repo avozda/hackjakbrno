@@ -9,6 +9,7 @@ export type Role = 'nurse' | 'patient';
 const ROLE_KEY = 'porce.role';
 const PATIENT_KEY = 'porce.patient';
 const INTRO_KEY = 'porce.intro';
+const PHOTO_GUIDE_KEY = 'porce.photoGuide';
 
 export async function loadRole(): Promise<Role | null> {
   const value = await AsyncStorage.getItem(ROLE_KEY);
@@ -27,6 +28,15 @@ export async function loadIntroSeen(): Promise<boolean> {
 
 export async function saveIntroSeen(): Promise<void> {
   await AsyncStorage.setItem(INTRO_KEY, '1');
+}
+
+// How to photograph a tray: shown in the camera before the first photo on this phone.
+export async function loadPhotoGuideSeen(): Promise<boolean> {
+  return (await AsyncStorage.getItem(PHOTO_GUIDE_KEY)) === '1';
+}
+
+export async function savePhotoGuideSeen(): Promise<void> {
+  await AsyncStorage.setItem(PHOTO_GUIDE_KEY, '1');
 }
 
 // The pairing lasts a week (about one hospital stay); after that the patient scans again, so a

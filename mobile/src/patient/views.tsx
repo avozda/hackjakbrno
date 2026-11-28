@@ -1,5 +1,6 @@
 import { Button, Card, Chip, ListGroup, Spinner, Typography } from 'heroui-native';
-import { Image, View } from 'react-native';
+import { useState } from 'react';
+import { Image, Modal, View } from 'react-native';
 
 import type { IntakeMeal, Patient } from '../api';
 import { Icon } from '../icons';
@@ -7,6 +8,7 @@ import { Notice, Page, TopBar } from '../layout';
 import { Mascot, MascotDot, MascotEmpty } from '../Mascot';
 import { formatDay, formatTime, isToday } from '../nurse/intake';
 import { MEALS } from '../nurse/TrayFlow';
+import { PhotoGuide } from '../PhotoGuide';
 import { shortCode } from '../storage';
 
 // The patient view's screens as plain display components (state lives in PatientApp), so the
@@ -27,6 +29,7 @@ type HomeProps = {
 
 export function PatientHomeView({ patient, waiting, meals, busy, error, refreshing, onRefresh, onPhoto, onProfile }: HomeProps) {
   const mealName = waiting?.meal ? MEALS[waiting.meal] ?? null : null;
+  const [guide, setGuide] = useState(false);
   const patientButton = (
     <Button variant="secondary" size="md" onPress={onProfile} accessibilityLabel={`Pacient ${shortCode(patient.code)}, profil`}>
       <MascotDot size={22} />
@@ -35,15 +38,23 @@ export function PatientHomeView({ patient, waiting, meals, busy, error, refreshi
   );
   return (
     <View className="flex-1 bg-background">
+      <Modal visible={guide} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setGuide(false)}>
+        <PhotoGuide onDone={() => setGuide(false)} doneLabel="Rozumím" />
+      </Modal>
       <TopBar right={patientButton} />
       <Page
         refreshing={refreshing}
         onRefresh={onRefresh}
         footer={
-          <Button size="lg" isDisabled={!!busy} onPress={onPhoto}>
-            {busy ? <Spinner color="#ffffff" /> : <Icon name="camera" tone="accent-foreground" />}
-            <Button.Label>{busy ?? (waiting ? 'Vyfotit po jídle' : 'Vyfotit jídlo')}</Button.Label>
-          </Button>
+          <View className="flex-row gap-2">
+            <Button size="lg" className="flex-1" isDisabled={!!busy} onPress={onPhoto}>
+              {busy ? <Spinner color="#ffffff" /> : <Icon name="camera" tone="accent-foreground" />}
+              <Button.Label>{busy ?? (waiting ? 'Vyfotit po jídle' : 'Vyfotit jídlo')}</Button.Label>
+            </Button>
+            <Button size="lg" variant="secondary" isIconOnly onPress={() => setGuide(true)} accessibilityLabel="Jak vyfotit tác">
+              <Icon name="help" size={22} />
+            </Button>
+          </View>
         }
       >
         <View className="flex-row items-center gap-3">
