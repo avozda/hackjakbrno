@@ -2,7 +2,7 @@ import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'ex
 import * as Haptics from 'expo-haptics';
 import { Button, Card, Spinner, Typography } from 'heroui-native';
 import { useEffect, useRef, useState } from 'react';
-import { Image, Linking, View } from 'react-native';
+import { Image, Linking, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isWristbandCode, resolvePatient, type Patient } from './api';
@@ -26,6 +26,10 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit, intro }: Pr
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  // The card must leave the scan frame free: smaller picture on small phones, frame shrinks too.
+  const pictureWidth = Math.round(Math.min(140, width * 0.3));
+  const frame = Math.round(Math.min(224, width * 0.6, height * 0.28));
   // onBarcodeScanned fires many times per second while a code is in view.
   const handling = useRef(false);
 
@@ -104,9 +108,9 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit, intro }: Pr
         onBarcodeScanned={busy ? undefined : onScanned}
       />
       <View className="flex-1 items-center justify-center">
-        <View className="size-56 rounded-3xl border-2 border-white" />
+        <View className="rounded-3xl border-2 border-white" style={{ width: frame, height: frame }} />
       </View>
-      <View className="px-4" style={{ paddingBottom: insets.bottom + 16 }}>
+      <View className="w-full max-w-xl self-center px-4" style={{ paddingBottom: insets.bottom + 16 }}>
         <Card>
           <Card.Body className="gap-3">
             <View className="flex-row items-center gap-3">
@@ -124,7 +128,7 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit, intro }: Pr
                   accessibilityLabel={intro.imageLabel}
                   resizeMode="cover"
                   className="rounded-2xl"
-                  style={{ width: 112, aspectRatio: 4 / 3 }}
+                  style={{ width: pictureWidth, aspectRatio: 4 / 3 }}
                 />
                 <Typography type="body-sm" color="muted" className="flex-1">
                   {intro.text}
