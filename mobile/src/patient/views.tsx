@@ -1,5 +1,5 @@
 import { Button, Card, Chip, ListGroup, Spinner, Typography } from 'heroui-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Modal, View } from 'react-native';
 
 import type { IntakeMeal, Patient } from '../api';
@@ -25,11 +25,19 @@ type HomeProps = {
   onRefresh?: () => void;
   onPhoto: () => void; // before photo, or the after photo when a meal is waiting
   onProfile: () => void;
+  needsHelp?: boolean; // two unusable photos in a row: the guide button is highlighted
+  openHelp?: boolean; // ...and the guide opens by itself (once per failure, see onHelpOpened)
+  onHelpOpened?: () => void;
 };
 
-export function PatientHomeView({ patient, waiting, meals, busy, error, refreshing, onRefresh, onPhoto, onProfile }: HomeProps) {
+export function PatientHomeView({ patient, waiting, meals, busy, error, refreshing, onRefresh, onPhoto, onProfile, needsHelp = false, openHelp = false, onHelpOpened }: HomeProps) {
   const mealName = waiting?.meal ? MEALS[waiting.meal] ?? null : null;
   const [guide, setGuide] = useState(false);
+  useEffect(() => {
+    if (!openHelp) return;
+    setGuide(true);
+    onHelpOpened?.();
+  }, [openHelp, onHelpOpened]);
   const patientButton = (
     <Button variant="secondary" size="md" onPress={onProfile} accessibilityLabel={`Pacient ${shortCode(patient.code)}, profil`}>
       <MascotDot size={22} />
@@ -51,9 +59,16 @@ export function PatientHomeView({ patient, waiting, meals, busy, error, refreshi
               {busy ? <Spinner color="#ffffff" /> : <Icon name="camera" tone="accent-foreground" />}
               <Button.Label>{busy ?? (waiting ? 'Vyfotit po jídle' : 'Vyfotit jídlo')}</Button.Label>
             </Button>
-            <Button size="lg" variant="secondary" isIconOnly onPress={() => setGuide(true)} accessibilityLabel="Jak vyfotit tác">
-              <Icon name="help" size={22} />
-            </Button>
+            {needsHelp ? (
+              <Button size="lg" variant="secondary" onPress={() => setGuide(true)} className="border-2 border-accent">
+                <Icon name="help" size={22} tone="accent" />
+                <Button.Label>Jak fotit</Button.Label>
+              </Button>
+            ) : (
+              <Button size="lg" variant="secondary" isIconOnly onPress={() => setGuide(true)} accessibilityLabel="Jak vyfotit tác">
+                <Icon name="help" size={22} />
+              </Button>
+            )}
           </View>
         }
       >

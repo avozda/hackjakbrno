@@ -40,6 +40,10 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   const [justSent, setJustSent] = useState<Waiting | null>(null);
   const [finishedId, setFinishedId] = useState<string | null>(null);
   const [sentMeals, setSentMeals] = useState<IntakeMeal[]>([]);
+  // Photos in a row that could not be used; from the second one the home page offers the guide.
+  const [fails, setFails] = useState(0);
+  const failed = () => setFails((n) => n + 1);
+  const [helpShownAt, setHelpShownAt] = useState(0); // the guide opens by itself once per new failure
   useDebugHook('addMeal', (m) => setSentMeals((list) => [m, ...list]));
   const data = usePatientData(patient?.patient_id ?? null);
 
@@ -101,13 +105,16 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       const tray = await waitForTray(stored.document_reference_id);
       if (tray.status === 'failed' || !tray.result?.ok || tray.result.recipes.length === 0) {
         setError('Na fotce není čitelný štítek. Vyfoťte celý podnos i se štítkem.');
+        failed();
         return;
       }
       success();
+      setFails(0);
       setJustSent({ beforeId: stored.document_reference_id, meal: tray.result.tag.meal ?? null });
       data.reload();
     } catch (e) {
       setError(friendlyError(e));
+      failed();
     } finally {
       setBusy(null);
     }
@@ -118,6 +125,7 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
     try {
       const after = await uploadAfterPhoto(beforeId, photo);
       success();
+      setFails(0);
       const sent: IntakeMeal = {
         at: new Date().toISOString(),
         energy_percent: null,
@@ -133,6 +141,7 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       setStep({ name: 'result', beforeId, meal, photo, status: 'sent' });
     } catch (e) {
       setStep({ name: 'result', beforeId, meal, photo, status: 'failed', message: friendlyError(e) });
+      failed();
     }
   }
 
@@ -197,6 +206,9 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       onRefresh={data.reload}
       onPhoto={waiting ? () => takeAfter(waiting.beforeId, waiting.meal) : takeBefore}
       onProfile={() => setStep({ name: 'profile' })}
+      needsHelp={fails >= 2}
+      openHelp={fails >= 2 && helpShownAt !== fails}
+      onHelpOpened={() => setHelpShownAt(fails)}
     />
   );
 }

@@ -98,6 +98,7 @@ export const FIXTURES: { name: string; element: ReactNode }[] = [
   { name: '08-patient-home', element: <PatientHomeView patient={patient} waiting={null} meals={meals.slice(0, 5)} busy={null} error={null} onPhoto={noop} onProfile={noop} /> },
   { name: '08b-patient-home-empty', element: <PatientHomeView patient={patient} waiting={null} meals={[]} busy={null} error={null} onPhoto={noop} onProfile={noop} /> },
   { name: '09-patient-home-error', element: <PatientHomeView patient={patient} waiting={null} meals={meals.slice(0, 5)} busy={null} error={"Na fotce není čitelný štítek. Vyfoťte celý podnos i se štítkem."} onPhoto={noop} onProfile={noop} /> },
+  { name: '09b-patient-home-help', element: <PatientHomeView patient={patient} waiting={null} meals={meals.slice(0, 5)} busy={null} error={"Na fotce není čitelný štítek. Vyfoťte celý podnos i se štítkem."} onPhoto={noop} onProfile={noop} needsHelp /> },
   { name: '10-patient-after', element: <PatientHomeView patient={patient} waiting={{ meal: 'Ob' }} meals={meals.slice(0, 5)} busy={null} error={null} onPhoto={noop} onProfile={noop} /> },
   { name: '10b-patient-profile', element: <PatientProfileView patient={patient} onBack={noop} onScanAnother={noop} onSwitchRole={noop} /> },
   { name: '11-patient-done', element: <PatientResultView status="sent" afterUri={null} onRetry={noop} onRetake={noop} onHome={noop} /> },
