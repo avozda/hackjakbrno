@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { Button, Card, Spinner, Typography } from 'heroui-native';
+import { Button, Card, Typography } from 'heroui-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert as NativeAlert, Image, Modal, Pressable, View, type ScrollViewInstance } from 'react-native';
 
@@ -75,7 +75,7 @@ export async function captureForPatient(patientId: string, intent: Intent = 'ask
 }
 
 type State =
-  | { name: 'working'; label: string }
+  | { name: 'working'; label: string; canLeave?: boolean } // canLeave: uploaded, the server finishes on its own
   | { name: 'tray'; tray: TrayMatch }
   | { name: 'review'; afterId: string; result: LeftoverResult; tray: TrayMatch }
   | { name: 'error'; message: string };
@@ -99,15 +99,17 @@ export function TrayFlow({ patient, start, onClose, onRetake }: TrayFlowProps) {
     async (s: TrayStart) => {
       try {
         if (s.kind === 'before') {
-          setState({ name: 'working', label: t('tray.reading') });
+          setState({ name: 'working', label: t('tray.uploading') });
           const stored = await uploadPlatePhoto(patient.patient_id, s.photo);
+          setState({ name: 'working', label: t('tray.reading'), canLeave: true });
           const result = await waitForTray(stored.document_reference_id);
           if (result.status === 'failed' || !result.result) throw new Error(t('tray.readFailed'));
           setState({ name: 'tray', tray: result.result });
           if (result.result.ok) success();
         } else {
-          setState({ name: 'working', label: t('tray.estimating') });
+          setState({ name: 'working', label: t('tray.uploading') });
           const stored = await uploadAfterPhoto(s.beforeId, s.photo);
+          setState({ name: 'working', label: t('tray.estimating'), canLeave: true });
           const result = await waitForLeftovers(stored.document_reference_id);
           if (result.status === 'failed' || !result.result) throw new Error(t('tray.estimateFailed'));
           setState({ name: 'review', afterId: stored.document_reference_id, result: result.result, tray: s.tray });
@@ -184,6 +186,13 @@ export function TrayFlow({ patient, start, onClose, onRetake }: TrayFlowProps) {
         </Button>
       </>
     );
+  } else if (state.name === 'working' && state.canLeave) {
+    // Reading the tag or estimating can take a while; the nurse doesn't have to wait for it.
+    footer = (
+      <Button variant="secondary" onPress={() => onClose()}>
+        {t('tray.continueNext')}
+      </Button>
+    );
   } else if (state.name === 'error') {
     footer = (
       <>
@@ -211,10 +220,14 @@ export function TrayFlow({ patient, start, onClose, onRetake }: TrayFlowProps) {
         {state.name === 'working' && (
           <View className="flex-row items-center gap-3" accessibilityLiveRegion="polite">
             <Mascot mood="thinking" size={64} />
-            <Typography color="muted" className="flex-1">
-              {state.label}
-            </Typography>
-            <Spinner size="sm" />
+            <View className="flex-1 gap-0.5">
+              <Typography>{state.label}</Typography>
+              {state.canLeave && (
+                <Typography type="body-sm" color="muted">
+                  {t('tray.leaveHint')}
+                </Typography>
+              )}
+            </View>
           </View>
         )}
 

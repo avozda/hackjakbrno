@@ -14,7 +14,7 @@ import { capturePlatePhoto } from '../photo';
 import { ScanScreen } from '../ScanScreen';
 import { addRecentPatient, loadNurseScanned, loadRecentPatients, saveNurseScanned, shortCode, type RecentPatient } from '../storage';
 import { friendlyError } from '../text';
-import { formatDay, usePatientData, type PatientData } from './intake';
+import { formatDay, mealsNewestFirst, usePatientData, type PatientData } from './intake';
 import { MealsTab } from './MealsTab';
 import { OverviewTab } from './OverviewTab';
 import { PatientInfo } from './PatientInfo';
@@ -263,6 +263,7 @@ export function NurseTabs({ patient, data, screen, capturing, onScreen, onNew, o
     </Button>
   );
   const waiting = !!data.openTray?.before_document_reference_id;
+  const toConfirm = mealsNewestFirst(data.intake).filter((m) => m.status !== 'final').length;
 
   return (
     <View className="flex-1 bg-background">
@@ -272,14 +273,14 @@ export function NurseTabs({ patient, data, screen, capturing, onScreen, onNew, o
           {screen === 'meals' ? <MealsTab data={data} onAfterPhoto={onAfterPhoto} onReview={onReview} /> : <OverviewTab data={data} />}
         </FadeSwap>
       </View>
-      <BottomBar screen={screen} onScreen={onScreen} onNew={onNew} capturing={capturing} waiting={waiting} />
+      <BottomBar screen={screen} onScreen={onScreen} onNew={onNew} capturing={capturing} waiting={waiting} toConfirm={toConfirm} />
     </View>
   );
 }
 
-type BottomBarProps = { screen: Screen; onScreen: (s: Screen) => void; onNew: () => void; capturing: boolean; waiting: boolean };
+type BottomBarProps = { screen: Screen; onScreen: (s: Screen) => void; onNew: () => void; capturing: boolean; waiting: boolean; toConfirm: number };
 
-function BottomBar({ screen, onScreen, onNew, capturing, waiting }: BottomBarProps) {
+function BottomBar({ screen, onScreen, onNew, capturing, waiting, toConfirm }: BottomBarProps) {
   const insets = useSafeAreaInsets();
   // The label says what + will do, so the nurse is not surprised by which photo it takes.
   const label = waiting ? t('common.photoAfter') : t('nurse.photoTray');
@@ -294,20 +295,31 @@ function BottomBar({ screen, onScreen, onNew, capturing, waiting }: BottomBarPro
           {label}
         </Typography>
       </View>
-      <Tab label={t('nurse.meals')} icon="list" active={screen === 'meals'} onPress={() => onScreen('meals')} />
+      <Tab label={t('nurse.meals')} icon="list" active={screen === 'meals'} onPress={() => onScreen('meals')} badge={toConfirm} />
     </View>
   );
 }
 
-function Tab({ label, icon, active, onPress }: { label: string; icon: 'home' | 'list'; active: boolean; onPress: () => void }) {
+// badge: meals waiting for confirmation (e.g. an estimate that finished after the nurse moved on).
+function Tab({ label, icon, active, onPress, badge = 0 }: { label: string; icon: 'home' | 'list'; active: boolean; onPress: () => void; badge?: number }) {
   return (
     <Pressable
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
+      accessibilityLabel={badge ? `${label}, ${t('nurse.toConfirmA11y', { n: badge })}` : label}
       onPress={onPress}
       className="min-h-16 flex-1 items-center justify-end gap-1 pb-2"
     >
-      <Icon name={icon} tone={active ? 'accent' : 'muted'} />
+      <View>
+        <Icon name={icon} tone={active ? 'accent' : 'muted'} />
+        {badge > 0 && (
+          <View className="absolute -right-3 -top-1.5 min-w-4 items-center rounded-full bg-warning px-1">
+            <Typography type="body-xs" weight="bold" className="text-warning-foreground">
+              {badge}
+            </Typography>
+          </View>
+        )}
+      </View>
       <Typography type="body-xs" weight="semibold" className={active ? 'text-accent' : 'text-muted'}>
         {label}
       </Typography>
