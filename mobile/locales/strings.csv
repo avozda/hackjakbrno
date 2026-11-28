@@ -133,7 +133,6 @@
 "nurse.photoTray","Label under the + button","Foto podnosu","Tray photo","Фото підносу"
 "nurse.overview","Tab","Přehled","Overview","Огляд"
 "nurse.meals","Tab and heading","Jídla","Meals","Прийоми їжі"
-"nurse.alertWhen","Patient detail: when the app warns about low intake","Kdy upozorníme","When we send alerts","Коли надсилаємо сповіщення"
 "nurse.lowRule","Low-intake rule","Pod {percent} % u 2 ze 3 posledních jídel","Below {percent}% in 2 of the last 3 meals","Менше {percent} % у 2 із 3 останніх прийомів їжі"
 "recent.title","Heading of the nurse's list of scanned patients","Pacienti","Patients","Пацієнти"
 "recent.scanNew","Button: scan a patient not yet in the list","Naskenovat nového pacienta","Scan a new patient","Сканувати нового пацієнта"

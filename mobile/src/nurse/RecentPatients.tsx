@@ -15,13 +15,15 @@ import { mealName } from './TrayFlow';
 // with their newest tray. Tap to switch patient, scan only for a new one. A patient whose meal is
 // done (or who never got a tray photo) drops off a while after the nurse last opened them, so the
 // list holds the current round, not the whole shift. Patients still waiting for a photo stay.
+// Dropping happens when the list is shown, never while the nurse looks at it (no rows moving away
+// under a finger).
 
 type Row = { patient: RecentPatient; state: PatientState | null };
 
 const POLL_MS = 3000;
 const DONE_AFTER_MS = 15 * 60 * 1000;
 const DONE_STATES: TrayState['state'][] = ['collected', 'none'];
-const TICK_MS = 30 * 1000;
+
 
 type Props = {
   recent: RecentPatient[];
@@ -56,12 +58,7 @@ export function RecentPatients({ recent, onOpen, onScan, onRecentChange, onSwitc
     reload();
   }, [reload]);
 
-  // Every half minute: drop the patients whose round is over.
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), TICK_MS);
-    return () => clearInterval(timer);
-  }, []);
+  const [now] = useState(Date.now()); // when the list was shown
   const done = recent
     .filter((p) => {
       const tray = states[p.patient_id]?.tray.state;
@@ -153,10 +150,15 @@ function PatientRow({ row, onPress, onLongPress }: { row: Row; onPress: () => vo
   const title = t('common.patient', { code });
   return (
     <ListGroup.Item onPress={onPress} onLongPress={onLongPress} accessibilityLabel={state?.low_intake ? t('recent.lowA11y', { code }) : title}>
+      {/* fixed-width slot: rows stay aligned; the mark is a warning next to the code, never instead of it */}
       <ListGroup.ItemPrefix>
-        <Avatar alt={title} variant="soft" color={state?.low_intake ? 'warning' : 'accent'}>
-          <Avatar.Fallback>{state?.low_intake ? '!' : patient.code.slice(-2)}</Avatar.Fallback>
-        </Avatar>
+        <View className="w-8 items-center">
+          {state?.low_intake && (
+            <Avatar alt={t('recent.lowA11y', { code })} variant="soft" color="warning" size="sm">
+              <Avatar.Fallback>!</Avatar.Fallback>
+            </Avatar>
+          )}
+        </View>
       </ListGroup.ItemPrefix>
       <ListGroup.ItemContent>
         <ListGroup.ItemTitle>{title}</ListGroup.ItemTitle>
