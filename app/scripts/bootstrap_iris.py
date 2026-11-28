@@ -79,8 +79,14 @@ def main() -> None:
     ensure_fhir_server()
     check_fhir_http()
     load_kitchen.main(only_if_missing=True)
-    setup_iris_interop.ensure_interop_production()
-    setup_fhir_sql.ensure_projection()
+    # Extras on top of the FHIR server (alert production, analytics tables): the api works without
+    # them, so a failure here must not block the deploy.
+    for label, step in (("interoperability production", setup_iris_interop.ensure_interop_production),
+                        ("FHIR SQL projection", lambda: setup_fhir_sql.ensure_projection(recreate=False))):
+        try:
+            step()
+        except Exception as exc:
+            print(f"WARNING: {label} setup failed, continuing without it: {exc!r}", flush=True)
     print("IRIS bootstrap done", flush=True)
 
 

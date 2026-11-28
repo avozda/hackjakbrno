@@ -111,12 +111,21 @@ def _check(r: requests.Response, label: str):
     return r.json() if r.content else {}
 
 
-def ensure_projection(timeout: float = 120.0) -> dict:
-    """Create or update the IntakeSQL FHIR SQL Builder projection. Safe to run repeatedly."""
+def ensure_projection(timeout: float = 120.0, recreate: bool = True) -> dict:
+    """Create or update the IntakeSQL FHIR SQL Builder projection. Safe to run repeatedly.
+    recreate=False (deploys) keeps an existing projection, so the analytics tables are not dropped and
+    rebuilt on every deploy; run `make fhir-sql` after changing the columns."""
     s = requests.Session()
     s.auth = (config.IRIS_USERNAME, config.IRIS_PASSWORD)
     s.headers.update({"Content-Type": "application/json", "Accept": "application/json"})
     base = _fhirsql_base()
+
+    if not recreate:
+        current = next((x for x in _check(s.get(f"{base}/projection/"), "list projections")
+                        if x.get("packageName") == PACKAGE_NAME), None)
+        if current:
+            print(f"FHIR SQL Builder projection {PACKAGE_NAME}.* already there (id={current['id']})", flush=True)
+            return current
 
     # 1. Credential
     creds = _check(s.get(f"{base}/credentials/"), "list credentials")
