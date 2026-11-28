@@ -1,8 +1,8 @@
-import { Chip, ListGroup, Typography } from 'heroui-native';
+import { ListGroup, Typography } from 'heroui-native';
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { Image, View } from 'react-native';
 
-import type { IntakeMeal } from '../api';
+import { photoImageUrl, type IntakeMeal } from '../api';
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import { Notice, Page } from '../layout';
@@ -57,7 +57,8 @@ export function MealsTab({ data, onAfterPhoto, onReview }: Props) {
 
       {unconfirmed.length > 0 && (
         <Section title={t('common.awaitingConfirm')} count={unconfirmed.length}>
-          <ListGroup>
+          {/* the only meals the nurse has to act on: outlined like a warning */}
+          <ListGroup className="border border-warning/40">
             {unconfirmed.map((m, i) => (
               <MealRow key={m.at + i} meal={m} onPress={hasPhotos(m) ? () => onReview(m) : undefined} />
             ))}
@@ -112,32 +113,37 @@ function Section({ title, count, children }: { title: string; count?: number; ch
   );
 }
 
-// The section says the status; the row says how much was eaten: one pill for energy, one for protein.
+// The section says the status; the row shows what was left (the after photo) and how much was
+// eaten: one bar for energy (amber at or under the low-intake line), protein as text beside it.
 function MealRow({ meal, onPress, showDay = true }: { meal: IntakeMeal; onPress?: () => void; showDay?: boolean }) {
+  const energy = meal.energy_percent;
+  const low = energy != null && energy <= LOW_PERCENT;
+  const title = `${meal.meal ? `${mealName(meal.meal) ?? meal.meal} · ` : ''}${showDay ? `${formatDay(meal.at)} · ` : ''}${formatTime(meal.at)}`;
+  const eaten = `${t('meals.eatenA11y', { value: pct(energy), label: t('meals.energy') })}, ${t('meals.eatenA11y', { value: pct(meal.protein_percent), label: t('meals.protein') })}`;
   return (
-    <ListGroup.Item disabled={!onPress} onPress={onPress}>
-      <ListGroup.ItemContent className="gap-2">
-        <ListGroup.ItemTitle>
-          {meal.meal ? `${mealName(meal.meal) ?? meal.meal} · ` : ''}
-          {showDay ? `${formatDay(meal.at)} · ` : ''}
-          {formatTime(meal.at)}
-        </ListGroup.ItemTitle>
-        <View className="flex-row flex-wrap gap-2">
-          <EatenPill label={t('meals.energy')} value={meal.energy_percent} />
-          <EatenPill label={t('meals.protein')} value={meal.protein_percent} />
+    <ListGroup.Item disabled={!onPress} onPress={onPress} accessibilityLabel={`${title}. ${eaten}`}>
+      <ListGroup.ItemPrefix>
+        {meal.after_document_reference_id ? (
+          <Image source={{ uri: photoImageUrl(meal.after_document_reference_id) }} className="size-14 rounded-xl bg-surface-secondary" />
+        ) : (
+          <View className="size-14 items-center justify-center rounded-xl bg-surface-secondary">
+            <Icon name="camera" tone="muted" />
+          </View>
+        )}
+      </ListGroup.ItemPrefix>
+      <ListGroup.ItemContent className="gap-1.5">
+        <ListGroup.ItemTitle>{title}</ListGroup.ItemTitle>
+        <View className="h-1.5 overflow-hidden rounded-full bg-surface-secondary">
+          <View className={`h-1.5 rounded-full ${low ? 'bg-warning' : 'bg-accent'}`} style={{ width: `${Math.min(energy ?? 0, 100)}%` }} />
         </View>
+        <Typography type="body-sm" color="muted">
+          <Typography type="body-sm" weight="semibold" className={low ? 'text-warning' : undefined}>
+            {pct(energy)} {t('meals.energy')}
+          </Typography>
+          {` · ${pct(meal.protein_percent)} ${t('meals.protein')}`}
+        </Typography>
       </ListGroup.ItemContent>
       {onPress && <ListGroup.ItemSuffix />}
     </ListGroup.Item>
-  );
-}
-
-// "49 % energie": share of the served amount that was eaten; amber at or under the threshold.
-function EatenPill({ label, value }: { label: string; value: number | null }) {
-  const low = value != null && value <= LOW_PERCENT;
-  return (
-    <Chip size="md" color={low ? 'warning' : 'default'} variant="soft" accessibilityLabel={t('meals.eatenA11y', { value: pct(value), label })}>
-      {pct(value)} {label}
-    </Chip>
   );
 }
