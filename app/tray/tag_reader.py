@@ -242,6 +242,13 @@ def plate_meal(backend, view: Image.Image, reading: TagReading, meal_candidates:
     return meals[letters.index(letter)] if letter and letter in letters[: len(meals)] else None
 
 
+# Notes saying the whole photo was read because the tag crop failed. That fallback is routine
+# (e.g. a tag only partly in frame), so these stay in TagReading.notes but are not warnings.
+CROP_NOT_FOUND = "tag crop not found"
+CROP_UNREADABLE = "tag crop unreadable"
+FALLBACK_NOTES = frozenset({CROP_NOT_FOUND, CROP_UNREADABLE})
+
+
 def plate_check_threshold_px() -> float:
     return float(os.getenv("PLATE_CHECK_BELOW_PX", "180"))
 
@@ -297,7 +304,7 @@ def read_tag(image, backend=None, known_dates: list[str] | None = None,
         if crop_reading is not None:
             result.raw = crop_reading.raw + result.raw
             result.crop_long_px = crop_reading.crop_long_px
-        result.notes.append("tag crop not found" if crop_reading is None else "tag crop unreadable")
+        result.notes.append(CROP_NOT_FOUND if crop_reading is None else CROP_UNREADABLE)
         if meal_candidates and _diet_and_date_ok(result, known_dates):
             _apply_plate(result, plate_meal(backend, view, result, meal_candidates))
             result.errors = validate(result, known_dates)

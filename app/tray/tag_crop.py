@@ -16,6 +16,12 @@ class TagCrop:
     long_side_px: float = 0.0
 
 
+# Largest share of the frame the tag may cover. Overhead tray photos have the tag at ~1-5%, but
+# phone close-ups of the tag fill most of the frame; 0.06 rejected every close-up. Raising it
+# leaves the chosen crop unchanged on all 14 FNUSA overhead photos (plates fail fill/aspect).
+MAX_TAG_AREA = 0.9
+
+
 def _candidates(rgb: np.ndarray):
     h, w = rgb.shape[:2]
     hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
@@ -27,7 +33,7 @@ def _candidates(rgb: np.ndarray):
     img_area = h * w
     for c in contours:
         area = cv2.contourArea(c)
-        if not (0.002 * img_area < area < 0.06 * img_area):
+        if not (0.002 * img_area < area < MAX_TAG_AREA * img_area):
             continue
         rect = cv2.minAreaRect(c)
         (rw, rh) = rect[1]
