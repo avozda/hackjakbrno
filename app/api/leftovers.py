@@ -128,6 +128,8 @@ def task_view(task: Resource) -> dict:
                            "updated_at": task.get("lastModified")}
     data = output(task, "leftovers")
     if data:
+        if data.get("items"):
+            data = {**data, "items": leftovers.with_portions(data["items"])}
         out["result"] = data
     if task.get("status") == "failed":
         out["error"] = (task.get("statusReason") or {}).get("text")

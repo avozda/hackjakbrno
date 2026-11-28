@@ -500,6 +500,7 @@ def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: i
     # weights: the kitchen's grams where the context table has the item, else the portion in the recipe name
     grams = [*(context.grams if context else []), *[None] * len(rows)]
     weights = [g or (r.get("portion") or {}).get("amount") for g, r in zip(grams, rows)]
+    fill_missing_portions(rows, grams)
     if v2 and overall and all(weights):  # an item without a known portion: no fair weighting, skip
         item_mean = sum(w * r["fraction_left"] for w, r in zip(weights, rows)) / sum(weights)
         inconsistent = abs(statistics.median(overall) - item_mean) > MAX_GAP
@@ -529,6 +530,25 @@ def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: i
         raw=replies,
         preprocess=hints,
     )
+
+
+def fill_missing_portions(rows: list[dict], grams: list) -> None:
+    """Items whose name and the portion table give no weight (fruit, flora packs) take the kitchen
+    context's planned grams, so the nurse can correct them in grams too. Known portions stay as they are."""
+    for row, g in zip(rows, grams):
+        if not row.get("portion") and g:
+            row["portion"] = {"amount": float(round(g)), "unit": "g"}
+
+
+def with_portions(items: list[dict]) -> list[dict]:
+    """Stored item rows with missing portions filled (name first, then the kitchen context), so
+    estimates saved before portions existed can be corrected in grams as well."""
+    rows = [{**r, "portion": r.get("portion") or planned_portion_amount(r.get("name", ""))} for r in items]
+    if any(not r["portion"] for r in rows):
+        context = _meal_context([r.get("name", "") for r in rows])
+        if context:
+            fill_missing_portions(rows, context.grams)
+    return rows
 
 
 def recompute(recipes: list, items: list[dict], fractions_left: list[float]) -> dict[str, Any]:

@@ -173,3 +173,23 @@ def test_planned_portion_amount():
     assert planned_portion_amount("*ROHLIK_rohlík 1 ks") == {"amount": 40.0, "unit": "g"}
     assert planned_portion_amount("*CHLEB_chléb 0,12") == {"amount": 120.0, "unit": "g"}
     assert planned_portion_amount("*mandarinka ks") is None
+
+
+def test_missing_portions_come_from_the_kitchen_context():
+    rows = [{"name": "*jablko", "portion": None}, {"name": "*CHLEB_chléb 0,12", "portion": {"amount": 120.0, "unit": "g"}},
+            {"name": "*máslo flora", "portion": None}, {"name": "*něco", "portion": None}]
+    leftovers.fill_missing_portions(rows, [99.1, 60.0, 20.0, None])
+    assert rows[0]["portion"] == {"amount": 99.0, "unit": "g"}
+    assert rows[1]["portion"] == {"amount": 120.0, "unit": "g"}  # a known portion is kept
+    assert rows[2]["portion"] == {"amount": 20.0, "unit": "g"}
+    assert rows[3]["portion"] is None  # still unknown -> the app falls back to %
+
+
+def test_stored_items_without_portions_get_them_when_read():
+    items = [{"name": "*jablko", "fraction_left": 0.45}, {"name": "*CHLEB_chléb 0,12", "fraction_left": 0.4},
+             {"name": "something unknown", "fraction_left": 0.0, "portion": None}]
+    rows = leftovers.with_portions(items)
+    assert rows[0]["portion"]["unit"] == "g" and rows[0]["portion"]["amount"] > 0
+    assert rows[1]["portion"] == {"amount": 120.0, "unit": "g"}
+    assert rows[2]["portion"] is None
+    assert "portion" not in items[0]  # the stored rows are not touched
