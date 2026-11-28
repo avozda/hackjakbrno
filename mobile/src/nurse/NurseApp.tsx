@@ -8,12 +8,12 @@ import { Icon } from '../icons';
 import { TopBar } from '../layout';
 import { ScanScreen } from '../ScanScreen';
 import { shortCode } from '../storage';
-import { usePatientData, type PatientData } from './intake';
+import { formatDay, usePatientData, type PatientData } from './intake';
 import { MealsTab } from './MealsTab';
 import { OverviewTab } from './OverviewTab';
 import { PatientInfo } from './PatientInfo';
 import { ReviewScreen, type ReviewTarget } from './ReviewScreen';
-import { captureForPatient, TrayFlow, type TrayStart } from './TrayFlow';
+import { captureForPatient, MEALS, TrayFlow, type TrayStart } from './TrayFlow';
 
 // Nurse view, one patient at a time (scan their wristband): Přehled · ( + ) · Jídla.
 // + takes a tray photo; the header button opens the patient page.
@@ -104,7 +104,12 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       onReview={(m) =>
         m.before_document_reference_id &&
         m.after_document_reference_id &&
-        setReview({ beforeId: m.before_document_reference_id, afterId: m.after_document_reference_id })
+        setReview({
+          beforeId: m.before_document_reference_id,
+          afterId: m.after_document_reference_id,
+          readOnly: m.status === 'final',
+          title: m.meal ? `${MEALS[m.meal] ?? m.meal} · ${formatDay(m.at)}` : undefined,
+        })
       }
     />
   );

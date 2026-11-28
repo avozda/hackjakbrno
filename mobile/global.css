@@ -24,9 +24,3 @@
     }
   }
 }
-
-/* Chart colour for meals at or under the low-intake threshold: purple, validated against the
-   red accent for colour-blind separation (dataviz validate_palette). */
-@theme inline {
-  --color-chart-low: #7a3fa8;
-}

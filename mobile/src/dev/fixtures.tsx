@@ -5,6 +5,7 @@ import type { IntakeMeal, LeftoverResult, Patient, Recipe } from '../api';
 import { Page, TopBar } from '../layout';
 import type { PatientData } from '../nurse/intake';
 import { LeftoversReview } from '../nurse/LeftoversReview';
+import { MacroCard } from '../nurse/MacroCard';
 import { NurseTabs } from '../nurse/NurseApp';
 import { PatientInfo } from '../nurse/PatientInfo';
 import { PatientAfterView, PatientDoneView, PatientHomeView } from '../patient/views';
@@ -63,6 +64,12 @@ const estimate: LeftoverResult = {
   needs_confirmation: true, warnings: [], model: 'sample',
 };
 
+const detailIntake = {
+  eaten: { energy_kj: 1435, energy_kcal: 343, protein_g: 16.6, carbs_g: 40.7, fat_g: 12.4 },
+  served: { energy_kj: 2907, energy_kcal: 695, protein_g: 38.7, carbs_g: 50.1, fat_g: 37.4 },
+  percent_eaten: { energy: 49, protein: 43 },
+};
+
 const framed = (title: string, children: ReactNode) => (
   <View className="flex-1 bg-background">
     <TopBar onBack={noop} title={title} />
@@ -78,6 +85,7 @@ export const FIXTURES: { name: string; element: ReactNode }[] = [
   { name: '05-nurse-kontrola', element: framed('Kontrola · …984e', <LeftoversReview result={estimate} recipes={recipes} busy={false} onConfirm={noop} />) },
   { name: '05b-nurse-kontrola-edit', element: framed('Kontrola · …984e', <LeftoversReview result={estimate} recipes={recipes} busy={false} onConfirm={noop} initialOpen={2} />) },
   { name: '06-nurse-kontrola-saved', element: framed('Kontrola · …984e', <LeftoversReview result={{ ...estimate, confirmed: true }} recipes={recipes} busy={false} />) },
+  { name: '06b-nurse-detail', element: framed('Oběd · so 28. 11.', <><LeftoversReview result={{ ...estimate, confirmed: true }} recipes={recipes} busy={false} hideTotals /><MacroCard intake={detailIntake} /></>) },
   { name: '07-nurse-pacient', element: <PatientInfo patient={patient} onBack={noop} onScanAnother={noop} onSwitchRole={noop} /> },
   { name: '08-patient-home', element: <PatientHomeView patient={patient} busy={null} error={null} onPhoto={noop} onChangeWristband={noop} onSwitchRole={noop} /> },
   { name: '09-patient-home-error', element: <PatientHomeView patient={patient} busy={null} error="Na fotce není čitelný štítek. Vyfoťte celý podnos i se štítkem." onPhoto={noop} onChangeWristband={noop} onSwitchRole={noop} /> },

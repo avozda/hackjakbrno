@@ -17,11 +17,12 @@ type Props = {
   busy: boolean;
   onConfirm?: (fractionsLeft: number[]) => void; // undefined once saved
   initialOpen?: number; // item whose editor starts open (dev gallery)
+  hideTotals?: boolean; // the caller shows the full nutrient card instead
 };
 
 const round = (n: number) => Math.round(n);
 
-export function LeftoversReview({ result, recipes, busy, onConfirm, initialOpen }: Props) {
+export function LeftoversReview({ result, recipes, busy, onConfirm, initialOpen, hideTotals }: Props) {
   const [left, setLeft] = useState<number[]>(() => result.items.map((i) => i.fraction_left));
   const [edited, setEdited] = useState<boolean[]>(() => result.items.map(() => false));
   const [open, setOpen] = useState<number | null>(initialOpen ?? null);
@@ -194,6 +195,7 @@ export function LeftoversReview({ result, recipes, busy, onConfirm, initialOpen 
         );
       })}
 
+      {!hideTotals && (
       <Card>
         <Card.Body className="gap-1">
           <Card.Description>{confirmed ? 'Přijatá energie' : 'Odhad přijaté energie'}</Card.Description>
@@ -217,6 +219,7 @@ export function LeftoversReview({ result, recipes, busy, onConfirm, initialOpen 
           )}
         </Card.Body>
       </Card>
+      )}
 
       {onConfirm && !result.confirmed && (
         <Button size="lg" isDisabled={busy} onPress={() => onConfirm(left)}>

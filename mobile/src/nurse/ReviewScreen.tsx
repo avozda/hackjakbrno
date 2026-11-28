@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { Button, Spinner } from 'heroui-native';
+import { Button, Spinner, Typography } from 'heroui-native';
 import { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, View } from 'react-native';
 
@@ -8,8 +8,10 @@ import { Notice, Page, TopBar } from '../layout';
 import { shortCode } from '../storage';
 import { friendlyError } from '../text';
 import { LeftoversReview } from './LeftoversReview';
+import { MacroCard } from './MacroCard';
 
-export type ReviewTarget = { beforeId: string; afterId: string };
+// `readOnly`: a confirmed meal opened as a detail (photos, grams, nutrients), nothing to confirm.
+export type ReviewTarget = { beforeId: string; afterId: string; readOnly?: boolean; title?: string };
 
 // Opens an existing estimate (e.g. photos the patient sent) so the nurse can confirm or
 // correct it in grams.
@@ -47,18 +49,21 @@ export function ReviewScreen({ patient, target, onClose }: { patient: Patient; t
   }
 
   const photos = [
-    { id: target.beforeId, label: 'Foto před jídlem' },
-    { id: target.afterId, label: 'Foto po jídle' },
+    { id: target.beforeId, label: 'Foto před jídlem', short: 'Před jídlem' },
+    { id: target.afterId, label: 'Foto po jídle', short: 'Po jídle' },
   ];
 
   return (
     <View className="flex-1 bg-background">
-      <TopBar onBack={onClose} title={`Kontrola · ${shortCode(patient.code)}`} />
+      <TopBar onBack={onClose} title={target.title ?? `${target.readOnly ? 'Detail jídla' : 'Kontrola'} · ${shortCode(patient.code)}`} />
       <Page footer={saved ? <Button size="lg" onPress={onClose}>Hotovo</Button> : undefined}>
         <View className="flex-row gap-2">
           {photos.map((p) => (
             <Pressable key={p.id} className="flex-1" onPress={() => setZoom(photoImageUrl(p.id))} accessibilityRole="imagebutton" accessibilityLabel={p.label}>
               <Image source={{ uri: photoImageUrl(p.id) }} className="h-32 w-full rounded-xl bg-surface-secondary" />
+              <Typography type="body-xs" color="muted" align="center" className="pt-1">
+                {p.short}
+              </Typography>
             </Pressable>
           ))}
         </View>
@@ -68,7 +73,10 @@ export function ReviewScreen({ patient, target, onClose }: { patient: Patient; t
             <Spinner />
           </View>
         )}
-        {data && <LeftoversReview result={data.result} recipes={data.recipes} busy={saving} onConfirm={saved ? undefined : confirm} />}
+        {data && (
+          <LeftoversReview result={data.result} recipes={data.recipes} busy={saving} onConfirm={saved || target.readOnly ? undefined : confirm} hideTotals={saved || target.readOnly} />
+        )}
+        {data && (saved || target.readOnly) && <MacroCard intake={data.result.intake} />}
       </Page>
       <Modal visible={!!zoom} animationType="fade" onRequestClose={() => setZoom(null)} transparent>
         <Pressable className="flex-1 items-center justify-center bg-black" onPress={() => setZoom(null)} accessibilityLabel="Zavřít fotku">

@@ -12,8 +12,8 @@ import { MEALS } from './TrayFlow';
 type Props = { data: PatientData; onAfterPhoto: () => void; onReview: (meal: IntakeMeal) => void };
 
 const pct = (value: number | null) => (value == null ? '?' : `${Math.round(value)} %`);
-// Estimates (e.g. photos the patient sent) can be opened for review; confirmed meals are read-only.
-const isReviewable = (m: IntakeMeal) => m.status !== 'final' && !!m.before_document_reference_id && !!m.after_document_reference_id;
+// Any meal with both photos can be opened: an estimate for review, a confirmed one as a read-only detail.
+const hasPhotos = (m: IntakeMeal) => !!m.before_document_reference_id && !!m.after_document_reference_id;
 
 // Meals grouped by what the nurse has to do next: take the after photo, confirm an estimate, nothing.
 export function MealsTab({ data, onAfterPhoto, onReview }: Props) {
@@ -63,7 +63,7 @@ export function MealsTab({ data, onAfterPhoto, onReview }: Props) {
         <Section title="Čeká na potvrzení" count={unconfirmed.length}>
           <ListGroup>
             {unconfirmed.map((m, i) => (
-              <MealRow key={m.at + i} meal={m} onPress={isReviewable(m) ? () => onReview(m) : undefined} />
+              <MealRow key={m.at + i} meal={m} onPress={hasPhotos(m) ? () => onReview(m) : undefined} />
             ))}
           </ListGroup>
         </Section>
@@ -74,7 +74,7 @@ export function MealsTab({ data, onAfterPhoto, onReview }: Props) {
         <Section key={day.key} title={dayTitle(day.meals[0].at)}>
           <ListGroup>
             {day.meals.map((m, i) => (
-              <MealRow key={m.at + i} meal={m} showDay={false} />
+              <MealRow key={m.at + i} meal={m} showDay={false} onPress={hasPhotos(m) ? () => onReview(m) : undefined} />
             ))}
           </ListGroup>
         </Section>

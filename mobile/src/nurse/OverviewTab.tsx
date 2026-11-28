@@ -56,7 +56,7 @@ export function OverviewTab({ data }: { data: PatientData }) {
               <MealChart meals={meals} />
               <View className="flex-row gap-4" style={{ paddingLeft: AXIS }}>
                 <Legend className="bg-accent" label={`nad ${LOW_PERCENT} %`} />
-                <Legend className="bg-chart-low" label={`${LOW_PERCENT} % a méně`} />
+                <Legend className="bg-muted" label={`${LOW_PERCENT} % a méně`} />
               </View>
             </>
           )}
@@ -84,7 +84,7 @@ function MealChart({ meals }: { meals: IntakeMeal[] }) {
         </View>
         <View className="flex-1">
           <View className="absolute left-0 right-0 border-t border-border" style={{ bottom: PLOT }} />
-          <View className="absolute left-0 right-0 border-t border-dashed border-chart-low" style={{ bottom: (PLOT * LOW_PERCENT) / 100 }} />
+          <View className="absolute left-0 right-0 border-t border-dashed border-muted" style={{ bottom: (PLOT * LOW_PERCENT) / 100 }} />
           <View className="absolute bottom-0 left-0 right-0 border-t border-separator" />
           <View className="absolute bottom-0 left-0 right-0 flex-row items-end gap-1.5" style={{ height: PLOT + TOP }}>
             {meals.map((m, i) => {
@@ -96,7 +96,7 @@ function MealChart({ meals }: { meals: IntakeMeal[] }) {
                     {pct == null ? '?' : Math.round(pct)}
                   </Typography>
                   <View
-                    className={`w-full max-w-8 rounded-t-md ${low ? 'bg-chart-low' : 'bg-accent'}`}
+                    className={`w-full max-w-8 rounded-t-md ${low ? 'bg-muted' : 'bg-accent'}`}
                     style={{ height: Math.max(2, (PLOT * Math.min(pct ?? 0, 100)) / 100) }}
                   />
                 </View>
