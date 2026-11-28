@@ -66,6 +66,14 @@ section {
 /* pro slidy, kde nadpis zabírá celou šířku: volné místo pod kartami */
 .mascot-low { top: auto; bottom: 170px; }
 
+/* Porcík se pomalu pohupuje (jako v aplikaci); se sníženým pohybem stojí */
+.mascot, .mascot-cover { transform-origin: 50% 92%; animation: porcik-bob 2.6s ease-in-out infinite; }
+@keyframes porcik-bob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-8px) rotate(-2deg); }
+}
+@media (prefers-reduced-motion: reduce) { .mascot, .mascot-cover { animation: none; } }
+
 /* titulní slide: Porcík s telefonem u rohu fotky podnosu */
 .photo-wrap { position: relative; flex: none; }
 .photo-wrap .photo { display: block; }
