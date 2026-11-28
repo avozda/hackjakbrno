@@ -1,8 +1,8 @@
 import { Button, Card, Chip, ListGroup, Spinner, Typography } from 'heroui-native';
 import { useEffect, useState } from 'react';
-import { Image, Modal, View } from 'react-native';
+import { Image, Modal, Pressable, View } from 'react-native';
 
-import type { IntakeMeal, Patient } from '../api';
+import { photoImageUrl, type IntakeMeal, type Patient } from '../api';
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import { LanguagePicker } from '../LanguagePicker';
@@ -20,7 +20,7 @@ import { shortCode } from '../storage';
 
 type HomeProps = {
   patient: Patient;
-  waiting: { meal: string | null } | null; // before photo sent, after photo still to come
+  waiting: { meal: string | null; beforeId?: string } | null; // before photo sent, after photo still to come
   meals: IntakeMeal[]; // newest first
   busy: string | null;
   error: string | null;
@@ -36,6 +36,7 @@ type HomeProps = {
 export function PatientHomeView({ patient, waiting, meals, busy, error, refreshing, onRefresh, onPhoto, onProfile, needsHelp = false, openHelp = false, onHelpOpened }: HomeProps) {
   const mealName = nameOfMeal(waiting?.meal);
   const [guide, setGuide] = useState(false);
+  const [viewing, setViewing] = useState<Viewing | null>(null);
   useEffect(() => {
     if (!openHelp) return;
     setGuide(true);
@@ -54,6 +55,7 @@ export function PatientHomeView({ patient, waiting, meals, busy, error, refreshi
           <PhotoGuide onDone={() => setGuide(false)} onBack={() => setGuide(false)} doneLabel={t('guide.understood')} />
         </EdgeSwipeBack>
       </Modal>
+      <SentPhotos viewing={viewing} onClose={() => setViewing(null)} />
       <TopBar right={patientButton} />
       <Page
         refreshing={refreshing}
@@ -94,6 +96,8 @@ export function PatientHomeView({ patient, waiting, meals, busy, error, refreshi
               title={t('common.photoBefore')}
               text={waiting ? `${t('patient.step1Sent')}${mealName ? ` · ${mealName}` : ''}` : t('patient.step1Text')}
               line
+              thumb={waiting?.beforeId ? photoImageUrl(waiting.beforeId) : undefined}
+              onThumb={() => waiting?.beforeId && setViewing({ title: mealName ?? t('common.photoBefore'), beforeId: waiting.beforeId })}
             />
             <StepRow n={2} state={waiting ? 'active' : 'locked'} title={t('common.photoAfter')} text={t('patient.step2Text')} />
           </Card.Body>
@@ -110,7 +114,17 @@ export function PatientHomeView({ patient, waiting, meals, busy, error, refreshi
           ) : (
             <ListGroup>
               {meals.map((m) => (
-                <PatientMealRow key={`${m.at}-${m.after_document_reference_id ?? ''}`} meal={m} />
+                <PatientMealRow
+                  key={`${m.at}-${m.after_document_reference_id ?? ''}`}
+                  meal={m}
+                  onPress={() =>
+                    setViewing({
+                      title: nameOfMeal(m.meal) ?? m.meal ?? t('common.meal'),
+                      beforeId: m.before_document_reference_id ?? undefined,
+                      afterId: m.after_document_reference_id ?? undefined,
+                    })
+                  }
+                />
               ))}
             </ListGroup>
           )}
@@ -160,7 +174,9 @@ export function PatientProfileView({ patient, onBack, onScanAnother, onSwitchRol
 type StepState = 'done' | 'active' | 'locked';
 
 // One step of the meal: green check when sent, red number when it is the next thing to do.
-function StepRow({ n, state, title, text, line = false }: { n: number; state: StepState; title: string; text: string; line?: boolean }) {
+type StepRowProps = { n: number; state: StepState; title: string; text: string; line?: boolean; thumb?: string; onThumb?: () => void };
+
+function StepRow({ n, state, title, text, line = false, thumb, onThumb }: StepRowProps) {
   const circle = state === 'done' ? 'bg-muted' : state === 'active' ? 'bg-accent' : 'bg-surface-secondary';
   return (
     <View className="flex-row gap-3" accessibilityLabel={`${n}. ${title}. ${state === 'done' ? `${t('common.done')}. ` : ''}${text}`}>
@@ -184,15 +200,51 @@ function StepRow({ n, state, title, text, line = false }: { n: number; state: St
           {text}
         </Typography>
       </View>
+      {thumb && (
+        <Pressable onPress={onThumb} accessibilityRole="button" accessibilityLabel={t('patient.showPhoto')} className="self-start">
+          <Image source={{ uri: thumb }} className="size-14 rounded-xl bg-surface-secondary" />
+        </Pressable>
+      )}
     </View>
   );
 }
 
-function PatientMealRow({ meal }: { meal: IntakeMeal }) {
+type Viewing = { title: string; beforeId?: string; afterId?: string };
+
+// Full-screen look at the photos the patient sent for one meal, so they can check it was the
+// right tray. Read only: nothing here changes the meal.
+function SentPhotos({ viewing, onClose }: { viewing: Viewing | null; onClose: () => void }) {
+  return (
+    <Modal visible={!!viewing} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+      <EdgeSwipeBack root>
+        <View className="flex-1 bg-background">
+          <TopBar title={viewing?.title} onBack={onClose} />
+          <Page>
+            {viewing?.beforeId && <SentPhoto label={t('common.photoBefore')} id={viewing.beforeId} />}
+            {viewing?.afterId && <SentPhoto label={t('common.photoAfter')} id={viewing.afterId} />}
+          </Page>
+        </View>
+      </EdgeSwipeBack>
+    </Modal>
+  );
+}
+
+function SentPhoto({ label, id }: { label: string; id: string }) {
+  return (
+    <View className="gap-2">
+      <Typography type="body-sm" weight="semibold" color="muted" className="px-1">
+        {label}
+      </Typography>
+      <Image source={{ uri: photoImageUrl(id) }} className="aspect-[3/4] w-full rounded-2xl bg-surface-secondary" accessibilityLabel={label} />
+    </View>
+  );
+}
+
+function PatientMealRow({ meal, onPress }: { meal: IntakeMeal; onPress: () => void }) {
   const confirmed = meal.status === 'final';
   const day = isToday(meal.at) ? t('common.today') : formatDay(meal.at);
   return (
-    <ListGroup.Item disabled>
+    <ListGroup.Item onPress={onPress} disabled={!meal.before_document_reference_id && !meal.after_document_reference_id}>
       <ListGroup.ItemContent>
         <ListGroup.ItemTitle>{meal.meal ? nameOfMeal(meal.meal) ?? meal.meal : t('common.meal')}</ListGroup.ItemTitle>
         <ListGroup.ItemDescription>
