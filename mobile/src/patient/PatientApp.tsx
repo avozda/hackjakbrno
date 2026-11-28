@@ -165,7 +165,7 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
         title="Propojte svůj náramek"
         hint="Kód se uloží v telefonu na 7 dní."
         intro={{
-          text: 'Náramek s QR kódem máte na ruce. Podle něj appka pozná, že jídlo je vaše. Stačí ho naskenovat jednou, telefon si ho zapamatuje na 7 dní. Na tác ho nedávejte, fotí se jen jídlo s lístečkem.',
+          text: 'Náramek s QR kódem máte na ruce. Podle něj appka pozná, že jídlo je vaše. Na tác ho nedávejte.',
           image: require('../../assets/guide/wristband.jpg'),
           imageLabel: 'Ilustrace: náramek s QR kódem na ruce pacienta, telefon ho skenuje',
         }}
