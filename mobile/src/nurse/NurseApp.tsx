@@ -1,12 +1,13 @@
 import { Button, Spinner, Typography, useToast } from 'heroui-native';
 import { useEffect, useState } from 'react';
-import { Alert as NativeAlert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { discardAfterPhoto, getTrayStatus, photoImageUrl, type IntakeMeal, type Patient } from '../api';
 import { useDebugHook } from '../dev/debug/hooks';
 import { t } from '../i18n';
 import { Icon } from '../icons';
+import { confirm, notify } from '../ChoiceDialog';
 import { TopBar } from '../layout';
 import { Mascot } from '../Mascot';
 import { FadeSwap, ScreenMotion } from '../motion';
@@ -82,12 +83,7 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   const retake: Retake = async (which, beforeId, afterId) => {
     try {
       if (which === 'discard') {
-        const sure = await new Promise<boolean>((resolve) =>
-          NativeAlert.alert(t('review.discardMeal'), t('review.discardMealText'), [
-            { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
-            { text: t('review.discardMeal'), style: 'destructive', onPress: () => resolve(true) },
-          ]),
-        );
+        const sure = await confirm(t('review.discardMeal'), t('review.discardMealText'), t('review.discardMeal'), 'danger', 'trash');
         if (!sure) return;
         await discardAfterPhoto(afterId, 'before');
         setReview(null);
@@ -105,7 +101,7 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       setStart({ kind: 'after', photo, beforeId, tray });
       setFlow((n) => n + 1);
     } catch (e) {
-      NativeAlert.alert(friendlyError(e));
+      notify(friendlyError(e));
     }
   };
 

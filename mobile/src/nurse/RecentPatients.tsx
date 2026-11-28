@@ -1,8 +1,9 @@
 import { Avatar, Button, Chip, ListGroup, Spinner } from 'heroui-native';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert as NativeAlert, View } from 'react-native';
+import { View } from 'react-native';
 
 import { getPatientStates, type Patient, type PatientState, type TrayState } from '../api';
+import { choose } from '../ChoiceDialog';
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import { Notice, Page, TopBar } from '../layout';
@@ -80,11 +81,11 @@ export function RecentPatients({ recent, onOpen, onScan, onRecentChange, onSwitc
     return () => clearTimeout(timer);
   }, [pending, states, reload]);
 
-  function menu(patient: Patient) {
-    NativeAlert.alert(t('common.patient', { code: shortCode(patient.code) }), undefined, [
-      { text: t('recent.remove'), style: 'destructive', onPress: () => removeRecentPatients([patient.patient_id]).then(onRecentChange) },
-      { text: t('common.cancel'), style: 'cancel' },
+  async function menu(patient: Patient) {
+    const pick = await choose(t('common.patient', { code: shortCode(patient.code) }), [
+      { value: 'remove', label: t('recent.remove'), description: t('recent.removeHint'), icon: 'trash', tone: 'danger' },
     ]);
+    if (pick === 'remove') onRecentChange(await removeRecentPatients([patient.patient_id]));
   }
 
   return (

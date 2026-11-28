@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Button, Card, Typography } from 'heroui-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert as NativeAlert, Image, Modal, Pressable, View, type ScrollViewInstance } from 'react-native';
+import { Image, Modal, Pressable, View, type ScrollViewInstance } from 'react-native';
 
 import {
   confirmLeftovers,
@@ -15,6 +15,7 @@ import {
   type Patient,
   type TrayMatch,
 } from '../api';
+import { choose } from '../ChoiceDialog';
 import { t, type StringKey } from '../i18n';
 import { Icon } from '../icons';
 import { Notice, Page, TopBar } from '../layout';
@@ -39,19 +40,13 @@ export type TrayStart =
 
 type Intent = 'ask' | 'after' | 'before';
 
-function askWhich(mealLabel: string): Promise<'after' | 'before' | null> {
-  return new Promise((resolve) => {
-    NativeAlert.alert(
-      t('tray.askTitle'),
-      undefined,
-      [
-        { text: t('tray.askAfter', { meal: mealLabel }), onPress: () => resolve('after') },
-        { text: t('tray.askNew'), onPress: () => resolve('before') },
-        { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(null) },
-      ],
-      { cancelable: true, onDismiss: () => resolve(null) },
-    );
-  });
+// Which photo: the waiting tray's after photo (shown with its before photo, so the nurse matches
+// it to the tray in front of her) or a new tray.
+function askWhich(mealLabel: string, beforeId: string): Promise<'after' | 'before' | null> {
+  return choose(t('tray.askTitle'), [
+    { value: 'after' as const, label: t('tray.askAfter', { meal: mealLabel }), description: t('tray.askAfterHint'), image: photoImageUrl(beforeId), tone: 'primary' },
+    { value: 'before' as const, label: t('tray.askNew'), description: t('tray.askNewHint'), image: require('../../assets/guide/tray-lunch.jpg') },
+  ]);
 }
 
 // Opens the camera straight away. With a served tray waiting, `ask` lets the nurse choose
@@ -61,7 +56,7 @@ export async function captureForPatient(patientId: string, intent: Intent = 'ask
   const waiting = open?.before_document_reference_id && open.tray?.result ? { beforeId: open.before_document_reference_id, tray: open.tray.result } : null;
   let kind: 'after' | 'before' = waiting ? 'after' : 'before';
   if (waiting && intent === 'ask') {
-    const choice = await askWhich(mealName(waiting.tray.tag.meal) ?? t('common.mealLower'));
+    const choice = await askWhich(mealName(waiting.tray.tag.meal) ?? t('common.mealLower'), waiting.beforeId);
     if (!choice) return null;
     kind = choice;
   }
