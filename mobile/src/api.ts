@@ -54,12 +54,12 @@ export function isWristbandCode(value: string): boolean {
   return WRISTBAND_CODE.test(value);
 }
 
-function url(path: string): string {
+export function url(path: string): string {
   if (!API_URL) throw new Error('EXPO_PUBLIC_API_URL is not set (see mobile/.env.example)');
   return `${API_URL}${path}`;
 }
 
-async function parse<T>(res: Response, what: string): Promise<T> {
+export async function parse<T>(res: Response, what: string): Promise<T> {
   const text = await res.text();
   if (!res.ok) {
     let detail = text.slice(0, 300);

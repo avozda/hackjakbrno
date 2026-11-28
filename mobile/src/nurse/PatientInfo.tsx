@@ -8,9 +8,9 @@ import { Mascot } from '../Mascot';
 import { shortCode } from '../storage';
 import { LOW_RULE } from './intake';
 
-type Props = { patient: Patient; onBack: () => void; onScanAnother: () => void; onSwitchRole: () => void };
+type Props = { patient: Patient; onBack: () => void; onScanAnother: () => void; onSwitchRole: () => void; scanAnotherLabel?: string };
 
-export function PatientInfo({ patient, onBack, onScanAnother, onSwitchRole }: Props) {
+export function PatientInfo({ patient, onBack, onScanAnother, onSwitchRole, scanAnotherLabel }: Props) {
   return (
     <View className="flex-1 bg-background">
       <TopBar onBack={onBack} title={`Pacient ${shortCode(patient.code)}`} />
@@ -18,8 +18,8 @@ export function PatientInfo({ patient, onBack, onScanAnother, onSwitchRole }: Pr
         footer={
           <>
             <Button variant="secondary" onPress={onScanAnother}>
-              <Icon name="qr" />
-              <Button.Label>Naskenovat jiný náramek</Button.Label>
+              <Icon name={scanAnotherLabel ? 'back' : 'qr'} />
+              <Button.Label>{scanAnotherLabel ?? 'Naskenovat jiný náramek'}</Button.Label>
             </Button>
             <Button variant="ghost" size="sm" onPress={onSwitchRole}>
               Přepnout zobrazení
