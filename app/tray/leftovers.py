@@ -32,6 +32,7 @@ import re
 import statistics
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
@@ -220,6 +221,10 @@ CROPS_NOTE = """- The images after the first two are close-ups of single contain
   with the numbers of the items inside; use them for detail, the whole tray is in images 1 and 2.
 """
 
+CV_CROPS_NOTE = """- The images after the first two are aligned BEFORE/AFTER close-ups of individual plates or bowls
+  from the tray; use them for fine detail (soup level, sauce smears, partial pieces), the whole tray is in images 1 and 2.
+"""
+
 
 @dataclass
 class LeftoverResult:
@@ -291,9 +296,12 @@ class LlmBackend:
         content = [{"type": "text", "text": "BEFORE (as served):"}, image(before),
                    {"type": "text", "text": "AFTER (after the meal):"}, image(after)]
         for crop in crops or []:
-            items = ", ".join(map(str, crop["items"]))
-            content += [{"type": "text", "text": f"Close-up of items {items}, BEFORE:"}, image(crop["before"]),
-                        {"type": "text", "text": f"Close-up of items {items}, AFTER:"}, image(crop["after"])]
+            if "items" in crop:
+                label = "items " + ", ".join(map(str, crop["items"]))
+            else:
+                label = str(crop.get("label") or "dish")
+            content += [{"type": "text", "text": f"Close-up of {label}, BEFORE:"}, image(crop["before"]),
+                        {"type": "text", "text": f"Close-up of {label}, AFTER:"}, image(crop["after"])]
         message = {"role": "user", "content": [*content, {"type": "text", "text": prompt}]}
         if schema is not None:
             # include_raw: a reply that fails the schema (Gemini does not guarantee it) lands in parsing_error
@@ -531,8 +539,11 @@ def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: i
     edge = max_edge or config.LEFTOVER_MAX_EDGE
     b, a = _prepare(before, edge), _prepare(after, edge)
     v2 = _setting("LEFTOVER_PROMPT", "v2", ("v1", "v2")) == "v2"
+    aligned = False
     if v2 and os.getenv("LEFTOVER_ALIGN", "1").strip() != "0":
-        a, _ = align_pair.align_after_to_before(b, a)
+        a, aligned = align_pair.align_after_to_before(b, a)
+        if aligned and os.getenv("LEFTOVER_TIGHT_CROP", "1").strip() != "0":
+            b, a, _ = align_pair.tight_crop_pair(b, a, max_edge=edge)
     context = (_meal_context_with_tag(recipes, tag) if tag is not None else _meal_context(recipes)) if v2 else None
     prompt = build_prompt_v2(recipes, context) if v2 else build_prompt(recipes)
     hints = None
@@ -540,6 +551,7 @@ def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: i
     preprocess = os.getenv("LEFTOVER_PREPROCESS", "").strip().lower() == "vision"
     hints_mode = _setting("LEFTOVER_HINTS", "prompt", ("prompt", "check", "hybrid"))
     want_crops = os.getenv("LEFTOVER_CROPS", "").strip() == "1"
+    want_cv_crops = v2 and os.getenv("LEFTOVER_CV_CROPS", "").strip() == "1"
     if preprocess and want_crops:
         hints, block, crops = _preprocess_and_crops(b, a, recipes)
         prompt += "" if hints_mode in ("check", "hybrid") else block
@@ -549,15 +561,31 @@ def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: i
             prompt += "" if hints_mode in ("check", "hybrid") else block
         if want_crops:
             crops = _crops(b, a, recipes)
+    if not crops and want_cv_crops and aligned:
+        crops = align_pair.opencv_container_crops(b, a)
     if crops:
-        prompt += CROPS_NOTE
+        prompt += CROPS_NOTE if any("items" in c for c in crops) else CV_CROPS_NOTE
 
     t0 = time.time()
     retried: list[str] = []
-    if v2:
-        replies = [_ask_v2(backend, prompt, b, a, len(recipes), crops, retried) for _ in range(samples)]
+
+    def _run_sample() -> tuple[dict, list[str]]:
+        sample_retried: list[str] = []
+        if v2:
+            return _ask_v2(backend, prompt, b, a, len(recipes), crops, sample_retried), sample_retried
+        return _ask(backend, prompt, b, a, crops=crops), sample_retried
+
+    if samples == 1:
+        reply, sample_retried = _run_sample()
+        replies = [reply]
+        retried.extend(sample_retried)
     else:
-        replies = [_ask(backend, prompt, b, a, crops=crops) for _ in range(samples)]
+        with ThreadPoolExecutor(max_workers=min(samples, 4)) as pool:
+            futs = [pool.submit(_run_sample) for _ in range(samples)]
+            results = [f.result() for f in futs]
+        replies = [r for r, _ in results]
+        for _, sample_retried in results:
+            retried.extend(sample_retried)
     overall = [intake.clamp_fraction(r["overall_fraction_left"]) for r in replies
                if r.get("overall_fraction_left") is not None]
     # v2: an item the model left out takes its whole-tray estimate, a better guess than "untouched"

@@ -46,9 +46,12 @@ def test_health_stays_ok_when_the_meal_context_is_missing(monkeypatch: pytest.Mo
 def test_health_reports_zero_rows_when_the_table_is_gone(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
     from app.vision import menu
 
+    monkeypatch.setattr(menu, "_load_context_from_iris", lambda: None)
     monkeypatch.setattr(menu, "CONTEXT_CSV", tmp_path / "kontext_jidel.csv")
     menu._context_rows.cache_clear()
     try:
-        assert _health()["meal_context_rows"] == 0
+        out = _health()
+        assert out["meal_context_rows"] == 0
+        assert out["meal_context_source"] == "none"
     finally:
         menu._context_rows.cache_clear()

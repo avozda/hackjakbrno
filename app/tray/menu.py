@@ -53,3 +53,51 @@ def totals(recipes: list[Recipe]) -> dict:
 
 def meal_candidates(date: str, tag_diet: int, conn=None) -> dict[str, list[str]]:
     return {m: [r.name for r in lookup(date, tag_diet, m, conn)] for m in ("Sn", "Ob", "Ve")}
+
+
+def daily_target(date: str, tag_diet: int, conn=None) -> dict | None:
+    """Planned daily energy/protein/carbs/fat target from IRIS Kitchen.MealSummary."""
+    own = conn is None
+    conn = conn or iris_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            SELECT TOP 1 s.energie_kj, s.bilkoviny_g, s.sacharidy_g, s.tuky_g, s.energie_kcal
+            FROM Kitchen.MealSummary s
+            WHERE s.datum = ? AND s.uroven = 'den'
+              AND s.dieta = COALESCE(
+                  (SELECT TOP 1 m.menu_diet FROM Kitchen.DietMap m WHERE m.tag_diet = ?),
+                  ?
+              )
+            """,
+            [date, int(tag_diet), int(tag_diet)],
+        )
+        row = cur.fetchone()
+        if not row:
+            return None
+        return {
+            "date": date,
+            "diet": int(tag_diet),
+            "energy_kj": float(row[0]),
+            "protein_g": float(row[1]),
+            "carbs_g": float(row[2]),
+            "fat_g": float(row[3]),
+            "energy_kcal": float(row[4]),
+        }
+    finally:
+        if own:
+            conn.close()
+
+
+def portion_weights(conn=None) -> list[tuple[str, str, str]]:
+    """Kitchen portion norms from IRIS Kitchen.PortionWeight (skupina, pokrm, gramaz)."""
+    own = conn is None
+    conn = conn or iris_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT skupina, pokrm, gramaz FROM Kitchen.PortionWeight")
+        return [(str(r[0]), str(r[1]), str(r[2])) for r in cur.fetchall()]
+    finally:
+        if own:
+            conn.close()

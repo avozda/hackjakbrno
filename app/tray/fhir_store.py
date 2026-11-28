@@ -12,7 +12,11 @@ MEAL_NAMES = {"Sn": "snídaně", "Ob": "oběd", "Ve": "večeře", "Př": "přesn
 NUTRIENTS = [("energy_kj", "energy", "kJ"), ("protein_g", "protein", "g"),
              ("carbs_g", "carbohydrate", "g"), ("fat_g", "fat", "g")]
 
-_HEADERS = {"Content-Type": "application/fhir+json", "Accept": "application/fhir+json"}
+_HEADERS = {
+    "Content-Type": "application/fhir+json",
+    "Accept": "application/fhir+json",
+    "Prefer": "return=representation",
+}
 
 
 class FhirError(RuntimeError):
@@ -52,10 +56,14 @@ def _write(s, method: str, path: str, body: dict) -> dict:
     return _check(s.get(_url(f"{parts[-2]}/{parts[-1]}")))
 
 
-def _search_one(s, resource: str, params: dict) -> dict | None:
+def _search(s, resource: str, params: dict) -> list[dict]:
     bundle = _check(s.get(_url(resource), params=params))
-    entries = bundle.get("entry") or []
-    return entries[0]["resource"] if entries else None
+    return [e["resource"] for e in bundle.get("entry") or []]
+
+
+def _search_one(s, resource: str, params: dict) -> dict | None:
+    entries = _search(s, resource, params)
+    return entries[0] if entries else None
 
 
 def nutrition_order(patient_id: str, tag, recipes, totals: dict) -> dict:
@@ -103,11 +111,28 @@ OBS_SYSTEM = "urn:stoptusinapp:observation"
 OBS_CODE = "meal-intake"
 INTAKE_ID_SYSTEM = "urn:stoptusinapp:meal-intake"  # identifier value = after-photo DocumentReference id
 ITEM_SYSTEM = "urn:stoptusinapp:item-fraction-left"
+INTERP_SYSTEM = "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation"
+FLAG_ID_SYSTEM = "urn:stoptusinapp:low-intake-flag"  # identifier value = Patient id
+FLAG_CATEGORY_SYSTEM = "http://terminology.hl7.org/CodeSystem/flag-category"
+FLAG_CODE_SYSTEM = "urn:stoptusinapp:flag"
+FLAG_CODE = "low-meal-intake"
+LOW_INTAKE_PERCENT = 50  # a meal at or below this share of served energy counts as low
+LOW_INTAKE_MEALS = 2  # ... this many of the last 3 meals -> active FHIR Flag
 _UCUM = "http://unitsofmeasure.org"
 
 
 def _quantity(value, unit: str) -> dict:
     return {"value": value, "unit": unit, "system": _UCUM, "code": unit}
+
+
+def _interpretation(energy_pct: float | None) -> list[dict] | None:
+    if energy_pct is None:
+        return None
+    if energy_pct <= LOW_INTAKE_PERCENT:
+        return [{"coding": [{"system": INTERP_SYSTEM, "code": "L", "display": "Low"}],
+                 "text": f"Low meal intake (<= {LOW_INTAKE_PERCENT}% of served energy)"}]
+    return [{"coding": [{"system": INTERP_SYSTEM, "code": "N", "display": "Normal"}],
+             "text": "Normal meal intake"}]
 
 
 def intake_observation(patient_id: str, after_doc_id: str, before_doc_id: str, leftovers: dict,
@@ -131,21 +156,27 @@ def intake_observation(patient_id: str, after_doc_id: str, before_doc_id: str, l
                            "valueQuantity": _quantity(item["fraction_left"], "1")})
     meal = (tag or {}).get("meal")
     method = "nurse-confirmed" if confirmed else f"photo-ai:{leftovers.get('model', '')}"
+    energy_pct = pct.get("energy")
     obs = {
         "resourceType": "Observation",
         "identifier": [{"system": INTAKE_ID_SYSTEM, "value": after_doc_id}],
         "status": "final" if confirmed else "preliminary",
-        "category": [{"text": "nutrition"}],
+        "category": [{"coding": [{"system": OBS_SYSTEM, "code": "nutrition", "display": "Nutrition"}],
+                      "text": "nutrition"}],
         "code": {"coding": [{"system": OBS_SYSTEM, "code": OBS_CODE}], "text": "Meal intake from tray photos"},
         "subject": {"reference": f"Patient/{patient_id}"},
         "effectiveDateTime": _now(),
-        "valueQuantity": _quantity(pct.get("energy") if pct.get("energy") is not None else 0, "%"),
+        "valueQuantity": _quantity(energy_pct if energy_pct is not None else 0, "%"),
         "method": {"text": method},
         "derivedFrom": [{"reference": f"DocumentReference/{before_doc_id}"},
                         {"reference": f"DocumentReference/{after_doc_id}"}],
         "component": components,
-        "note": [{"text": f"meal {meal} {(tag or {}).get('date', '')}".strip()}] if meal else [],
     }
+    interp = _interpretation(energy_pct)
+    if interp:
+        obs["interpretation"] = interp
+    if meal:
+        obs["note"] = [{"text": f"meal {meal} {(tag or {}).get('date', '')}".strip()}]
     if nutrition_order_id:
         obs["basedOn"] = [{"reference": f"NutritionOrder/{nutrition_order_id}"}]
     return obs
@@ -171,6 +202,50 @@ def save_intake_observation(body: dict, s=None) -> dict:
 
 def intake_observations(patient_id: str, s=None, count: int = 100) -> list[dict]:
     s = s or _session()
-    bundle = _check(s.get(_url("Observation"), params={
-        "patient": f"Patient/{patient_id}", "code": f"{OBS_SYSTEM}|{OBS_CODE}", "_count": count}))
-    return [e["resource"] for e in bundle.get("entry") or []]
+    return _search(s, "Observation", {
+        "patient": f"Patient/{patient_id}", "code": f"{OBS_SYSTEM}|{OBS_CODE}", "_count": count})
+
+
+# --- Low-intake clinical alert as a FHIR Flag -------------------------------------------------
+
+
+def low_intake_flag(patient_id: str, active: bool, reason: str | None = None,
+                    existing: dict | None = None) -> dict:
+    """FHIR Flag representing the patient's low meal intake / malnutrition risk alert."""
+    now = _now()
+    start = ((existing or {}).get("period") or {}).get("start") or now
+    period: dict[str, str] = {"start": start}
+    if not active:
+        period["end"] = now
+    text = reason or f"Low meal intake: {LOW_INTAKE_MEALS} of last 3 meals <= {LOW_INTAKE_PERCENT}% of served energy"
+    flag: dict = {
+        "resourceType": "Flag",
+        "identifier": [{"system": FLAG_ID_SYSTEM, "value": patient_id}],
+        "status": "active" if active else "inactive",
+        "category": [{"coding": [{"system": FLAG_CATEGORY_SYSTEM, "code": "clinical", "display": "Clinical"}],
+                      "text": "Clinical"}],
+        "code": {"coding": [{"system": FLAG_CODE_SYSTEM, "code": FLAG_CODE, "display": "Low meal intake"}],
+                 "text": text},
+        "subject": {"reference": f"Patient/{patient_id}"},
+        "period": period,
+    }
+    if existing and existing.get("id"):
+        flag["id"] = existing["id"]
+    return flag
+
+
+def get_low_intake_flag(patient_id: str, s=None) -> dict | None:
+    s = s or _session()
+    return _search_one(s, "Flag", {"identifier": f"{FLAG_ID_SYSTEM}|{patient_id}"})
+
+
+def sync_low_intake_flag(patient_id: str, active: bool, reason: str | None = None, s=None) -> dict | None:
+    """Create/activate or deactivate the patient's canonical low-intake FHIR Flag."""
+    s = s or _session()
+    existing = get_low_intake_flag(patient_id, s)
+    if not active and (not existing or existing.get("status") == "inactive"):
+        return existing
+    body = low_intake_flag(patient_id, active=active, reason=reason, existing=existing)
+    if existing and existing.get("id"):
+        return _write(s, "PUT", f"Flag/{existing['id']}", body)
+    return _write(s, "POST", "Flag", body)

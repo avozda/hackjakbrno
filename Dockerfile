@@ -17,7 +17,8 @@ COPY app/tray app/tray
 # Meal context for the leftover prompt (app/tray/leftovers.py, LEFTOVER_PROMPT=v2): a csv lookup with
 # no dependencies. The rest of app/vision (the local vision pipeline: torch, weights) is not in this image.
 COPY app/vision/__init__.py app/vision/menu.py app/vision/kontext_jidel.csv app/vision/
-COPY app/scripts/__init__.py app/scripts/bootstrap_iris.py app/scripts/load_kitchen.py app/scripts/
+COPY app/scripts/__init__.py app/scripts/bootstrap_iris.py app/scripts/load_kitchen.py app/scripts/setup_fhir_sql.py app/scripts/setup_iris_interop.py app/scripts/
+COPY deploy/iris/src/Stoptusin deploy/iris/src/Stoptusin
 
 RUN useradd --create-home --uid 10001 svc
 USER svc

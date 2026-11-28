@@ -19,8 +19,20 @@ from app.tray import fhir_store, leftovers
 log = logging.getLogger("api.leftovers")
 
 Resource = dict[str, Any]
-LOW_INTAKE_PERCENT = 50  # a meal at or below this share of served energy counts as low
-LOW_INTAKE_MEALS = 2  # ... this many of the last 3 meals -> alert
+LOW_INTAKE_PERCENT = fhir_store.LOW_INTAKE_PERCENT
+LOW_INTAKE_MEALS = fhir_store.LOW_INTAKE_MEALS
+
+
+def _sync_patient_flag(patient_id: str, s) -> dict | None:
+    """Evaluate the 2-of-3 low-intake rule from stored Observations and sync the FHIR Flag."""
+    try:
+        obs = fhir_store.intake_observations(patient_id, s)
+        summary = intake_summary(obs)
+        return fhir_store.sync_low_intake_flag(patient_id, active=summary["low_intake"],
+                                               reason=summary["rule"], s=s)
+    except Exception:
+        log.warning("could not sync low-intake Flag for Patient/%s", patient_id, exc_info=True)
+        return None
 
 
 def output(task: Resource, name: str) -> Any:
@@ -72,7 +84,8 @@ def process_task(task_id: str, backend=None) -> None:
         obs = fhir_store.save_intake_observation(fhir_store.intake_observation(
             patient_id, after_id, before_id, data, tag=match.get("tag"),
             nutrition_order_id=(match.get("fhir") or {}).get("nutrition_order")), s)
-        data["fhir"] = {"observation": obs["id"]}
+        flag = _sync_patient_flag(patient_id, s)
+        data["fhir"] = {"observation": obs["id"], **({"flag": flag["id"]} if flag and flag.get("id") else {})}
         _save(s, task, "completed", output=[
             {"type": {"text": "leftovers"}, "valueString": json.dumps(data, ensure_ascii=False)},
             {"type": {"text": "intake-observation"}, "valueReference": {"reference": f"Observation/{obs['id']}"}},
@@ -112,7 +125,8 @@ def correct(after_id: str, fractions_left: list[float]) -> dict:
     obs = fhir_store.save_intake_observation(fhir_store.intake_observation(
         patient_id, after_id, before_id, data, tag=match.get("tag"),
         nutrition_order_id=(match.get("fhir") or {}).get("nutrition_order"), confirmed=True), s)
-    data["fhir"] = {"observation": obs["id"]}
+    flag = _sync_patient_flag(patient_id, s)
+    data["fhir"] = {"observation": obs["id"], **({"flag": flag["id"]} if flag and flag.get("id") else {})}
     outputs = [o for o in task.get("output") or [] if o.get("type", {}).get("text") != "leftovers"]
     outputs.insert(0, {"type": {"text": "leftovers"}, "valueString": json.dumps(data, ensure_ascii=False)})
     _save(s, task, "completed", output=outputs, businessStatus={"text": "confirmed"})
@@ -159,7 +173,7 @@ def _component(obs: Resource, code: str) -> float | None:
     return None
 
 
-def intake_summary(observations: list[Resource]) -> dict:
+def intake_summary(observations: list[Resource], flag: Resource | None = None) -> dict:
     """Per-day totals and the low-intake flag from a patient's intake Observations."""
     obs = sorted((o for o in observations if o.get("status") != "cancelled"),
                  key=lambda o: o.get("effectiveDateTime") or "")
@@ -182,7 +196,14 @@ def intake_summary(observations: list[Resource]) -> dict:
                       "meal": note[1] if len(note) > 1 and note[0] == "meal" else None})
     last = meals[-3:]
     low = sum(1 for m in last if m["energy_percent"] is not None and m["energy_percent"] <= LOW_INTAKE_PERCENT)
-    return {"days": list(days.values()), "recent_meals": last[::-1], "meals": meals[::-1][:30],
-            "low_intake": low >= LOW_INTAKE_MEALS,
-            "rule": f"{LOW_INTAKE_MEALS} of the last 3 meals at or below {LOW_INTAKE_PERCENT}% of served energy"}
+    out = {"days": list(days.values()), "recent_meals": last[::-1], "meals": meals[::-1][:30],
+           "low_intake": low >= LOW_INTAKE_MEALS,
+           "rule": f"{LOW_INTAKE_MEALS} of the last 3 meals at or below {LOW_INTAKE_PERCENT}% of served energy"}
+    if flag is not None:
+        out["fhir_flag"] = {
+            "id": flag.get("id"),
+            "status": flag.get("status"),
+            "period": flag.get("period"),
+        }
+    return out
 

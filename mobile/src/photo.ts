@@ -13,6 +13,25 @@ export type CapturedPhoto = PhotoFile & { width: number; height: number; preview
 // for testing with the FNUSA kitchen photos instead of photographing a screen.
 export type PhotoSource = 'camera' | 'library';
 
+export type CaptureOptions = {
+  source?: PhotoSource;
+  // Optional BEFORE tray photo URI shown as a translucent alignment ghost in the live camera.
+  ghostUri?: string | null;
+  title?: string;
+};
+
+export type RawCameraAsset = { uri: string; width: number; height: number };
+export type TrayCameraRequest = { ghostUri?: string | null; title?: string };
+
+let cameraHandler: ((req: TrayCameraRequest) => Promise<RawCameraAsset | null>) | null = null;
+
+export function registerTrayCameraHandler(handler: (req: TrayCameraRequest) => Promise<RawCameraAsset | null>): () => void {
+  cameraHandler = handler;
+  return () => {
+    if (cameraHandler === handler) cameraHandler = null;
+  };
+}
+
 // Testing only: in development (Expo Go, __DEV__) the photo buttons first ask whether to take a
 // photo or pick a file. Production builds go straight to the camera.
 function askSource(): Promise<PhotoSource | null> {
@@ -32,20 +51,30 @@ function askSource(): Promise<PhotoSource | null> {
 }
 
 // Resolves to null if the user cancels. Without `source`, asks first (development only).
-export async function capturePlatePhoto(source?: PhotoSource): Promise<CapturedPhoto | null> {
-  source = source ?? (await askSource()) ?? undefined;
+export async function capturePlatePhoto(sourceOrOptions?: PhotoSource | CaptureOptions): Promise<CapturedPhoto | null> {
+  const opts: CaptureOptions = typeof sourceOrOptions === 'string' ? { source: sourceOrOptions } : (sourceOrOptions ?? {});
+  const source = opts.source ?? (await askSource()) ?? undefined;
   if (!source) return null;
-  let result: ImagePicker.ImagePickerResult;
-  if (source === 'camera') {
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) throw new Error('Camera permission denied');
-    result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 });
+
+  let asset: RawCameraAsset | null = null;
+  if (source === 'camera' && cameraHandler) {
+    asset = await cameraHandler({ ghostUri: opts.ghostUri, title: opts.title });
   } else {
-    // The system photo picker needs no media-library permission.
-    result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+    let result: ImagePicker.ImagePickerResult;
+    if (source === 'camera') {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted) throw new Error('Camera permission denied');
+      result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 });
+    } else {
+      // The system photo picker needs no media-library permission.
+      result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+    }
+    if (!result.canceled) {
+      const picked = result.assets[0];
+      asset = { uri: picked.uri, width: picked.width, height: picked.height };
+    }
   }
-  if (result.canceled) return null;
-  const asset = result.assets[0];
+  if (!asset) return null;
 
   const landscape = asset.width >= asset.height;
   const image = await ImageManipulator.manipulate(asset.uri)

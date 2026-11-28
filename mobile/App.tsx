@@ -12,6 +12,7 @@ import { NurseApp } from './src/nurse/NurseApp';
 import { PatientApp } from './src/patient/PatientApp';
 import { RoleScreen } from './src/RoleScreen';
 import { loadRole, saveRole, type Role } from './src/storage';
+import { TrayCameraHost } from './src/TrayCameraModal';
 
 // Two views of one app: the nurse (intake, warnings, review) and the patient (photos only).
 // The chosen view is remembered on the phone.
@@ -47,6 +48,7 @@ export default function App() {
               <RoleScreen onChoose={choose} />
             )}
           </Shell>
+          <TrayCameraHost />
           <StatusBar style="auto" />
         </HeroUINativeProvider>
       </SafeAreaProvider>

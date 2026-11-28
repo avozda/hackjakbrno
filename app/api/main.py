@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from app import config
-from app.api import fhir, leftovers, tray
+from app.api import analytics, fhir, leftovers, tray
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("api")
@@ -122,20 +122,21 @@ async def fhir_error(_: Request, exc: fhir.FhirError):
     return JSONResponse(status_code=exc.status_code, content={"detail": str(exc)})
 
 
-def _meal_context_rows() -> int:
-    """Rows of the kitchen meal context the leftover prompt can use (app/vision/menu.py + its csv).
-    0 = this image lacks them and app/tray/leftovers.py silently uses the prompt without context."""
+def _meal_context_info() -> tuple[int, str]:
+    """(rows, source) of the kitchen meal context (IRIS Kitchen.MealContext, or CSV fallback)."""
     try:
-        return int(importlib.import_module("app.vision.menu").context_size())
+        mod = importlib.import_module("app.vision.menu")
+        return int(mod.context_size()), str(mod.context_source())
     except Exception:
-        return 0
+        return 0, "none"
 
 
 @app.get("/health")
 async def health():
     # commit: set by Railway on deploys from GitHub (absent locally and after `railway up`).
     commit = os.getenv("RAILWAY_GIT_COMMIT_SHA", "").strip()[:7] or None
-    return {"status": "ok", "commit": commit, "meal_context_rows": _meal_context_rows()}
+    rows, source = _meal_context_info()
+    return {"status": "ok", "commit": commit, "meal_context_rows": rows, "meal_context_source": source}
 
 
 @app.post("/v1/patients/resolve", response_model=PatientOut)
@@ -287,5 +288,29 @@ async def patient_intake(patient_id: str):
     """Daily eaten energy/protein and the low-intake flag from the patient's intake Observations."""
     from app.tray import fhir_store
 
-    observations = await asyncio.to_thread(fhir_store.intake_observations, patient_id)
-    return leftovers.intake_summary(observations)
+    def _load():
+        s = fhir_store._session()
+        return fhir_store.intake_observations(patient_id, s), fhir_store.get_low_intake_flag(patient_id, s)
+
+    observations, flag = await asyncio.to_thread(_load)
+    return leftovers.intake_summary(observations, flag=flag)
+
+
+@app.get("/v1/analytics/kitchen-waste")
+async def kitchen_waste(limit: int = 50):
+    """Per-dish leftover share across all patients (FHIR SQL Builder IntakeSQL.* JOIN Kitchen.*)."""
+    return {"source": "IRIS FHIR SQL Builder (IntakeSQL.* JOIN Kitchen.*)",
+            "dishes": await asyncio.to_thread(analytics.kitchen_waste_summary, None, limit)}
+
+
+@app.get("/v1/analytics/ward")
+async def ward_analytics():
+    """Ward-wide intake overview & active low-intake FHIR Flags (FHIR SQL Builder IntakeSQL.*)."""
+    return await asyncio.to_thread(analytics.ward_overview)
+
+
+@app.get("/v1/analytics/alerts")
+async def alert_analytics(limit: int = 50):
+    """Low-intake clinical alert log written by IRIS Interoperability (Stoptusin.AlertOperation)."""
+    return {"source": "IRIS Interoperability (Stoptusin.AlertLog)",
+            "alerts": await asyncio.to_thread(analytics.alert_history, None, limit)}

@@ -3,7 +3,7 @@ import { Spinner } from 'heroui-native';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { uploadAfterPhoto, uploadPlatePhoto, waitForTray, type Patient } from '../api';
+import { photoImageUrl, uploadAfterPhoto, uploadPlatePhoto, waitForTray, type Patient } from '../api';
 import { mealsNewestFirst, usePatientData } from '../nurse/intake';
 import { capturePlatePhoto, type CapturedPhoto } from '../photo';
 import { ScanScreen } from '../ScanScreen';
@@ -64,7 +64,7 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
     if (!patient) return;
     setError(null);
     try {
-      const photo = await capturePlatePhoto();
+      const photo = await capturePlatePhoto({ title: 'Foto před jídlem' });
       if (!photo) return;
       setBusy('Odesílám…');
       const stored = await uploadPlatePhoto(patient.patient_id, photo);
@@ -101,7 +101,7 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
 
   async function takeAfter(beforeId: string) {
     setError(null);
-    const photo = await capturePlatePhoto().catch(() => null);
+    const photo = await capturePlatePhoto({ ghostUri: photoImageUrl(beforeId), title: 'Foto po jídle' }).catch(() => null);
     if (photo) await sendAfter(beforeId, photo);
   }
 
