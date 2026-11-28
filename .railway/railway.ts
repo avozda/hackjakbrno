@@ -50,12 +50,15 @@ export default defineRailway(() => {
       IRIS_HOST: iris.env.RAILWAY_PRIVATE_DOMAIN,
       IRIS_PORT: "1972",
       IRIS_PASSWORD: iris.env.IRIS_PASSWORD,
-      FHIR_BASE_URL: preserve(), // http://iris.railway.internal:52773/fhir/r4/
-      TAG_MODEL_URL: preserve(), // https://<workspace>--tag-model-serve.modal.run/v1
+      FHIR_BASE_URL: "http://iris.railway.internal:52773/fhir/r4/",
+      TAG_MODEL_URL: "https://avozda--tag-model-serve.us-east.modal.run/v1", // Modal app tag-model
       TAG_MODEL: "Qwen/Qwen3-VL-2B-Instruct",
+      CHAT_MODEL: "gemini-4-hydrogen",
+      LEFTOVER_MODEL: "gemini-4-hydrogen", // before/after leftover estimation
+      LEFTOVER_SAMPLES: "1",
+      // Secrets: never in this file. Set once with `railway variables --service api --set KEY=...`.
       TAG_MODEL_API_KEY: preserve(), // = VLLM_API_KEY in the Modal secret "tag-model"
-      GOOGLE_API_KEY: preserve(), // leftover estimation (Gemini); set with `railway variables`
-      LEFTOVER_MODEL: preserve(), // optional; defaults to CHAT_MODEL
+      GOOGLE_API_KEY: preserve(),
     },
   });
 
