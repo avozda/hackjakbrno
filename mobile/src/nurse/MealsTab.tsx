@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import type { IntakeMeal } from '../api';
 import { Icon } from '../icons';
 import { Notice, Page } from '../layout';
+import { MascotEmpty } from '../Mascot';
 import { shortDate } from '../text';
 import { formatDay, formatTime, isToday, LOW_PERCENT, mealsNewestFirst, type PatientData } from './intake';
 import { MEALS } from './TrayFlow';
@@ -38,7 +39,7 @@ export function MealsTab({ data, onAfterPhoto, onReview }: Props) {
       <Typography.Heading type="h3">Jídla</Typography.Heading>
       {error && <Notice status="danger">{error}</Notice>}
 
-      {!waiting && meals.length === 0 && <Typography color="muted">Zatím nic. Začněte fotkou podnosu tlačítkem +.</Typography>}
+      {!waiting && meals.length === 0 && <MascotEmpty text="Zatím nic. Začněte fotkou podnosu tlačítkem +." />}
 
       {waiting && (
         <Section title="Čeká na foto po jídle">

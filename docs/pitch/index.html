@@ -64,6 +64,11 @@ section {
 /* celá postava maskota v pravém horním rohu slidu */
 .mascot { position: absolute; top: 72px; right: 128px; width: 184px; height: 184px; }
 
+/* titulní slide: Porcík s telefonem u rohu fotky podnosu */
+.photo-wrap { position: relative; flex: none; }
+.photo-wrap .photo { display: block; }
+.mascot-cover { position: absolute; left: -150px; bottom: -40px; width: 260px; height: 260px; }
+
 h2 {
   font-size: 64px;
   font-weight: 700;
@@ -190,7 +195,10 @@ h3 {
 <p class="cover-claim">Kolik toho pacient snědl.<br>Ze dvou fotek, po složkách.</p>
 <p class="cover-meta">Stoptusin · Hack jak Brno 2026 · výzva FNUSA</p>
 </div>
+<div class="photo-wrap">
 <img class="photo" src="assets/podnos-pred.jpg" alt="Nemocniční podnos před jídlem: vepřová pečeně, brambory, kapusta a polévka, se štítkem diety" style="width:720px; height:796px">
+<img class="mascot-cover" src="../maskot/porcik-photo.svg" alt="">
+</div>
 <aside>Jsme Stoptusin a tohle je porce. Aplikace, která ze dvou fotek podnosu spočítá, kolik energie a bílkovin pacient opravdu snědl. Problém jste slyšeli v zadání, ukážeme rovnou řešení. (15 s)</aside>
 </section>
 <section id="postup" data-transition="fade">

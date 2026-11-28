@@ -4,7 +4,7 @@ import { Image, View } from 'react-native';
 import type { IntakeMeal, Patient } from '../api';
 import { Icon } from '../icons';
 import { Notice, Page, TopBar } from '../layout';
-import { Mascot } from '../Mascot';
+import { Mascot, MascotEmpty } from '../Mascot';
 import { formatDay, formatTime, isToday } from '../nurse/intake';
 import { MEALS } from '../nurse/TrayFlow';
 import { shortCode } from '../storage';
@@ -48,9 +48,13 @@ export function PatientHomeView({ patient, waiting, meals, busy, error, refreshi
           </Button>
         }
       >
-        <View className="gap-1">
-          <Typography.Heading type="h3">{waiting ? 'Dobrou chuť' : 'Dobrý den'}</Typography.Heading>
-          <Typography color="muted">{waiting ? 'Až dojíte, vyfoťte podnos znovu.' : 'Než začnete jíst, vyfoťte podnos.'}</Typography>
+        <View className="flex-row items-center gap-3">
+          <View className="flex-1 gap-1">
+            <Typography.Heading type="h3">{waiting ? 'Dobrou chuť' : 'Dobrý den'}</Typography.Heading>
+            <Typography color="muted">{waiting ? 'Až dojíte, vyfoťte podnos znovu.' : 'Než začnete jíst, vyfoťte podnos.'}</Typography>
+          </View>
+          {/* with a spoon while eating, with a phone when a photo is next */}
+          <Mascot mood={waiting ? 'default' : 'photo'} size={88} />
         </View>
         {error && <Notice status="danger">{error}</Notice>}
         <Card>
@@ -70,12 +74,7 @@ export function PatientHomeView({ patient, waiting, meals, busy, error, refreshi
             Moje jídla
           </Typography>
           {meals.length === 0 ? (
-            <View className="items-center gap-1 py-4">
-              <Mascot size={72} />
-              <Typography color="muted" align="center">
-                Zatím žádná jídla.
-              </Typography>
-            </View>
+            <MascotEmpty text="Zatím žádná jídla." />
           ) : (
             <ListGroup>
               {meals.map((m) => (

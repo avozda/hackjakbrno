@@ -17,6 +17,7 @@ import {
 } from '../api';
 import { Icon } from '../icons';
 import { Notice, Page, TopBar } from '../layout';
+import { Mascot } from '../Mascot';
 import { capturePlatePhoto, type CapturedPhoto } from '../photo';
 import { shortCode } from '../storage';
 import { dishName, friendlyError, shortDate, trayIssue } from '../text';
@@ -180,11 +181,12 @@ export function TrayFlow({ patient, start, onClose }: { patient: Patient; start:
         )}
 
         {state.name === 'working' && (
-          <View className="flex-row items-center gap-2" accessibilityLiveRegion="polite">
-            <Spinner size="sm" />
+          <View className="flex-row items-center gap-3" accessibilityLiveRegion="polite">
+            <Mascot mood="thinking" size={64} />
             <Typography color="muted" className="flex-1">
               {state.label}
             </Typography>
+            <Spinner size="sm" />
           </View>
         )}
 

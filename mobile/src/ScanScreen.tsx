@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isWristbandCode, resolvePatient, type Patient } from './api';
 import { Notice, Page, TopBar } from './layout';
+import { Mascot } from './Mascot';
 import { friendlyError } from './text';
 
 type Props = {
@@ -77,6 +78,9 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit }: Props) {
       <View className="flex-1 bg-background">
         <TopBar onBack={onCancel} />
         <Page footer={exit || onCancel ? exits : undefined}>
+          <View className="items-center pt-2">
+            <Mascot mood="photo" size={120} />
+          </View>
           <Typography.Heading type="h3">{title}</Typography.Heading>
           <Typography color="muted">Ke skenování je potřeba fotoaparát.</Typography>
           {permission.canAskAgain ? (

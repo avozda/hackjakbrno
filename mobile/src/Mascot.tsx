@@ -1,5 +1,6 @@
-import { useThemeColor } from 'heroui-native';
+import { Typography, useThemeColor } from 'heroui-native';
 import { useMemo } from 'react';
+import { View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 import { MASCOT_LIGHT, dotSvg, mascotSvg, type MascotColors, type MascotMood } from './mascotSvg';
@@ -26,6 +27,18 @@ export function Mascot({ mood = 'default', size = 160, fraction }: Props) {
   const colors = useMascotColors();
   const xml = useMemo(() => mascotSvg(mood, colors, fraction), [mood, colors, fraction]);
   return <SvgXml xml={xml} width={size} height={size} accessibilityElementsHidden importantForAccessibility="no" />;
+}
+
+// Empty list or chart: a small mascot above one muted line.
+export function MascotEmpty({ text }: { text: string }) {
+  return (
+    <View className="items-center gap-1 py-4">
+      <Mascot size={72} />
+      <Typography color="muted" align="center">
+        {text}
+      </Typography>
+    </View>
+  );
 }
 
 // The dot of the wordmark: just the plate with a face, readable from 12 px up.
