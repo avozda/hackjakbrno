@@ -173,8 +173,7 @@ def _component(obs: Resource, code: str) -> float | None:
     return None
 
 
-def intake_summary(observations: list[Resource], flag: Resource | None = None,
-                   daily_target: dict | None = None, diet: int | None = None) -> dict:
+def intake_summary(observations: list[Resource], flag: Resource | None = None) -> dict:
     """Per-day totals and the low-intake flag from a patient's intake Observations."""
     obs = sorted((o for o in observations if o.get("status") != "cancelled"),
                  key=lambda o: o.get("effectiveDateTime") or "")
@@ -182,32 +181,24 @@ def intake_summary(observations: list[Resource], flag: Resource | None = None,
     meals = []
     for o in obs:
         day = (o.get("effectiveDateTime") or "")[:10]
-        d = days.setdefault(day, {"date": day, "meals": 0, "energy_kj": 0.0, "protein_g": 0.0,
-                                  "carbs_g": 0.0, "fat_g": 0.0})
+        d = days.setdefault(day, {"date": day, "meals": 0, "energy_kj": 0.0, "protein_g": 0.0})
         d["meals"] += 1
         d["energy_kj"] = round(d["energy_kj"] + (_component(o, "energy-eaten") or 0), 1)
         d["protein_g"] = round(d["protein_g"] + (_component(o, "protein-eaten") or 0), 1)
-        d["carbs_g"] = round(d["carbs_g"] + (_component(o, "carbohydrate-eaten") or 0), 1)
-        d["fat_g"] = round(d["fat_g"] + (_component(o, "fat-eaten") or 0), 1)
         photos = [r.get("reference", "").split("/")[-1] for r in o.get("derivedFrom") or []]
         note = ((o.get("note") or [{}])[0].get("text") or "").split()
         meals.append({"at": o.get("effectiveDateTime"), "observation": o.get("id"), "status": o.get("status"),
                       "energy_percent": _component(o, "energy-percent-eaten"),
                       "protein_percent": _component(o, "protein-percent-eaten"),
-                      "carbs_g": _component(o, "carbohydrate-eaten"),
                       # links the nurse needs to open the estimate for review (photos: before, after)
                       "before_document_reference_id": photos[0] if len(photos) > 0 else None,
                       "after_document_reference_id": photos[1] if len(photos) > 1 else None,
                       "meal": note[1] if len(note) > 1 and note[0] == "meal" else None})
     last = meals[-3:]
     low = sum(1 for m in last if m["energy_percent"] is not None and m["energy_percent"] <= LOW_INTAKE_PERCENT)
-    out: dict[str, Any] = {"days": list(days.values()), "recent_meals": last[::-1], "meals": meals[::-1][:30],
-                           "low_intake": low >= LOW_INTAKE_MEALS,
-                           "rule": f"{LOW_INTAKE_MEALS} of the last 3 meals at or below {LOW_INTAKE_PERCENT}% of served energy"}
-    if diet is not None:
-        out["diet"] = diet
-    if daily_target is not None:
-        out["daily_target"] = daily_target
+    out = {"days": list(days.values()), "recent_meals": last[::-1], "meals": meals[::-1][:30],
+           "low_intake": low >= LOW_INTAKE_MEALS,
+           "rule": f"{LOW_INTAKE_MEALS} of the last 3 meals at or below {LOW_INTAKE_PERCENT}% of served energy"}
     if flag is not None:
         out["fhir_flag"] = {
             "id": flag.get("id"),

@@ -1,4 +1,4 @@
-import { Card, Chip, Typography } from 'heroui-native';
+import { Card, Typography } from 'heroui-native';
 import { View } from 'react-native';
 
 import type { IntakeMeal } from '../api';
@@ -18,72 +18,26 @@ export function OverviewTab({ data }: { data: PatientData }) {
 
   const today = intake?.days.find((d) => isToday(d.date));
   const meals = mealsNewestFirst(intake).slice(0, 8).reverse(); // chronological, newest on the right
-  const target = intake?.daily_target ?? null;
-  const todayKcal = today ? Math.round(today.energy_kj / KJ_PER_KCAL) : 0;
-  const todayProtein = today ? Math.round(today.protein_g) : 0;
-  const todayCarbs = today?.carbs_g != null ? Math.round(today.carbs_g) : null;
-  const targetKcal = target ? Math.round(target.energy_kcal) : null;
-  const targetPct = targetKcal && targetKcal > 0 ? Math.min(100, Math.round((100 * todayKcal) / targetKcal)) : null;
-
-  // Cumulative protein debt across tracked days when the patient's daily target is known.
-  const trackedDays = intake?.days.length ?? 0;
-  const proteinDebt =
-    target && trackedDays > 0
-      ? Math.round(trackedDays * target.protein_g - (intake?.days.reduce((sum, d) => sum + d.protein_g, 0) ?? 0))
-      : null;
 
   return (
     <Page refreshing={refreshing} onRefresh={reload}>
-      <View className="flex-row items-center justify-between gap-2">
-        <Typography.Heading type="h3">Přehled</Typography.Heading>
-        {intake?.diet != null && (
-          <Chip size="sm" variant="soft">
-            Dieta {intake.diet}
-          </Chip>
-        )}
-      </View>
+      <Typography.Heading type="h3">Přehled</Typography.Heading>
 
       {error && <Notice status="danger">{error}</Notice>}
       {intake?.low_intake && <Notice status="warning">{LOW_RULE}</Notice>}
 
       <Card>
-        <Card.Body className="gap-3">
-          <View className="flex-row items-center gap-3">
-            <View className="flex-1 gap-1">
-              <Card.Description>Dnes snědeno</Card.Description>
-              <Typography type="h2" weight="bold" className="text-accent">
-                {todayKcal} kcal
-              </Typography>
-              <Typography color="muted">
-                Bílkoviny {todayProtein} g
-                {todayCarbs != null ? ` · sacharidy ${todayCarbs} g` : ''} · jídel: {today?.meals ?? 0}
-              </Typography>
-            </View>
-            {/* Low intake is said by the warning above, not by a sad mascot. */}
-            <Mascot mood={today?.meals && !intake?.low_intake ? 'happy' : 'default'} size={84} />
+        <Card.Body className="flex-row items-center gap-3">
+          <View className="flex-1 gap-1">
+            <Card.Description>Dnes snědeno</Card.Description>
+            <Typography type="h2" weight="bold" className="text-accent">
+              {today ? Math.round(today.energy_kj / KJ_PER_KCAL) : 0} kcal
+            </Typography>
+            <Typography color="muted">
+              Bílkoviny {today ? Math.round(today.protein_g) : 0} g · jídel: {today?.meals ?? 0}
+            </Typography>
           </View>
-          {target && targetKcal != null && (
-            <View className="gap-1.5 border-t border-border pt-2.5">
-              <View className="flex-row items-baseline justify-between gap-2">
-                <Typography type="body-xs" color="muted">
-                  Denní plán diety {target.diet}: {targetKcal} kcal · {Math.round(target.protein_g)} g B · {Math.round(target.carbs_g)} g S
-                </Typography>
-                {targetPct != null && (
-                  <Typography type="body-xs" weight="semibold">
-                    {targetPct} %
-                  </Typography>
-                )}
-              </View>
-              <View className="h-1.5 overflow-hidden rounded-full bg-surface-secondary">
-                <View className="h-1.5 bg-accent" style={{ width: `${targetPct ?? 0}%` }} />
-              </View>
-              {proteinDebt != null && proteinDebt > 0 && (
-                <Typography type="body-xs" color="muted">
-                  Bílkovinný dluh za {trackedDays} {trackedDays === 1 ? 'den' : trackedDays < 5 ? 'dny' : 'dní'}: −{proteinDebt} g
-                </Typography>
-              )}
-            </View>
-          )}
+          <Mascot mood={intake?.low_intake ? 'worried' : today?.meals ? 'happy' : 'default'} size={84} />
         </Card.Body>
       </Card>
 

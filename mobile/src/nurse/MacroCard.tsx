@@ -2,7 +2,7 @@ import { Card, Typography } from 'heroui-native';
 import { View } from 'react-native';
 
 import type { LeftoverResult } from '../api';
-import { PortionRing } from '../PortionRing';
+import { Mascot } from '../Mascot';
 import { LOW_PERCENT } from './intake';
 
 type Intake = LeftoverResult['intake'];
@@ -16,7 +16,7 @@ const ROWS: { label: string; key: 'energy_kcal' | 'protein_g' | 'carbs_g' | 'fat
 
 // Eaten vs served for energy and the three macronutrients of one meal.
 export function MacroCard({ intake }: { intake: Intake }) {
-  // The plate's rim shows the eaten share of the energy; warning colour at or under the low-intake line.
+  // The mascot's rim shows the eaten share of the energy; worried at or under the low-intake line.
   const energy = intake.served.energy_kcal ? (intake.eaten.energy_kcal ?? 0) / intake.served.energy_kcal : null;
   return (
     <Card>
@@ -26,7 +26,9 @@ export function MacroCard({ intake }: { intake: Intake }) {
             <Card.Title>Živiny</Card.Title>
             <Card.Description>Snědeno z podané porce</Card.Description>
           </View>
-          {energy != null && <PortionRing fraction={energy} low={energy * 100 <= LOW_PERCENT} size={56} />}
+          {energy != null && (
+            <Mascot mood={energy * 100 <= LOW_PERCENT ? 'worried' : 'happy'} fraction={Math.min(energy, 1)} size={72} />
+          )}
         </View>
         {ROWS.map((row) => {
           const eaten = intake.eaten[row.key] ?? 0;

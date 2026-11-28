@@ -14,9 +14,9 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from app.api.fhir import TASK_CODE, TASK_ID_SYSTEM, TASK_SYSTEM
+from app.api.fhir import TASK_CODE, TASK_SYSTEM
 from app.tray import fhir_store
-from app.tray.identify import confirm_tray, identify_tray
+from app.tray.identify import identify_tray
 
 log = logging.getLogger("api.tray")
 
@@ -84,25 +84,6 @@ def unfinished_task_ids() -> list[str]:
     bundle = fhir_store._check(s.get(fhir_store._url("Task"), params={
         "code": f"{TASK_SYSTEM}|{TASK_CODE}", "status": "requested,in-progress", "_count": 100}))
     return [e["resource"]["id"] for e in bundle.get("entry") or []]
-
-
-def override_tray(document_id: str, date: str, diet: int, meal: str) -> dict:
-    """Manual nurse confirmation/override for a tray whose tag could not be read or disagreed."""
-    s = fhir_store._session()
-    task = fhir_store._search_one(s, "Task", {"identifier": f"{TASK_ID_SYSTEM}|{document_id}"})
-    if not task:
-        raise LookupError(f"no tray job for DocumentReference/{document_id}")
-    patient_id = _ref_id(task["for"]["reference"], "Patient")
-    match = confirm_tray(date, diet, meal, patient_id=patient_id, persist=True)
-    result = match.dict()
-    outputs = [{"type": {"text": "tray-match"}, "valueString": json.dumps(result, ensure_ascii=False)}]
-    if match.nutrition_order_id:
-        outputs.append({"type": {"text": "nutrition-order"},
-                        "valueReference": {"reference": f"NutritionOrder/{match.nutrition_order_id}"}})
-    task_clean = {k: v for k, v in task.items() if k != "statusReason"}
-    saved = _save(s, task_clean, "completed", output=outputs, businessStatus={"text": "confirmed"})
-    log.info("Task/%s manually confirmed: diet=%s meal=%s date=%s", saved.get("id"), diet, meal, date)
-    return task_view(saved)
 
 
 def task_view(task: Resource) -> dict:

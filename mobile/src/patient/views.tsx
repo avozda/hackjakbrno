@@ -5,7 +5,7 @@ import type { IntakeMeal, Patient } from '../api';
 import { Icon } from '../icons';
 import { Notice, Page, TopBar } from '../layout';
 import { Mascot, MascotDot, MascotEmpty } from '../Mascot';
-import { formatDay, formatTime, isConfirmedStatus, isToday } from '../nurse/intake';
+import { formatDay, formatTime, isToday } from '../nurse/intake';
 import { MEALS } from '../nurse/TrayFlow';
 import { shortCode } from '../storage';
 
@@ -154,7 +154,7 @@ function StepRow({ n, state, title, text, line = false }: { n: number; state: St
 }
 
 function PatientMealRow({ meal }: { meal: IntakeMeal }) {
-  const confirmed = isConfirmedStatus(meal.status);
+  const confirmed = meal.status === 'final';
   const day = isToday(meal.at) ? 'Dnes' : formatDay(meal.at);
   return (
     <ListGroup.Item disabled>

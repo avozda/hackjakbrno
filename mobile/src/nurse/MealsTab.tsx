@@ -6,9 +6,8 @@ import type { IntakeMeal } from '../api';
 import { Icon } from '../icons';
 import { Notice, Page } from '../layout';
 import { MascotEmpty, MascotLoading } from '../Mascot';
-import { PortionRing } from '../PortionRing';
 import { shortDate } from '../text';
-import { formatDay, formatTime, isConfirmedStatus, isToday, LOW_PERCENT, mealsNewestFirst, type PatientData } from './intake';
+import { formatDay, formatTime, isToday, LOW_PERCENT, mealsNewestFirst, type PatientData } from './intake';
 import { MEALS } from './TrayFlow';
 
 type Props = { data: PatientData; onAfterPhoto: () => void; onReview: (meal: IntakeMeal) => void };
@@ -24,8 +23,8 @@ export function MealsTab({ data, onAfterPhoto, onReview }: Props) {
   if (loading) return <MascotLoading />;
 
   const meals = mealsNewestFirst(intake);
-  const unconfirmed = meals.filter((m) => !isConfirmedStatus(m.status));
-  const confirmed = meals.filter((m) => isConfirmedStatus(m.status));
+  const unconfirmed = meals.filter((m) => m.status !== 'final');
+  const confirmed = meals.filter((m) => m.status === 'final');
   const waiting = !!openTray?.before_document_reference_id;
   const openTag = openTray?.tray?.result?.tag;
 
@@ -112,15 +111,10 @@ function Section({ title, count, children }: { title: string; count?: number; ch
   );
 }
 
-// The section says the status; the row says how much was eaten: the plate's rim shows the energy
-// at a glance, the pills give the exact share of energy and protein.
+// The section says the status; the row says how much was eaten: one pill for energy, one for protein.
 function MealRow({ meal, onPress, showDay = true }: { meal: IntakeMeal; onPress?: () => void; showDay?: boolean }) {
-  const energy = meal.energy_percent;
   return (
     <ListGroup.Item disabled={!onPress} onPress={onPress}>
-      <ListGroup.ItemPrefix>
-        <PortionRing fraction={energy == null ? null : energy / 100} low={energy != null && energy <= LOW_PERCENT} size={40} />
-      </ListGroup.ItemPrefix>
       <ListGroup.ItemContent className="gap-2">
         <ListGroup.ItemTitle>
           {meal.meal ? `${MEALS[meal.meal] ?? meal.meal} · ` : ''}
@@ -141,7 +135,7 @@ function MealRow({ meal, onPress, showDay = true }: { meal: IntakeMeal; onPress?
 function EatenPill({ label, value }: { label: string; value: number | null }) {
   const low = value != null && value <= LOW_PERCENT;
   return (
-    <Chip size="sm" color={low ? 'warning' : 'default'} variant="soft" accessibilityLabel={`Snědeno ${pct(value)} ${label}`}>
+    <Chip size="md" color={low ? 'warning' : 'default'} variant="soft" accessibilityLabel={`Snědeno ${pct(value)} ${label}`}>
       {pct(value)} {label}
     </Chip>
   );

@@ -77,13 +77,12 @@ export function Page({ children, footer, scroll = true, refreshing = false, onRe
 }
 
 // One-line status message (errors, heads-ups). Keep the text short.
-// Errors and warnings (low intake, items to verify) get HeroUI's plain status icon: a clinical
-// signal is not a cartoon. The mascot stays for good news and neutral notes.
 export function Notice({ status, children }: { status: 'danger' | 'warning' | 'success' | 'default'; children: string }) {
-  const plain = status === 'danger' || status === 'warning';
   return (
     <Alert status={status} className={status === 'warning' ? 'border border-warning/40 bg-warning/20' : undefined}>
-      <Alert.Indicator>{plain ? undefined : <Mascot mood={status === 'success' ? 'happy' : 'default'} size={40} />}</Alert.Indicator>
+      <Alert.Indicator>
+        <Mascot mood={status === 'success' ? 'happy' : status === 'default' ? 'default' : 'worried'} size={40} />
+      </Alert.Indicator>
       <Alert.Content>
         <Alert.Title>{children}</Alert.Title>
       </Alert.Content>

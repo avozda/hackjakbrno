@@ -164,103 +164,22 @@ export type AfterPhoto = {
   leftovers: LeftoverStatus;
 };
 
-export type MenuOptions = {
-  dates: string[];
-  diets: number[];
-  meals: string[];
-};
-
-export type DailyTarget = {
-  date: string;
-  diet: number;
-  energy_kj: number;
-  protein_g: number;
-  carbs_g: number;
-  fat_g: number;
-  energy_kcal: number;
-};
-
 export type IntakeMeal = {
   at: string;
   energy_percent: number | null;
   protein_percent: number | null;
-  carbs_g?: number | null;
-  status: string; // 'preliminary' = model estimate, 'final' | 'amended' = confirmed by a nurse
+  status: string; // 'preliminary' = model estimate, 'final' = confirmed by a nurse
   before_document_reference_id?: string | null;
   after_document_reference_id?: string | null;
   meal?: string | null; // Sn / Ob / Ve …
 };
 
-export type IntakeDay = {
-  date: string;
-  meals: number;
-  energy_kj: number;
-  protein_g: number;
-  carbs_g?: number;
-  fat_g?: number;
-};
-
 export type IntakeSummary = {
-  days: IntakeDay[];
+  days: { date: string; meals: number; energy_kj: number; protein_g: number }[];
   recent_meals: IntakeMeal[]; // last 3, newest first (the low-intake rule)
   meals?: IntakeMeal[]; // history, newest first (newer servers)
   low_intake: boolean;
   rule: string;
-  diet?: number | null;
-  daily_target?: DailyTarget | null;
-};
-
-export type WardPatient = {
-  patient_id: string | null;
-  code?: string | null; // wristband code; missing on older servers
-  meals: number;
-  avg_energy_percent: number | null;
-  low_meals: number;
-  last_meal_at: string | null;
-  low_intake_flag: boolean;
-  unconfirmed_meals?: number;
-};
-
-export type WardOverview = {
-  source: string;
-  patients_tracked: number;
-  patients_flagged: number;
-  unconfirmed_total?: number;
-  patients: WardPatient[];
-};
-
-export type KitchenWasteDish = {
-  dish: string;
-  meals_observed: number;
-  avg_percent_left: number | null;
-  avg_percent_eaten: number | null;
-  served_protein_g: number | null;
-  served_energy_kj: number | null;
-  category: string | null;
-};
-
-export type KitchenWasteResponse = {
-  source: string;
-  dishes: KitchenWasteDish[];
-};
-
-export type AlertEvent = {
-  id: number;
-  patient_id: string;
-  code?: string | null;
-  observation_id: string | null;
-  flag_id: string | null;
-  active: boolean;
-  low_meals: number | null;
-  evaluated_meals: number | null;
-  latest_energy_percent: number | null;
-  rule: string | null;
-  event_time_utc: string | null;
-};
-
-export type AlertHistoryResponse = {
-  source: string;
-  alerts: AlertEvent[];
 };
 
 export function photoImageUrl(documentReferenceId: string): string {
@@ -319,44 +238,4 @@ export async function getIntake(patientId: string): Promise<IntakeSummary> {
     headers: { Accept: 'application/json' },
   });
   return parse<IntakeSummary>(res, 'Intake summary');
-}
-
-export async function getMenuOptions(): Promise<MenuOptions> {
-  const res = await fetch(url('/v1/menu/options'), {
-    headers: { Accept: 'application/json' },
-  });
-  return parse<MenuOptions>(res, 'Menu options');
-}
-
-export async function overrideTray(
-  documentReferenceId: string,
-  selection: { date: string; diet: number; meal: string },
-): Promise<TrayStatus> {
-  const res = await fetch(url(`/v1/photos/${encodeURIComponent(documentReferenceId)}/tray`), {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify(selection),
-  });
-  return parse<TrayStatus>(res, 'Manual tray selection');
-}
-
-export async function getWardAnalytics(): Promise<WardOverview> {
-  const res = await fetch(url('/v1/analytics/ward'), {
-    headers: { Accept: 'application/json' },
-  });
-  return parse<WardOverview>(res, 'Ward analytics');
-}
-
-export async function getKitchenWaste(limit = 30): Promise<KitchenWasteResponse> {
-  const res = await fetch(url(`/v1/analytics/kitchen-waste?limit=${encodeURIComponent(String(limit))}`), {
-    headers: { Accept: 'application/json' },
-  });
-  return parse<KitchenWasteResponse>(res, 'Kitchen waste analytics');
-}
-
-export async function getAlertHistory(limit = 20): Promise<AlertHistoryResponse> {
-  const res = await fetch(url(`/v1/analytics/alerts?limit=${encodeURIComponent(String(limit))}`), {
-    headers: { Accept: 'application/json' },
-  });
-  return parse<AlertHistoryResponse>(res, 'Alert history');
 }

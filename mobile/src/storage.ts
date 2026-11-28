@@ -59,5 +59,5 @@ export async function savePairedPatient(patient: Patient | null): Promise<void> 
   else await AsyncStorage.removeItem(PATIENT_KEY);
 }
 
-// "…984e": how a patient is shown in the UI (the app never knows a name). Short ids like "#12" stay as-is.
-export const shortCode = (code: string) => (code.length <= 6 ? code : `…${code.slice(-4)}`);
+// "…984e": how a patient is shown in the UI (the app never knows a name).
+export const shortCode = (code: string) => `…${code.slice(-4)}`;

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "porce.",
+    "name": "stoptusinapp",
     "slug": "stoptusinapp",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -31,7 +31,7 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Aplikace porce. potřebuje fotoaparát k focení podnosů s jídlem.",
+          "cameraPermission": "Allow $(PRODUCT_NAME) to photograph meal trays.",
           "photosPermission": false,
           "microphonePermission": false
         }
@@ -39,7 +39,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Aplikace porce. potřebuje fotoaparát ke čtení náramku pacienta a k focení podnosů s jídlem.",
+          "cameraPermission": "Allow $(PRODUCT_NAME) to scan patient wristbands and photograph meal trays.",
           "microphonePermission": false,
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true

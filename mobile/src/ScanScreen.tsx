@@ -6,7 +6,6 @@ import { Linking, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isWristbandCode, resolvePatient, type Patient } from './api';
-import { Icon } from './icons';
 import { Notice, Page, TopBar } from './layout';
 import { Mascot } from './Mascot';
 import { friendlyError } from './text';
@@ -17,11 +16,10 @@ type Props = {
   onPatient: (patient: Patient) => void;
   onCancel?: () => void; // back to where the scan was started from
   exit?: { label: string; onPress: () => void }; // way out when the scan is the first screen
-  secondaryAction?: { label: string; onPress: () => void }; // e.g. ward overview before scanning
 };
 
 // Wristband QR scanner: resolves the code to a FHIR Patient (created on first scan).
-export function ScanScreen({ title, hint, onPatient, onCancel, exit, secondaryAction }: Props) {
+export function ScanScreen({ title, hint, onPatient, onCancel, exit }: Props) {
   const [permission, requestPermission] = useCameraPermissions();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -60,12 +58,6 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit, secondaryAc
 
   const exits = (
     <>
-      {secondaryAction && (
-        <Button variant="secondary" onPress={secondaryAction.onPress}>
-          <Icon name="chart" size={18} />
-          <Button.Label>{secondaryAction.label}</Button.Label>
-        </Button>
-      )}
       {onCancel && (
         <Button variant="ghost" onPress={onCancel}>
           Zpět
@@ -85,7 +77,7 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit, secondaryAc
     return (
       <View className="flex-1 bg-background">
         <TopBar onBack={onCancel} />
-        <Page footer={secondaryAction || exit || onCancel ? exits : undefined}>
+        <Page footer={exit || onCancel ? exits : undefined}>
           <View className="items-center pt-2">
             <Mascot mood="photo" size={120} />
           </View>
@@ -125,7 +117,7 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit, secondaryAc
             {busy && <Spinner />}
             {error && <Notice status="danger">{error}</Notice>}
           </Card.Body>
-          {(secondaryAction || onCancel || exit) && <Card.Footer className="flex-row flex-wrap gap-2">{exits}</Card.Footer>}
+          {(onCancel || exit) && <Card.Footer className="flex-row gap-2">{exits}</Card.Footer>}
         </Card>
       </View>
     </View>

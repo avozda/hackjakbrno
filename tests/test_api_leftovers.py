@@ -151,8 +151,6 @@ def test_before_after_poll_and_correct(fake):
         assert obs["status"] == "preliminary"
         assert obs["basedOn"] == [{"reference": "NutritionOrder/no1"}]
         assert {"reference": f"DocumentReference/{before_id}"} in obs["derivedFrom"]
-        # Backdate the stored Observation to simulate confirming yesterday's meal today.
-        obs["effectiveDateTime"] = "2026-11-23T12:00:00+00:00"
 
         # this tray now has an after photo -> no open tray left
         assert client.get("/v1/patients/p1/open-tray").json()["before_document_reference_id"] is None
@@ -167,19 +165,12 @@ def test_before_after_poll_and_correct(fake):
         assert body["model_intake"]["eaten"]["protein_g"] == pytest.approx(3.80)
         obs = fake.db[("Observation", res["fhir"]["observation"])]
         assert obs["status"] == "final" and obs["method"]["text"] == "nurse-confirmed"
-        assert obs["effectiveDateTime"] == "2026-11-23T12:00:00+00:00"
         assert client.get(f"/v1/photos/{after_id}/leftovers").json()["result"]["confirmed"] is True
 
-        # A second and third nurse correction keep the Observation amended and preserve effectiveDateTime.
+        # A second nurse correction transitions the Observation to amended and keeps model_items intact.
         c2 = client.put(f"/v1/photos/{after_id}/leftovers", json={"fractions_left": [0.25, 0.0]})
         assert c2.status_code == 200
         assert [i["fraction_left"] for i in c2.json()["result"]["model_items"]] == [1.0, 0.0]
-        obs2 = fake.db[("Observation", res["fhir"]["observation"])]
-        assert obs2["status"] == "amended"
-        assert obs2["effectiveDateTime"] == "2026-11-23T12:00:00+00:00"
-
-        c3 = client.put(f"/v1/photos/{after_id}/leftovers", json={"fractions_left": [0.2, 0.0]})
-        assert c3.status_code == 200
         assert fake.db[("Observation", res["fhir"]["observation"])]["status"] == "amended"
 
         assert client.put(f"/v1/photos/{after_id}/leftovers", json={"fractions_left": [1]}).status_code == 409

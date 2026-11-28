@@ -8,21 +8,15 @@ import { Mascot } from '../Mascot';
 import { shortCode } from '../storage';
 import { LOW_RULE } from './intake';
 
-type Props = { patient: Patient; onBack: () => void; onOpenWard?: () => void; onScanAnother: () => void; onSwitchRole: () => void };
+type Props = { patient: Patient; onBack: () => void; onScanAnother: () => void; onSwitchRole: () => void };
 
-export function PatientInfo({ patient, onBack, onOpenWard, onScanAnother, onSwitchRole }: Props) {
+export function PatientInfo({ patient, onBack, onScanAnother, onSwitchRole }: Props) {
   return (
     <View className="flex-1 bg-background">
       <TopBar onBack={onBack} title={`Pacient ${shortCode(patient.code)}`} />
       <Page
         footer={
           <>
-            {onOpenWard && (
-              <Button variant="secondary" onPress={onOpenWard}>
-                <Icon name="chart" />
-                <Button.Label>Přehled oddělení a kuchyně</Button.Label>
-              </Button>
-            )}
             <Button variant="secondary" onPress={onScanAnother}>
               <Icon name="qr" />
               <Button.Label>Naskenovat jiný náramek</Button.Label>

@@ -2,9 +2,9 @@
 
 Hackathon workspace for building AI apps on **InterSystems IRIS for Health**: FHIR, SQL, vector search, LLM agents and MCP servers.
 
-## What we're building: porce.
+## What we're building: "Kolik toho pacient snědl" (How much did the patient eat?)
 
-**porce.** (lowercase, with the dot) is team Stoptusin's answer to the challenge "Kolik toho pacient snědl" (How much did the patient eat?) from Robert Prosecký, II. interní klinika, FNUSA (St. Anne's University Hospital Brno).
+Challenge from Robert Prosecký, II. interní klinika, FNUSA (St. Anne's University Hospital Brno).
 
 **Problem.** Outside hospitals the main nutrition problem is obesity. Inside them it is malnutrition: it affects a fifth to a half of patients, depending on how it's measured. Sick people need more energy and protein but eat less. How much a patient ate is estimated by eye today. In the nutritionDay survey (about 16,000 patients), more than half didn't finish their portion. Patients who ate only a quarter had twice the 30-day in-hospital mortality, and those who ate nothing had three times. Nurse records matched weighed intake only about 60% of the time and tended to overestimate it.
 

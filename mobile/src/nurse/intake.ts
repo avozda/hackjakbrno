@@ -8,9 +8,6 @@ export const LOW_PERCENT = 50; // a meal at or under this share of the served en
 // Server rule (app/api/leftovers.py): 2 of the last 3 meals at or under LOW_PERCENT.
 export const LOW_RULE = `Pod ${LOW_PERCENT} % u 2 ze 3 posledních jídel`;
 
-// Confirmed Observations move from 'preliminary' -> 'final' -> 'amended' on re-edit.
-export const isConfirmedStatus = (status: string): boolean => status === 'final' || status === 'amended';
-
 // Newest first; older servers only send the last 3.
 export const mealsNewestFirst = (intake: IntakeSummary | null): IntakeMeal[] => intake?.meals ?? intake?.recent_meals ?? [];
 
