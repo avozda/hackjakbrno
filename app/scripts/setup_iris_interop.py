@@ -18,6 +18,7 @@ from urllib.parse import urlparse
 import iris
 
 from app import config
+from app.tray.fhir_store import LOW_INTAKE_MEALS, LOW_INTAKE_PERCENT
 
 SRC_DIR = config.ROOT / "app" / "scripts" / "iris_src" / "Stoptusin"
 CLASS_FILES = [
@@ -28,21 +29,24 @@ CLASS_FILES = [
 ]
 
 PRODUCTION_NAME = "FHIRSERVERPKG.FoundationProduction"
-PRODUCTION_XML = """<Production Name="FHIRSERVERPKG.FoundationProduction" TestingEnabled="true" LogGeneralTraceEvents="true">
+# Every /fhir/r4 request passes through the production; with one worker a photo upload would hold up
+# all other requests.
+FHIR_WORKERS = 4
+PRODUCTION_XML = f"""<Production Name="FHIRSERVERPKG.FoundationProduction" TestingEnabled="true" LogGeneralTraceEvents="false">
   <Description>Stoptusin hospital nutrition FHIR R4 intake-alert production</Description>
   <ActorPoolSize>2</ActorPoolSize>
-  <Item Name="InteropService" Category="FHIR" ClassName="HS.FHIRServer.Interop.Service" PoolSize="0" Enabled="true" Foreground="false" Comment="Receives /fhir/r4 requests from HS.FHIRServer.RestHandler" LogTraceEvents="true" Schedule="">
+  <Item Name="InteropService" Category="FHIR" ClassName="HS.FHIRServer.Interop.Service" PoolSize="0" Enabled="true" Foreground="false" Comment="Receives /fhir/r4 requests from HS.FHIRServer.RestHandler" LogTraceEvents="false" Schedule="">
     <Setting Target="Host" Name="TargetConfigName">Stoptusin.IntakeAlertProcess</Setting>
   </Item>
-  <Item Name="Stoptusin.IntakeAlertProcess" Category="Nutrition" ClassName="Stoptusin.IntakeAlertProcess" PoolSize="1" Enabled="true" Foreground="false" Comment="Forwards FHIR requests and evaluates 2-of-3 low-intake alerts on meal-intake Observations" LogTraceEvents="true" Schedule="">
+  <Item Name="Stoptusin.IntakeAlertProcess" Category="Nutrition" ClassName="Stoptusin.IntakeAlertProcess" PoolSize="{FHIR_WORKERS}" Enabled="true" Foreground="false" Comment="Forwards FHIR requests and evaluates 2-of-3 low-intake alerts on meal-intake Observations" LogTraceEvents="false" Schedule="">
     <Setting Target="Host" Name="TargetConfigName">FHIRRepoOperation</Setting>
     <Setting Target="Host" Name="AlertOperationName">Stoptusin.AlertOperation</Setting>
-    <Setting Target="Host" Name="LowIntakePercent">50</Setting>
-    <Setting Target="Host" Name="LowIntakeMeals">2</Setting>
+    <Setting Target="Host" Name="LowIntakePercent">{LOW_INTAKE_PERCENT}</Setting>
+    <Setting Target="Host" Name="LowIntakeMeals">{LOW_INTAKE_MEALS}</Setting>
   </Item>
-  <Item Name="FHIRRepoOperation" Category="FHIR" ClassName="HS.FHIRServer.Interop.Operation" PoolSize="1" Enabled="true" Foreground="false" Comment="Local IRIS FHIR R4 repository" LogTraceEvents="true" Schedule="">
+  <Item Name="FHIRRepoOperation" Category="FHIR" ClassName="HS.FHIRServer.Interop.Operation" PoolSize="{FHIR_WORKERS}" Enabled="true" Foreground="false" Comment="Local IRIS FHIR R4 repository" LogTraceEvents="false" Schedule="">
   </Item>
-  <Item Name="Stoptusin.AlertOperation" Category="Nutrition" ClassName="Stoptusin.AlertOperation" PoolSize="1" Enabled="true" Foreground="false" Comment="Persists clinical low-intake alerts to Stoptusin.AlertLog" LogTraceEvents="true" Schedule="">
+  <Item Name="Stoptusin.AlertOperation" Category="Nutrition" ClassName="Stoptusin.AlertOperation" PoolSize="1" Enabled="true" Foreground="false" Comment="Persists clinical low-intake alerts to Stoptusin.AlertLog" LogTraceEvents="false" Schedule="">
   </Item>
 </Production>
 """

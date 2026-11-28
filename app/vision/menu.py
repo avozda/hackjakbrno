@@ -8,6 +8,7 @@ name with keyword rules (Czech kitchen vocabulary); unknown names fall back to "
 from __future__ import annotations
 
 import csv
+import time
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -305,19 +306,37 @@ def _load_context_from_iris() -> list[dict[str, str]] | None:
         return None
 
 
-@lru_cache(maxsize=1)
+_context_cache: list[dict[str, str]] | None = None
+_context_retry_at = 0.0
+_IRIS_RETRY_SECONDS = 60.0
+
+
 def _context_rows() -> list[dict[str, str]]:
-    global _context_source
+    """Kitchen.MealContext from IRIS, else the csv. The csv fallback is not final: IRIS may only have
+    been unreachable when the process started, so it is asked again after a minute."""
+    global _context_source, _context_cache, _context_retry_at
+    if _context_cache is not None and (_context_source == "iris" or time.monotonic() < _context_retry_at):
+        return _context_cache
     iris_rows = _load_context_from_iris()
     if iris_rows:
-        _context_source = "iris"
+        _context_source, _context_cache = "iris", iris_rows
         return iris_rows
-    if not CONTEXT_CSV.exists():
-        _context_source = "none"
-        return []
-    with CONTEXT_CSV.open(encoding="utf-8") as fh:
-        _context_source = "csv"
-        return list(csv.DictReader(fh))
+    _context_retry_at = time.monotonic() + _IRIS_RETRY_SECONDS
+    if _context_cache is None:
+        if CONTEXT_CSV.exists():
+            with CONTEXT_CSV.open(encoding="utf-8") as fh:
+                _context_source, _context_cache = "csv", list(csv.DictReader(fh))
+        else:
+            _context_source, _context_cache = "none", []
+    return _context_cache
+
+
+def _reset_context() -> None:
+    global _context_source, _context_cache, _context_retry_at
+    _context_source, _context_cache, _context_retry_at = "none", None, 0.0
+
+
+_context_rows.cache_clear = _reset_context  # type: ignore[attr-defined]  # same call as the lru_cache it replaced
 
 
 def context_size() -> int:

@@ -21,9 +21,9 @@ Method OnLowIntakeAlert(pRequest As Stoptusin.LowIntakeAlert, Output pResponse A
         If $$$ISERR(tSC) Return tSC
 
         If pRequest.Active {
-            $$$LOGALERT("LOW INTAKE ALERT Patient/" _ pRequest.PatientId _ " Flag/" _ pRequest.FlagId _ " (" _ pRequest.LowMeals _ " of last " _ pRequest.EvaluatedMeals _ " meals <= 50% energy; latest " _ pRequest.LatestEnergyPercent _ "%)")
+            $$$LOGALERT("LOW INTAKE ALERT Patient/" _ pRequest.PatientId _ " Flag/" _ pRequest.FlagId _ " (" _ pRequest.LowMeals _ " of last " _ pRequest.EvaluatedMeals _ " meals low; rule: " _ pRequest.RuleText _ "; latest " _ pRequest.LatestEnergyPercent _ "%)")
         } Else {
-            $$$LOGINFO("LOW INTAKE CLEARED Patient/" _ pRequest.PatientId _ " Flag/" _ pRequest.FlagId _ " (" _ pRequest.LowMeals _ " of last " _ pRequest.EvaluatedMeals _ " meals <= 50% energy)")
+            $$$LOGINFO("LOW INTAKE CLEARED Patient/" _ pRequest.PatientId _ " Flag/" _ pRequest.FlagId _ " (" _ pRequest.LowMeals _ " of last " _ pRequest.EvaluatedMeals _ " meals low; rule: " _ pRequest.RuleText _ ")")
         }
     } Catch ex {
         Set tSC = ex.AsStatus()
