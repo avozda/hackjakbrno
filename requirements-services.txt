@@ -10,3 +10,7 @@ intersystems-irispython
 # Tray tag reading: crop the tag locally; the model runs behind TAG_MODEL_URL
 opencv-python-headless
 pillow
+# Leftover estimation: hosted vision LLM through LangChain (app/llm.py, Gemini by default)
+langchain
+langchain-google-genai
+numpy

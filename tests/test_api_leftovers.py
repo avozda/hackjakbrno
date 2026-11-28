@@ -1,0 +1,199 @@
+"""Before photo -> after photo -> background leftovers -> poll -> nurse correction, with FHIR faked."""
+
+import base64
+import io
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from app.api import leftovers, main, tray
+from app.tray import fhir_store
+from app.tray.identify import TrayMatch
+from app.tray.menu import Recipe
+from app.tray.tag_reader import TagReading
+
+
+def jpeg(color) -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 48), color).save(buf, "JPEG")
+    return buf.getvalue()
+
+
+BEFORE, AFTER = jpeg((250, 250, 250)), jpeg((20, 20, 20))
+RECIPES = [Recipe("Ob", "*vepřová pečeně selská N", 1633.40, 27.99, 7.74, 27.15),
+           Recipe("Ob", "*brambory vařené N", 510.00, 3.80, 26.20, 0.20)]
+
+
+class FakeFhir:
+    def __init__(self):
+        self.db: dict[tuple[str, str], dict] = {("Patient", "p1"): {"resourceType": "Patient", "id": "p1"}}
+        self.next_id = 100
+
+    def add(self, resource: dict) -> dict:
+        self.next_id += 1
+        resource = {**resource, "id": str(self.next_id)}
+        self.db[(resource["resourceType"], resource["id"])] = resource
+        return resource
+
+    def by_identifier(self, rtype, ident):
+        system, value = ident.split("|")
+        return [r for (t, _), r in self.db.items() if t == rtype
+                and any(i.get("system") == system and i.get("value") == value for i in r.get("identifier", []))]
+
+
+class FakeModel:
+    name = "fake-model"
+
+    def __init__(self):
+        self.calls = []
+
+    def ask(self, prompt, before, after):
+        self.calls.append(prompt)
+        return {"same_tray": True, "overall_fraction_left": 0.5, "extra_food_seen": "",
+                "items": [{"index": 1, "fraction_left": 1.0, "confidence": "high", "note": "meat untouched"},
+                          {"index": 2, "fraction_left": 0.0, "confidence": "high", "note": "potatoes gone"}]}
+
+
+@pytest.fixture
+def fake(monkeypatch):
+    f = FakeFhir()
+    model = FakeModel()
+
+    async def get_patient(http, pid):
+        return f.db.get(("Patient", pid))
+
+    async def store_plate_photo(http, patient, data, content_type, filename, after_of=None):
+        binary = f.add({"resourceType": "Binary", "contentType": content_type, "data": base64.b64encode(data).decode()})
+        doc = f.add({"resourceType": "DocumentReference", "after_of": after_of,
+                     "content": [{"attachment": {"url": f"Binary/{binary['id']}"}}]})
+        return binary, doc
+
+    async def create(http, resource):
+        return f.add(resource)
+
+    async def create_tray_task(http, pid, doc_id):
+        return f.add(main.fhir.tray_task(pid, doc_id))
+
+    async def create_leftovers_task(http, pid, after, before):
+        return f.add(main.fhir.leftovers_task(pid, after, before))
+
+    async def get_tray_task(http, doc_id):
+        found = f.by_identifier("Task", f"{main.fhir.TASK_ID_SYSTEM}|{doc_id}")
+        return found[0] if found else None
+
+    async def get_leftovers_task(http, doc_id):
+        found = f.by_identifier("Task", f"{main.fhir.LEFTOVERS_ID_SYSTEM}|{doc_id}")
+        return found[0] if found else None
+
+    async def patient_tasks(http, pid, code):
+        return [r for (t, _), r in reversed(f.db.items()) if t == "Task"
+                and r["code"]["coding"][0]["code"] == code and r["for"]["reference"] == f"Patient/{pid}"]
+
+    for name, fn in [("get_patient", get_patient), ("store_plate_photo", store_plate_photo),
+                     ("create_tray_task", create_tray_task), ("create_leftovers_task", create_leftovers_task),
+                     ("get_tray_task", get_tray_task), ("get_leftovers_task", get_leftovers_task),
+                     ("patient_tasks", patient_tasks)]:
+        monkeypatch.setattr(main.fhir, name, fn)
+    monkeypatch.setattr(tray, "unfinished_task_ids", lambda: [])
+    monkeypatch.setattr(leftovers, "unfinished_task_ids", lambda: [])
+
+    # sync side (background jobs + correction)
+    monkeypatch.setattr(fhir_store, "_session", lambda: None)
+    monkeypatch.setattr(fhir_store, "get", lambda rtype, rid, s=None: f.db[(rtype, rid)])
+
+    def write(s, method, path, body):
+        if method == "POST":
+            return f.add(body)
+        rtype, rid = path.split("/")
+        f.db[(rtype, rid)] = {**body, "id": rid}
+        return f.db[(rtype, rid)]
+
+    def search_one(s, rtype, params):
+        found = f.by_identifier(rtype, params["identifier"])
+        return found[0] if found else None
+
+    monkeypatch.setattr(fhir_store, "_write", write)
+    monkeypatch.setattr(fhir_store, "_search_one", search_one)
+    monkeypatch.setattr(tray, "identify_tray", lambda image, patient_id=None, **kw: TrayMatch(
+        tag=TagReading(diet=3, meal="Ob", date="2026-11-23"), recipes=RECIPES, patient_id=patient_id,
+        nutrition_order_id="no1"))
+    real_process = leftovers.process_task
+    monkeypatch.setattr(leftovers, "process_task", lambda task_id: real_process(task_id, backend=model))
+    f.model = model
+    return f
+
+
+def test_before_after_poll_and_correct(fake):
+    with TestClient(main.app) as client:
+        before = client.post("/v1/patients/p1/photos", files={"file": ("b.jpg", BEFORE)}).json()
+        before_id = before["document_reference_id"]
+
+        open_tray = client.get("/v1/patients/p1/open-tray").json()
+        assert open_tray["before_document_reference_id"] == before_id
+        assert open_tray["tray"]["result"]["recipes"][0]["name"] == RECIPES[0].name
+
+        r = client.post(f"/v1/photos/{before_id}/after", files={"file": ("a.jpg", AFTER)})
+        assert r.status_code == 201, r.text
+        after_id = r.json()["document_reference_id"]
+        assert fake.db[("DocumentReference", after_id)]["after_of"] == before_id
+
+        s = client.get(f"/v1/photos/{after_id}/leftovers").json()
+        assert s["status"] == "completed", s
+        res = s["result"]
+        assert [i["fraction_left"] for i in res["items"]] == [1.0, 0.0]
+        assert res["intake"]["eaten"]["protein_g"] == pytest.approx(3.80)
+        assert res["intake"]["percent_eaten"]["protein"] == pytest.approx(12.0, abs=0.1)
+        assert res["needs_confirmation"] is False
+
+        obs = fake.db[("Observation", res["fhir"]["observation"])]
+        assert obs["status"] == "preliminary"
+        assert obs["basedOn"] == [{"reference": "NutritionOrder/no1"}]
+        assert {"reference": f"DocumentReference/{before_id}"} in obs["derivedFrom"]
+
+        # this tray now has an after photo -> no open tray left
+        assert client.get("/v1/patients/p1/open-tray").json()["before_document_reference_id"] is None
+
+        # nurse: actually ate half the meat
+        c = client.put(f"/v1/photos/{after_id}/leftovers", json={"fractions_left": [0.5, 0.0]})
+        assert c.status_code == 200, c.text
+        assert c.json()["result"]["intake"]["eaten"]["protein_g"] == pytest.approx(3.80 + 27.99 / 2, abs=0.01)
+        obs = fake.db[("Observation", res["fhir"]["observation"])]
+        assert obs["status"] == "final" and obs["method"]["text"] == "nurse-confirmed"
+        assert client.get(f"/v1/photos/{after_id}/leftovers").json()["result"]["confirmed"] is True
+
+        assert client.put(f"/v1/photos/{after_id}/leftovers", json={"fractions_left": [1]}).status_code == 409
+
+
+def test_after_photo_needs_matched_before(fake, monkeypatch):
+    with TestClient(main.app) as client:
+        assert client.post("/v1/photos/999/after", files={"file": ("a.jpg", AFTER)}).status_code == 404
+        monkeypatch.setattr(tray, "identify_tray", lambda image, patient_id=None, **kw: TrayMatch(
+            tag=TagReading(diet=3, meal="Ob", date="2026-11-23"), patient_id=patient_id))
+        before_id = client.post("/v1/patients/p1/photos", files={"file": ("b.jpg", BEFORE)}).json()[
+            "document_reference_id"]
+        r = client.post(f"/v1/photos/{before_id}/after", files={"file": ("a.jpg", AFTER)})
+        assert r.status_code == 409
+        assert client.get("/v1/photos/123/leftovers").status_code == 404
+
+
+def test_model_failure_is_recorded(fake, monkeypatch):
+    def boom(*a, **kw):
+        raise RuntimeError("quota exhausted")
+
+    with TestClient(main.app) as client:
+        before_id = client.post("/v1/patients/p1/photos", files={"file": ("b.jpg", BEFORE)}).json()[
+            "document_reference_id"]
+        monkeypatch.setattr(fake.model, "ask", boom)
+        after_id = client.post(f"/v1/photos/{before_id}/after", files={"file": ("a.jpg", AFTER)}).json()[
+            "document_reference_id"]
+        s = client.get(f"/v1/photos/{after_id}/leftovers").json()
+    assert s["status"] == "failed" and "quota" in s["error"]
+
+
+def test_task_view_parses_result():
+    task = {"id": "t", "status": "completed", "lastModified": "x",
+            "output": [{"type": {"text": "leftovers"}, "valueString": json.dumps({"items": []})}]}
+    assert leftovers.task_view(task) == {"status": "completed", "task_id": "t", "updated_at": "x",
+                                         "result": {"items": []}}

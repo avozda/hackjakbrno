@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from app.tray import fhir_store, menu
-from app.tray.tag_reader import TagReading, read_tag
+from app.tray.tag_reader import FALLBACK_NOTES, TagReading, read_tag
 
 
 _dates: tuple[str, ...] = ()
@@ -50,7 +50,7 @@ def identify_tray(image_bytes: bytes, patient_id: str | None = None, persist: bo
     """
     tag = read_tag(image_bytes, backend=backend, known_dates=list(_menu_dates()),
                    meal_candidates=menu.meal_candidates)
-    match = TrayMatch(tag=tag, patient_id=patient_id, warnings=list(tag.errors) + list(tag.notes))
+    match = TrayMatch(tag=tag, patient_id=patient_id, warnings=list(tag.errors) + [n for n in tag.notes if n not in FALLBACK_NOTES])
     if not tag.valid:
         match.warnings.append("tag not read reliably; needs manual confirmation")
         return match

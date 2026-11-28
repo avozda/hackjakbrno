@@ -117,3 +117,113 @@ export async function waitForTray(
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
 }
+
+// --- After-meal photo -> leftovers (app/api/leftovers.py) ------------------------------------
+
+export type LeftoverItem = {
+  index: number;
+  name: string;
+  meal: string | null;
+  kind: 'soup' | 'countable' | 'bread' | 'loose';
+  fraction_left: number; // 0 = all eaten, 1 = untouched
+  confidence: 'high' | 'medium' | 'low' | 'confirmed';
+  note: string;
+  energy_kj: number; // eaten amounts
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+};
+
+type Nutrients = { energy_kj: number; energy_kcal: number; protein_g: number; carbs_g: number; fat_g: number };
+
+export type LeftoverResult = {
+  items: LeftoverItem[];
+  intake: { eaten: Nutrients; served: Nutrients; percent_eaten: { energy: number | null; protein: number | null } };
+  needs_confirmation: boolean;
+  confirmed?: boolean;
+  warnings: string[];
+  model: string;
+  fhir?: { observation: string };
+};
+
+export type LeftoverStatus = {
+  status: 'requested' | 'in-progress' | 'completed' | 'failed';
+  task_id: string | null;
+  updated_at: string | null;
+  result: LeftoverResult | null;
+  error: string | null;
+};
+
+export type OpenTray = { before_document_reference_id: string | null; tray: TrayStatus | null };
+
+export type AfterPhoto = {
+  patient_id: string;
+  before_document_reference_id: string;
+  document_reference_id: string;
+  leftovers: LeftoverStatus;
+};
+
+export type IntakeSummary = {
+  days: { date: string; meals: number; energy_kj: number; protein_g: number }[];
+  recent_meals: { at: string; energy_percent: number | null; protein_percent: number | null; status: string }[];
+  low_intake: boolean;
+  rule: string;
+};
+
+export function photoImageUrl(documentReferenceId: string): string {
+  return url(`/v1/photos/${encodeURIComponent(documentReferenceId)}/image`);
+}
+
+export async function getOpenTray(patientId: string): Promise<OpenTray> {
+  const res = await fetch(url(`/v1/patients/${encodeURIComponent(patientId)}/open-tray`), {
+    headers: { Accept: 'application/json' },
+  });
+  return parse<OpenTray>(res, 'Open tray lookup');
+}
+
+export async function uploadAfterPhoto(beforeDocumentReferenceId: string, photo: PhotoFile): Promise<AfterPhoto> {
+  const form = new FormData();
+  form.append('file', new File(photo.uri));
+  const res = await fetch(url(`/v1/photos/${encodeURIComponent(beforeDocumentReferenceId)}/after`), {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+    body: form,
+  });
+  return parse<AfterPhoto>(res, 'After photo upload');
+}
+
+export async function getLeftovers(afterDocumentReferenceId: string): Promise<LeftoverStatus> {
+  const res = await fetch(url(`/v1/photos/${encodeURIComponent(afterDocumentReferenceId)}/leftovers`), {
+    headers: { Accept: 'application/json' },
+  });
+  return parse<LeftoverStatus>(res, 'Leftovers status');
+}
+
+export async function waitForLeftovers(
+  afterDocumentReferenceId: string,
+  { intervalMs = 2000, timeoutMs = 4 * 60 * 1000 } = {},
+): Promise<LeftoverStatus> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const status = await getLeftovers(afterDocumentReferenceId);
+    if (status.status === 'completed' || status.status === 'failed') return status;
+    if (Date.now() > deadline) throw new Error('Leftover estimate is taking too long, try again later');
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
+}
+
+export async function confirmLeftovers(afterDocumentReferenceId: string, fractionsLeft: number[]): Promise<LeftoverStatus> {
+  const res = await fetch(url(`/v1/photos/${encodeURIComponent(afterDocumentReferenceId)}/leftovers`), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ fractions_left: fractionsLeft }),
+  });
+  return parse<LeftoverStatus>(res, 'Confirm leftovers');
+}
+
+export async function getIntake(patientId: string): Promise<IntakeSummary> {
+  const res = await fetch(url(`/v1/patients/${encodeURIComponent(patientId)}/intake`), {
+    headers: { Accept: 'application/json' },
+  });
+  return parse<IntakeSummary>(res, 'Intake summary');
+}

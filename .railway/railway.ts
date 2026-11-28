@@ -54,6 +54,8 @@ export default defineRailway(() => {
       TAG_MODEL_URL: preserve(), // https://<workspace>--tag-model-serve.modal.run/v1
       TAG_MODEL: "Qwen/Qwen3-VL-2B-Instruct",
       TAG_MODEL_API_KEY: preserve(), // = VLLM_API_KEY in the Modal secret "tag-model"
+      GOOGLE_API_KEY: preserve(), // leftover estimation (Gemini); set with `railway variables`
+      LEFTOVER_MODEL: preserve(), // optional; defaults to CHAT_MODEL
     },
   });
 

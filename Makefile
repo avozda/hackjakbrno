@@ -3,7 +3,7 @@ IAD    := submodules/iris-agentic-dev
 PY     := .venv/bin/python
 
 .PHONY: help setup submodules venv env tools check-llm iris-up iris-down iris-reset iris-shell jupyter data update mobile-install mobile wristband \
-        kitchen ollama-model eval-tags api api-image iris-image modal-deploy test
+        kitchen ollama-model eval-tags synthetic-afters review-afters eval-leftovers api api-image iris-image modal-deploy test
 
 help:            ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -67,6 +67,15 @@ ollama-model:    ## Pull the local vision model used to read tray tags (needs `b
 
 eval-tags:       ## Evaluate tray-tag reading on the 14 kitchen photos (TAG_MODEL / TAG_MODEL_URL from .env; results in eval_results/)
 	$(PY) -m app.scripts.eval_tray_tags --persist
+
+synthetic-afters: ## Make "after the meal" test photos from the 14 kitchen photos (Gemini image model; resumable)
+	$(PY) -m app.scripts.make_synthetic_afters $(ARGS)
+
+review-afters:   ## Write data/leftovers/review.html to check/correct the synthetic labels
+	$(PY) -m app.scripts.review_afters
+
+eval-leftovers:  ## Evaluate leftover estimation on data/leftovers/labels.csv (LEFTOVER_MODEL; ARGS=--samples 3 ...)
+	$(PY) -m app.scripts.eval_leftovers $(ARGS)
 
 api:             ## Run the api on 0.0.0.0:8000 with reload (needs IRIS: make iris-up kitchen; tag model: local Ollama by default)
 	$(PY) -m uvicorn app.api.main:app --reload --host 0.0.0.0 --port 8000

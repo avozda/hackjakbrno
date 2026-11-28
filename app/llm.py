@@ -31,6 +31,26 @@ def chat_model(model: str | None = None, **kwargs) -> ChatGoogleGenerativeAI:
     return ChatGoogleGenerativeAI(model=model or config.CHAT_MODEL, google_api_key=_require_key(), **kwargs)
 
 
+PROVIDERS = ("google_genai", "openai", "anthropic", "ollama")
+
+
+def vision_model(spec: str | None = None, **kwargs):
+    """Chat model for image tasks. `spec` is a Gemini model name, or "<provider>:<model>"
+    (openai, anthropic, ollama, google_genai) for another LangChain provider."""
+    spec = spec or config.LEFTOVER_MODEL
+    provider, _, name = spec.partition(":")
+    if name and provider in PROVIDERS and provider != "google_genai":
+        from langchain.chat_models import init_chat_model
+
+        return init_chat_model(name, model_provider=provider, **kwargs)
+    return chat_model(name if provider == "google_genai" and name else spec, **kwargs)
+
+
+def invoke_with_retry(runnable, *args, **kwargs):
+    """runnable.invoke(...) that waits out short Gemini rate limits (429 bursts); daily quotas fail at once."""
+    return _with_rate_limit_retry(runnable.invoke, *args, attempts=3, **kwargs)
+
+
 @lru_cache(maxsize=1)
 def embeddings() -> GoogleGenerativeAIEmbeddings:
     return GoogleGenerativeAIEmbeddings(
