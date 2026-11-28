@@ -7,7 +7,7 @@ import { resolvePatient } from '../api';
 import { runBack } from '../backGesture';
 import { capturePlatePhoto } from '../photo';
 import { getLang, setLang } from '../i18n';
-import { saveIntroSeen, saveRole } from '../storage';
+import { loadPairedPatient, loadRecentPatients, loadRole, saveIntroSeen, saveRole } from '../storage';
 import { debugHooks } from './debug/hooks';
 import { FIXTURES } from './fixtures';
 
@@ -21,10 +21,11 @@ import { FIXTURES } from './fixtures';
 //   {"action":"role","name":"nurse"}          switch the view (nurse / patient), skip language + intro, remount
 //   {"action":"openPatient","name":"<code>"}   nurse view: open the patient with this wristband code
 //   {"action":"camera"}                       open the tray camera (with the first-photo guide if not seen yet)
+//   {"action":"state"}                        what this phone has stored (role, paired patient, recent list) as .dev-shots/state.jpg (JSON)
 //   {"action":"back"}                         what the edge swipe / Android back does (src/backGesture.tsx)
 // Nothing here runs in a production build (App.tsx only mounts it when __DEV__).
 type Command = {
-  action?: 'shot' | 'gallery' | 'reload' | 'show' | 'hide' | 'tour' | 'role' | 'openPatient' | 'back' | 'camera';
+  action?: 'shot' | 'gallery' | 'reload' | 'show' | 'hide' | 'tour' | 'role' | 'openPatient' | 'back' | 'camera' | 'state';
   name?: string;
   only?: string[];
 };
@@ -72,6 +73,11 @@ export function DevBridge({ children }: { children: ReactNode }) {
         debugHooks.openPatient?.(await resolvePatient(command.name));
       } else if (command.action === 'camera') {
         capturePlatePhoto({ source: 'camera', title: 'Dev' }).catch(() => undefined); // resolves when it closes
+      } else if (command.action === 'state') {
+        const state = { role: await loadRole(), paired: await loadPairedPatient(), recent: await loadRecentPatients() };
+        const ascii = JSON.stringify(state).replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+        const data = btoa(ascii);
+        await fetch(`${base}/__dev/shot`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'state', data }) });
       } else if (command.action === 'back') {
         runBack();
       } else if (command.action === 'reload') {
