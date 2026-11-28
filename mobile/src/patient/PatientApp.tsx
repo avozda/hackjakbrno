@@ -9,7 +9,7 @@ import { capturePlatePhoto, type CapturedPhoto } from '../photo';
 import { ScanScreen } from '../ScanScreen';
 import { loadPairedPatient, savePairedPatient } from '../storage';
 import { friendlyError } from '../text';
-import { PatientHomeView, PatientResultView } from './views';
+import { PatientHomeView, PatientProfileView, PatientResultView } from './views';
 
 // Patient view: pair the wristband once (kept on the phone), then everything happens on the
 // home page: photo before the meal -> step 1 ticked -> photo after the meal -> result screen.
@@ -19,6 +19,7 @@ type Step =
   | { name: 'loading' }
   | { name: 'pair' }
   | { name: 'home' }
+  | { name: 'profile' }
   | { name: 'result'; beforeId: string; photo: CapturedPhoto; status: 'sending' | 'sent' | 'failed'; message?: string };
 
 type Waiting = { beforeId: string; meal: string | null };
@@ -122,10 +123,21 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
     return (
       <ScanScreen
         title="Propojte svůj náramek"
-        hint="Jen poprvé. Kód se uloží v telefonu."
+        hint="Kód se uloží v telefonu na 7 dní."
         onPatient={paired}
         onCancel={patient ? () => setStep({ name: 'home' }) : undefined}
         exit={patient ? undefined : { label: 'Přepnout zobrazení', onPress: onSwitchRole }}
+      />
+    );
+  }
+
+  if (step.name === 'profile') {
+    return (
+      <PatientProfileView
+        patient={patient}
+        onBack={() => setStep({ name: 'home' })}
+        onScanAnother={() => setStep({ name: 'pair' })}
+        onSwitchRole={onSwitchRole}
       />
     );
   }
@@ -153,8 +165,7 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       refreshing={data.refreshing}
       onRefresh={data.reload}
       onPhoto={waiting ? () => takeAfter(waiting.beforeId) : takeBefore}
-      onChangeWristband={() => setStep({ name: 'pair' })}
-      onSwitchRole={onSwitchRole}
+      onProfile={() => setStep({ name: 'profile' })}
     />
   );
 }

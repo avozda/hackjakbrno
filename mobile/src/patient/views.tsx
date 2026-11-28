@@ -21,14 +21,13 @@ type HomeProps = {
   refreshing?: boolean;
   onRefresh?: () => void;
   onPhoto: () => void; // before photo, or the after photo when a meal is waiting
-  onChangeWristband: () => void;
-  onSwitchRole: () => void;
+  onProfile: () => void;
 };
 
-export function PatientHomeView({ patient, waiting, meals, busy, error, refreshing, onRefresh, onPhoto, onChangeWristband, onSwitchRole }: HomeProps) {
+export function PatientHomeView({ patient, waiting, meals, busy, error, refreshing, onRefresh, onPhoto, onProfile }: HomeProps) {
   const mealName = waiting?.meal ? MEALS[waiting.meal] ?? null : null;
   const patientButton = (
-    <Button variant="secondary" size="md" onPress={onChangeWristband} accessibilityLabel={`Pacient ${shortCode(patient.code)}, změnit náramek`}>
+    <Button variant="secondary" size="md" onPress={onProfile} accessibilityLabel={`Pacient ${shortCode(patient.code)}, profil`}>
       <Avatar size="sm" alt="">
         <Avatar.Fallback />
       </Avatar>
@@ -42,15 +41,10 @@ export function PatientHomeView({ patient, waiting, meals, busy, error, refreshi
         refreshing={refreshing}
         onRefresh={onRefresh}
         footer={
-          <>
-            <Button size="lg" isDisabled={!!busy} onPress={onPhoto}>
-              {busy ? <Spinner color="#ffffff" /> : <Icon name="camera" tone="accent-foreground" />}
-              <Button.Label>{busy ?? (waiting ? 'Vyfotit po jídle' : 'Vyfotit jídlo')}</Button.Label>
-            </Button>
-            <Button variant="ghost" size="sm" onPress={onSwitchRole}>
-              Přepnout zobrazení
-            </Button>
-          </>
+          <Button size="lg" isDisabled={!!busy} onPress={onPhoto}>
+            {busy ? <Spinner color="#ffffff" /> : <Icon name="camera" tone="accent-foreground" />}
+            <Button.Label>{busy ?? (waiting ? 'Vyfotit po jídle' : 'Vyfotit jídlo')}</Button.Label>
+          </Button>
         }
       >
         <View className="gap-1">
@@ -86,6 +80,44 @@ export function PatientHomeView({ patient, waiting, meals, busy, error, refreshi
             </ListGroup>
           )}
         </View>
+      </Page>
+    </View>
+  );
+}
+
+type ProfileProps = { patient: Patient; onBack: () => void; onScanAnother: () => void; onSwitchRole: () => void };
+
+// Who the photos are sent as, and the way to pair a different wristband.
+export function PatientProfileView({ patient, onBack, onScanAnother, onSwitchRole }: ProfileProps) {
+  return (
+    <View className="flex-1 bg-background">
+      <TopBar onBack={onBack} title="Můj profil" />
+      <Page
+        footer={
+          <>
+            <Button variant="secondary" onPress={onScanAnother}>
+              <Icon name="qr" />
+              <Button.Label>Naskenovat jiný náramek</Button.Label>
+            </Button>
+            <Button variant="ghost" size="sm" onPress={onSwitchRole}>
+              Přepnout zobrazení
+            </Button>
+          </>
+        }
+      >
+        <Card>
+          <Card.Body className="items-center gap-2 py-2">
+            <Avatar size="lg" alt="Pacient">
+              <Avatar.Fallback />
+            </Avatar>
+            <Typography type="h4" weight="bold">
+              Pacient {shortCode(patient.code)}
+            </Typography>
+            <Typography color="muted" align="center">
+              Náramek je uložený v telefonu na 7 dní.
+            </Typography>
+          </Card.Body>
+        </Card>
       </Page>
     </View>
   );

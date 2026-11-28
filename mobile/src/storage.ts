@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Patient } from './api';
 
 // Kept on the phone: which view the app opens in, and (patient view) the paired wristband, so a
-// patient scans their wristband once and every later meal goes straight to the photos.
+// patient scans their wristband once a week and every meal in between goes straight to the photos.
 export type Role = 'nurse' | 'patient';
 
 const ROLE_KEY = 'porce.role';
@@ -19,19 +19,33 @@ export async function saveRole(role: Role | null): Promise<void> {
   else await AsyncStorage.removeItem(ROLE_KEY);
 }
 
+// The pairing lasts a week (about one hospital stay); after that the patient scans again, so a
+// phone that changes hands does not keep sending photos under the previous patient.
+const PAIRING_DAYS = 7;
+
 export async function loadPairedPatient(): Promise<Patient | null> {
   const value = await AsyncStorage.getItem(PATIENT_KEY);
   if (!value) return null;
   try {
-    const parsed = JSON.parse(value) as Patient;
-    return parsed.patient_id && parsed.code ? parsed : null;
+    const parsed = JSON.parse(value) as Patient & { paired_at?: number };
+    if (!parsed.patient_id || !parsed.code) return null;
+    const patient = { patient_id: parsed.patient_id, code: parsed.code };
+    if (!parsed.paired_at) {
+      await savePairedPatient(patient); // saved before pairings had a date: the week starts now
+      return patient;
+    }
+    if (Date.now() - parsed.paired_at > PAIRING_DAYS * 24 * 60 * 60 * 1000) {
+      await savePairedPatient(null);
+      return null;
+    }
+    return patient;
   } catch {
     return null;
   }
 }
 
 export async function savePairedPatient(patient: Patient | null): Promise<void> {
-  if (patient) await AsyncStorage.setItem(PATIENT_KEY, JSON.stringify(patient));
+  if (patient) await AsyncStorage.setItem(PATIENT_KEY, JSON.stringify({ ...patient, paired_at: Date.now() }));
   else await AsyncStorage.removeItem(PATIENT_KEY);
 }
 
