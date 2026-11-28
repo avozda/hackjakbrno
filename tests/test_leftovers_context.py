@@ -171,7 +171,7 @@ def test_v2_overall_check_without_context_weighs_by_the_portion_in_the_name(monk
 def test_v2_overall_check_runs_on_context_grams_where_the_name_has_no_portion():
     recipes = [*RECIPES[:3], Recipe("Ob", "*jablko", 218, 0.3, 13.8, 0.2)]  # fruit: no portion in the name
     r = run(NewBackend([v2_reply([0.0, 0.0, 0.0, 0.0], overall=0.95)]), recipes, LEFTOVER_PROMPT="v2")
-    assert r.items[3]["portion"] is None  # the nurse-facing portion stays as it was
+    assert r.items[3]["portion"] == {"amount": 99.0, "unit": "g"}  # filled from kitchen context grams
     assert r.needs_confirmation
     assert "overall estimate 0.95 disagrees with the portion-weighted item mean 0.00" in r.warnings
 
