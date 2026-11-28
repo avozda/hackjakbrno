@@ -6,12 +6,15 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { EdgeSwipeBack } from './src/backGesture';
 import { DevBridge } from './src/dev/DevBridge';
 import { DebugMenu } from './src/dev/debug/DebugMenu';
 import { useDebugHook } from './src/dev/debug/hooks';
 import { NurseApp } from './src/nurse/NurseApp';
 import { PatientApp } from './src/patient/PatientApp';
+import { loadLang, useLang } from './src/i18n';
 import { IntroScreen } from './src/IntroScreen';
+import { LanguageScreen } from './src/LanguagePicker';
 import { MascotLoading } from './src/Mascot';
 import { RoleScreen } from './src/RoleScreen';
 import { loadIntroSeen, loadRole, saveIntroSeen, saveRole, type Role } from './src/storage';
@@ -22,6 +25,8 @@ import { TrayCameraHost } from './src/TrayCameraModal';
 export default function App() {
   const [role, setRole] = useState<Role | null | undefined>(undefined);
   const [introSeen, setIntroSeen] = useState<boolean | undefined>(undefined);
+  const [langChosen, setLangChosen] = useState<boolean | undefined>(undefined);
+  useLang(); // a language change re-renders the whole tree with the new texts
   const [epoch, setEpoch] = useState(0); // bumped by the debug menu: re-read storage, remount the views
   useDebugHook('restart', () => {
     setRole(undefined);
@@ -30,7 +35,8 @@ export default function App() {
 
   useEffect(() => {
     // Both values arrive together, so neither the intro nor the role screen flashes.
-    Promise.all([loadRole().catch(() => null), loadIntroSeen().catch(() => false)]).then(([r, seen]) => {
+    Promise.all([loadRole().catch(() => null), loadIntroSeen().catch(() => false), loadLang()]).then(([r, seen, lang]) => {
+      setLangChosen(lang !== null);
       setRole(r);
       setIntroSeen(seen || r !== null); // phones that already picked a role skip the intro
     });
@@ -51,19 +57,23 @@ export default function App() {
       <SafeAreaProvider>
         <HeroUINativeProvider>
           {/* DevBridge: development-only screenshot bridge to the PC (src/dev). */}
-          <Shell key={epoch}>
-            {role === undefined || introSeen === undefined ? (
-              <MascotLoading />
-            ) : role === 'nurse' ? (
-              <NurseApp onSwitchRole={() => choose(null)} />
-            ) : role === 'patient' ? (
-              <PatientApp onSwitchRole={() => choose(null)} />
-            ) : !introSeen ? (
-              <IntroScreen onDone={finishIntro} />
-            ) : (
-              <RoleScreen onChoose={choose} />
-            )}
-          </Shell>
+          <EdgeSwipeBack>
+            <Shell key={epoch}>
+              {role === undefined || introSeen === undefined || langChosen === undefined ? (
+                <MascotLoading />
+              ) : !langChosen ? (
+                <LanguageScreen onDone={() => setLangChosen(true)} />
+              ) : role === 'nurse' ? (
+                <NurseApp onSwitchRole={() => choose(null)} />
+              ) : role === 'patient' ? (
+                <PatientApp onSwitchRole={() => choose(null)} />
+              ) : !introSeen ? (
+                <IntroScreen onDone={finishIntro} />
+              ) : (
+                <RoleScreen onChoose={choose} />
+              )}
+            </Shell>
+          </EdgeSwipeBack>
           <TrayCameraHost />
           <DebugMenu />
           <StatusBar style="auto" />

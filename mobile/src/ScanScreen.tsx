@@ -2,9 +2,10 @@ import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'ex
 import * as Haptics from 'expo-haptics';
 import { Button, Card, Spinner, Typography } from 'heroui-native';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Image, Linking, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { t } from './i18n';
 import { isWristbandCode, resolvePatient, type Patient } from './api';
 import { Notice, Page, TopBar } from './layout';
 import { Mascot } from './Mascot';
@@ -16,14 +17,20 @@ type Props = {
   onPatient: (patient: Patient) => void;
   onCancel?: () => void; // back to where the scan was started from
   exit?: { label: string; onPress: () => void }; // way out when the scan is the first screen
+  // Patient pairing: the scan card also shows where the wristband is and what it's for.
+  intro?: { text: string; image: number; imageLabel: string };
 };
 
 // Wristband QR scanner: resolves the code to a FHIR Patient (created on first scan).
-export function ScanScreen({ title, hint, onPatient, onCancel, exit }: Props) {
+export function ScanScreen({ title, hint, onPatient, onCancel, exit, intro }: Props) {
   const [permission, requestPermission] = useCameraPermissions();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  // The card must leave the scan frame free: smaller picture on small phones, frame shrinks too.
+  const pictureWidth = Math.round(Math.min(140, width * 0.3));
+  const frame = Math.round(Math.min(224, width * 0.6, height * 0.28));
   // onBarcodeScanned fires many times per second while a code is in view.
   const handling = useRef(false);
 
@@ -38,7 +45,7 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit }: Props) {
     if (handling.current) return;
     const code = data.trim();
     if (!isWristbandCode(code)) {
-      setError('Tohle není náramek pacienta.');
+      setError(t('scan.notWristband'));
       return;
     }
     handling.current = true;
@@ -60,7 +67,7 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit }: Props) {
     <>
       {onCancel && (
         <Button variant="ghost" onPress={onCancel}>
-          Zpět
+          {t('common.back')}
         </Button>
       )}
       {exit && (
@@ -82,11 +89,11 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit }: Props) {
             <Mascot mood="photo" size={120} />
           </View>
           <Typography.Heading type="h3">{title}</Typography.Heading>
-          <Typography color="muted">Ke skenování je potřeba fotoaparát.</Typography>
+          <Typography color="muted">{t('scan.needCamera')}</Typography>
           {permission.canAskAgain ? (
-            <Button onPress={requestPermission}>Povolit fotoaparát</Button>
+            <Button onPress={requestPermission}>{t('common.allowCamera')}</Button>
           ) : (
-            <Button onPress={() => Linking.openSettings()}>Otevřít nastavení</Button>
+            <Button onPress={() => Linking.openSettings()}>{t('common.openSettings')}</Button>
           )}
         </Page>
       </View>
@@ -102,9 +109,9 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit }: Props) {
         onBarcodeScanned={busy ? undefined : onScanned}
       />
       <View className="flex-1 items-center justify-center">
-        <View className="size-56 rounded-3xl border-2 border-white" />
+        <View className="rounded-3xl border-2 border-white" style={{ width: frame, height: frame }} />
       </View>
-      <View className="px-4" style={{ paddingBottom: insets.bottom + 16 }}>
+      <View className="w-full max-w-xl self-center px-4" style={{ paddingBottom: insets.bottom + 16 }}>
         <Card>
           <Card.Body className="gap-3">
             <View className="flex-row items-center gap-3">
@@ -114,6 +121,20 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit }: Props) {
                 {hint && <Card.Description>{hint}</Card.Description>}
               </View>
             </View>
+            {intro && !busy && (
+              <View className="flex-row items-center gap-3">
+                <Image
+                  source={intro.image}
+                  accessible
+                  accessibilityLabel={intro.imageLabel}
+                  resizeMode="cover"
+                  style={{ width: pictureWidth, height: Math.round(pictureWidth * 0.75), borderRadius: 16 }}
+                />
+                <Typography type="body-sm" color="muted" className="flex-1">
+                  {intro.text}
+                </Typography>
+              </View>
+            )}
             {busy && <Spinner />}
             {error && <Notice status="danger">{error}</Notice>}
           </Card.Body>

@@ -2,27 +2,29 @@ import { Button, Card, ListGroup, Typography } from 'heroui-native';
 import { View } from 'react-native';
 
 import type { Patient } from '../api';
+import { t } from '../i18n';
+import { LanguagePicker } from '../LanguagePicker';
 import { Icon } from '../icons';
 import { Page, TopBar } from '../layout';
 import { Mascot } from '../Mascot';
 import { shortCode } from '../storage';
-import { LOW_RULE } from './intake';
+import { lowRule } from './intake';
 
 type Props = { patient: Patient; onBack: () => void; onScanAnother: () => void; onSwitchRole: () => void };
 
 export function PatientInfo({ patient, onBack, onScanAnother, onSwitchRole }: Props) {
   return (
     <View className="flex-1 bg-background">
-      <TopBar onBack={onBack} title={`Pacient ${shortCode(patient.code)}`} />
+      <TopBar onBack={onBack} title={t('common.patient', { code: shortCode(patient.code) })} />
       <Page
         footer={
           <>
             <Button variant="secondary" onPress={onScanAnother}>
               <Icon name="qr" />
-              <Button.Label>Naskenovat jiný náramek</Button.Label>
+              <Button.Label>{t('common.scanAnother')}</Button.Label>
             </Button>
             <Button variant="ghost" size="sm" onPress={onSwitchRole}>
-              Přepnout zobrazení
+              {t('common.switchView')}
             </Button>
           </>
         }
@@ -31,7 +33,7 @@ export function PatientInfo({ patient, onBack, onScanAnother, onSwitchRole }: Pr
           <Card.Body className="items-center gap-2 py-2">
             <Mascot size={96} />
             <Typography type="h4" weight="bold">
-              Pacient {shortCode(patient.code)}
+              {t('common.patient', { code: shortCode(patient.code) })}
             </Typography>
             <Typography type="code" className="self-center">{patient.code}</Typography>
           </Card.Body>
@@ -39,11 +41,12 @@ export function PatientInfo({ patient, onBack, onScanAnother, onSwitchRole }: Pr
         <ListGroup>
           <ListGroup.Item disabled>
             <ListGroup.ItemContent>
-              <ListGroup.ItemTitle>Kdy upozorníme</ListGroup.ItemTitle>
-              <ListGroup.ItemDescription>{LOW_RULE}</ListGroup.ItemDescription>
+              <ListGroup.ItemTitle>{t('nurse.alertWhen')}</ListGroup.ItemTitle>
+              <ListGroup.ItemDescription>{lowRule()}</ListGroup.ItemDescription>
             </ListGroup.ItemContent>
           </ListGroup.Item>
         </ListGroup>
+        <LanguagePicker />
       </Page>
     </View>
   );

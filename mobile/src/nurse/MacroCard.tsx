@@ -2,16 +2,17 @@ import { Card, Typography } from 'heroui-native';
 import { View } from 'react-native';
 
 import type { LeftoverResult } from '../api';
+import { t, type StringKey } from '../i18n';
 import { Mascot } from '../Mascot';
 import { LOW_PERCENT } from './intake';
 
 type Intake = LeftoverResult['intake'];
 
-const ROWS: { label: string; key: 'energy_kcal' | 'protein_g' | 'carbs_g' | 'fat_g'; unit: string }[] = [
-  { label: 'Energie', key: 'energy_kcal', unit: 'kcal' },
-  { label: 'Bílkoviny', key: 'protein_g', unit: 'g' },
-  { label: 'Sacharidy', key: 'carbs_g', unit: 'g' },
-  { label: 'Tuky', key: 'fat_g', unit: 'g' },
+const ROWS: { label: StringKey; key: 'energy_kcal' | 'protein_g' | 'carbs_g' | 'fat_g'; unit: string }[] = [
+  { label: 'macro.energy', key: 'energy_kcal', unit: 'kcal' },
+  { label: 'macro.protein', key: 'protein_g', unit: 'g' },
+  { label: 'macro.carbs', key: 'carbs_g', unit: 'g' },
+  { label: 'macro.fat', key: 'fat_g', unit: 'g' },
 ];
 
 // Eaten vs served for energy and the three macronutrients of one meal.
@@ -23,8 +24,8 @@ export function MacroCard({ intake }: { intake: Intake }) {
       <Card.Body className="gap-3">
         <View className="flex-row items-center gap-3">
           <View className="flex-1">
-            <Card.Title>Živiny</Card.Title>
-            <Card.Description>Snědeno z podané porce</Card.Description>
+            <Card.Title>{t('macro.title')}</Card.Title>
+            <Card.Description>{t('macro.desc')}</Card.Description>
           </View>
           {energy != null && (
             <Mascot mood={energy * 100 <= LOW_PERCENT ? 'worried' : 'happy'} fraction={Math.min(energy, 1)} size={72} />
@@ -37,14 +38,14 @@ export function MacroCard({ intake }: { intake: Intake }) {
           return (
             <View key={row.key} className="gap-1.5">
               <View className="flex-row items-baseline justify-between gap-2">
-                <Typography weight="semibold">{row.label}</Typography>
+                <Typography weight="semibold">{t(row.label)}</Typography>
                 <Typography>
                   <Typography weight="bold">
                     {Math.round(eaten)} {row.unit}
                   </Typography>
                   <Typography color="muted">
                     {' '}
-                    z {Math.round(served)} {row.unit}
+                    {t('common.of', { amount: Math.round(served), unit: row.unit })}
                     {percent == null ? '' : ` · ${percent} %`}
                   </Typography>
                 </Typography>

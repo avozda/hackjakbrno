@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { getIntake, getOpenTray, type IntakeMeal, type IntakeSummary, type OpenTray } from '../api';
+import { locale, t } from '../i18n';
 import { friendlyError } from '../text';
 
 export const KJ_PER_KCAL = 4.184;
 export const LOW_PERCENT = 50; // a meal at or under this share of the served energy is flagged
 // Server rule (app/api/leftovers.py): 2 of the last 3 meals at or under LOW_PERCENT.
-export const LOW_RULE = `Pod ${LOW_PERCENT} % u 2 ze 3 posledních jídel`;
+export const lowRule = () => t('nurse.lowRule', { percent: LOW_PERCENT });
 
 // Newest first; older servers only send the last 3.
 export const mealsNewestFirst = (intake: IntakeSummary | null): IntakeMeal[] => intake?.meals ?? intake?.recent_meals ?? [];
@@ -63,9 +64,21 @@ export function usePatientData(patientId: string | null): PatientData {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-const dayFormat = new Intl.DateTimeFormat('cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric' });
-const timeFormat = new Intl.DateTimeFormat('cs-CZ', { hour: '2-digit', minute: '2-digit' });
+// Formats follow the app's language; built once per language.
+const formats = new Map<string, Intl.DateTimeFormat>();
+function format(kind: 'day' | 'time' | 'weekday'): Intl.DateTimeFormat {
+  const id = `${locale()}/${kind}`;
+  let f = formats.get(id);
+  if (!f) {
+    const options: Intl.DateTimeFormatOptions =
+      kind === 'day' ? { weekday: 'short', day: 'numeric', month: 'numeric' } : kind === 'time' ? { hour: '2-digit', minute: '2-digit' } : { weekday: 'short' };
+    f = new Intl.DateTimeFormat(locale(), options);
+    formats.set(id, f);
+  }
+  return f;
+}
 
-export const formatDay = (iso: string) => dayFormat.format(new Date(iso));
-export const formatTime = (iso: string) => timeFormat.format(new Date(iso));
+export const formatDay = (iso: string) => format('day').format(new Date(iso));
+export const formatTime = (iso: string) => format('time').format(new Date(iso));
+export const formatWeekday = (iso: string) => format('weekday').format(new Date(iso));
 export const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();

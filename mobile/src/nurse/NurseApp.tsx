@@ -1,21 +1,24 @@
 import { Button, Spinner, Typography } from 'heroui-native';
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Alert as NativeAlert, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { IntakeMeal, Patient } from '../api';
+import { discardAfterPhoto, getTrayStatus, photoImageUrl, type IntakeMeal, type Patient } from '../api';
 import { useDebugHook } from '../dev/debug/hooks';
+import { t } from '../i18n';
 import { Icon } from '../icons';
 import { TopBar } from '../layout';
+import { capturePlatePhoto } from '../photo';
 import { ScanScreen } from '../ScanScreen';
-import { addRecentPatient, loadRecentPatients, shortCode } from '../storage';
+import { addRecentPatient, loadNurseScanned, loadRecentPatients, saveNurseScanned, shortCode, type RecentPatient } from '../storage';
+import { friendlyError } from '../text';
 import { formatDay, usePatientData, type PatientData } from './intake';
 import { MealsTab } from './MealsTab';
 import { OverviewTab } from './OverviewTab';
 import { PatientInfo } from './PatientInfo';
 import { RecentPatients } from './RecentPatients';
-import { ReviewScreen, type ReviewTarget } from './ReviewScreen';
-import { captureForPatient, MEALS, TrayFlow, type TrayStart } from './TrayFlow';
+import { ReviewScreen, type Retake, type ReviewTarget } from './ReviewScreen';
+import { captureForPatient, mealName, TrayFlow, type TrayStart } from './TrayFlow';
 
 // Nurse view, one patient at a time (scan their wristband): Přehled · ( + ) · Jídla.
 // + takes a tray photo; the header button opens the patient page. Scanned patients stay in a list
@@ -24,7 +27,7 @@ export type Screen = 'overview' | 'meals' | 'patient';
 
 export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   const [patient, setPatient] = useState<Patient | null>(null);
-  const [recent, setRecent] = useState<Patient[] | null>(null); // null while loading
+  const [recent, setRecent] = useState<RecentPatient[] | null>(null); // null while loading
   const [scanning, setScanning] = useState(false);
   useEffect(() => {
     loadRecentPatients()
@@ -33,6 +36,13 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   }, []);
   const [screen, setScreen] = useState<Screen>('overview');
   const [start, setStart] = useState<TrayStart | null>(null);
+  const [flow, setFlow] = useState(0); // bumped per new photo, so a TrayFlow already on screen starts over
+  const [scannedBefore, setScannedBefore] = useState<boolean | null>(null); // null while loading
+  useEffect(() => {
+    loadNurseScanned()
+      .then(setScannedBefore)
+      .catch(() => setScannedBefore(true));
+  }, []);
   const [capturing, setCapturing] = useState(false);
   const [review, setReview] = useState<ReviewTarget | null>(null);
   // Loaded once for both tabs; reloaded after every flow and on pull to refresh.
@@ -48,12 +58,47 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       .catch(() => undefined);
   }
 
+  // Wrong tray in a review. 'after': photograph it again first, then drop the old estimate.
+  // 'discard': the before photo was the wrong meal (it can't be retaken after eating): drop both.
+  const retake: Retake = async (which, beforeId, afterId) => {
+    try {
+      if (which === 'discard') {
+        const sure = await new Promise<boolean>((resolve) =>
+          NativeAlert.alert(t('review.discardMeal'), t('review.discardMealText'), [
+            { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
+            { text: t('review.discardMeal'), style: 'destructive', onPress: () => resolve(true) },
+          ]),
+        );
+        if (!sure) return;
+        await discardAfterPhoto(afterId, 'before');
+        setReview(null);
+        setStart(null);
+        setScreen('meals');
+        data.reload();
+        return;
+      }
+      const tray = (await getTrayStatus(beforeId)).result;
+      if (!tray) throw new Error(t('review.unavailable'));
+      const photo = await capturePlatePhoto({ ghostUri: photoImageUrl(beforeId), title: t('common.photoAfter') });
+      if (!photo) return;
+      await discardAfterPhoto(afterId, 'after');
+      setReview(null);
+      setStart({ kind: 'after', photo, beforeId, tray });
+      setFlow((n) => n + 1);
+    } catch (e) {
+      NativeAlert.alert(friendlyError(e));
+    }
+  };
+
   async function newPhoto(intent: 'ask' | 'after' = 'ask') {
     if (!patient || capturing) return;
     setCapturing(true);
     try {
       const next = await captureForPatient(patient.patient_id, intent);
-      if (next) setStart(next);
+      if (next) {
+        setStart(next);
+        setFlow((n) => n + 1);
+      }
     } catch (e) {
       console.warn('capture failed', e);
     } finally {
@@ -72,10 +117,25 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   if (!patient) {
     return (
       <ScanScreen
-        title="Naskenujte náramek pacienta"
-        onPatient={open}
+        title={t('scan.nurseTitle')}
+        intro={
+          scannedBefore === false
+            ? {
+                text: t('scan.nurseIntro'),
+                image: require('../../assets/guide/wristband.jpg'),
+                imageLabel: t('common.wristbandImage'),
+              }
+            : undefined
+        }
+        onPatient={(p) => {
+          if (!scannedBefore) {
+            setScannedBefore(true);
+            saveNurseScanned().catch(() => undefined);
+          }
+          open(p);
+        }}
         onCancel={recent?.length ? () => setScanning(false) : undefined}
-        exit={recent?.length ? undefined : { label: 'Přepnout zobrazení', onPress: onSwitchRole }}
+        exit={recent?.length ? undefined : { label: t('common.switchView'), onPress: onSwitchRole }}
       />
     );
   }
@@ -99,6 +159,7 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       <ReviewScreen
         patient={patient}
         target={review}
+        onRetake={retake}
         onClose={() => {
           setReview(null);
           data.reload();
@@ -110,8 +171,10 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   if (start) {
     return (
       <TrayFlow
+        key={flow}
         patient={patient}
         start={start}
+        onRetake={retake}
         onClose={() => {
           setStart(null);
           setScreen('meals');
@@ -138,7 +201,7 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
           beforeId: m.before_document_reference_id,
           afterId: m.after_document_reference_id,
           readOnly: m.status === 'final',
-          title: m.meal ? `${MEALS[m.meal] ?? m.meal} · ${formatDay(m.at)}` : undefined,
+          title: m.meal ? `${mealName(m.meal) ?? m.meal} · ${formatDay(m.at)}` : undefined,
         })
       }
     />
@@ -161,7 +224,7 @@ type NurseTabsProps = {
 // by the dev gallery with sample data.
 export function NurseTabs({ patient, data, screen, capturing, onScreen, onNew, onAfterPhoto, onReview, onBack }: NurseTabsProps) {
   const patientButton = (
-    <Button variant="secondary" size="md" onPress={() => onScreen('patient')} accessibilityLabel={`Pacient ${shortCode(patient.code)}, detail`}>
+    <Button variant="secondary" size="md" onPress={() => onScreen('patient')} accessibilityLabel={t('nurse.patientA11y', { code: shortCode(patient.code) })}>
       <Icon name="user" size={18} />
       <Button.Label>{shortCode(patient.code)}</Button.Label>
     </Button>
@@ -184,10 +247,10 @@ type BottomBarProps = { screen: Screen; onScreen: (s: Screen) => void; onNew: ()
 function BottomBar({ screen, onScreen, onNew, capturing, waiting }: BottomBarProps) {
   const insets = useSafeAreaInsets();
   // The label says what + will do, so the nurse is not surprised by which photo it takes.
-  const label = waiting ? 'Foto po jídle' : 'Foto podnosu';
+  const label = waiting ? t('common.photoAfter') : t('nurse.photoTray');
   return (
     <View className="flex-row items-end border-t border-border bg-surface" style={{ paddingBottom: insets.bottom }} accessibilityRole="tablist">
-      <Tab label="Přehled" icon="home" active={screen === 'overview'} onPress={() => onScreen('overview')} />
+      <Tab label={t('nurse.overview')} icon="home" active={screen === 'overview'} onPress={() => onScreen('overview')} />
       <View className="flex-1 items-center">
         <Button isIconOnly size="lg" className="-mt-5 size-14 rounded-full" onPress={onNew} isDisabled={capturing} accessibilityLabel={label}>
           {capturing ? <Spinner color="#ffffff" /> : <Icon name={waiting ? 'camera' : 'plus'} tone="accent-foreground" size={24} />}
@@ -196,7 +259,7 @@ function BottomBar({ screen, onScreen, onNew, capturing, waiting }: BottomBarPro
           {label}
         </Typography>
       </View>
-      <Tab label="Jídla" icon="list" active={screen === 'meals'} onPress={() => onScreen('meals')} />
+      <Tab label={t('nurse.meals')} icon="list" active={screen === 'meals'} onPress={() => onScreen('meals')} />
     </View>
   );
 }

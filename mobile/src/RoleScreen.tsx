@@ -1,6 +1,7 @@
 import { ListGroup, Typography } from 'heroui-native';
 import { View } from 'react-native';
 
+import { t } from './i18n';
 import { Icon } from './icons';
 import { Page, TopBar } from './layout';
 import { Mascot } from './Mascot';
@@ -15,15 +16,15 @@ export function RoleScreen({ onChoose }: { onChoose: (role: Role) => void }) {
         <View className="items-center pt-2">
           <Mascot size={96} />
         </View>
-        <Typography.Heading type="h3">Kdo aplikaci používá?</Typography.Heading>
+        <Typography.Heading type="h3">{t('role.title')}</Typography.Heading>
         <ListGroup>
           <ListGroup.Item onPress={() => onChoose('nurse')}>
             <ListGroup.ItemPrefix>
               <Icon name="list" />
             </ListGroup.ItemPrefix>
             <ListGroup.ItemContent>
-              <ListGroup.ItemTitle>Sestra</ListGroup.ItemTitle>
-              <ListGroup.ItemDescription>Příjem pacientů a kontrola odhadů</ListGroup.ItemDescription>
+              <ListGroup.ItemTitle>{t('role.nurse')}</ListGroup.ItemTitle>
+              <ListGroup.ItemDescription>{t('role.nurseDesc')}</ListGroup.ItemDescription>
             </ListGroup.ItemContent>
             <ListGroup.ItemSuffix />
           </ListGroup.Item>
@@ -32,8 +33,8 @@ export function RoleScreen({ onChoose }: { onChoose: (role: Role) => void }) {
               <Icon name="camera" />
             </ListGroup.ItemPrefix>
             <ListGroup.ItemContent>
-              <ListGroup.ItemTitle>Pacient</ListGroup.ItemTitle>
-              <ListGroup.ItemDescription>Fotky vlastního jídla</ListGroup.ItemDescription>
+              <ListGroup.ItemTitle>{t('role.patient')}</ListGroup.ItemTitle>
+              <ListGroup.ItemDescription>{t('role.patientDesc')}</ListGroup.ItemDescription>
             </ListGroup.ItemContent>
             <ListGroup.ItemSuffix />
           </ListGroup.Item>

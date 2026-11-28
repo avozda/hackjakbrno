@@ -2,14 +2,14 @@ import { Card, Typography } from 'heroui-native';
 import { View } from 'react-native';
 
 import type { IntakeMeal } from '../api';
+import { t } from '../i18n';
 import { Notice, Page } from '../layout';
 import { Mascot, MascotLoading } from '../Mascot';
-import { formatTime, isToday, KJ_PER_KCAL, LOW_PERCENT, LOW_RULE, mealsNewestFirst, type PatientData } from './intake';
+import { formatTime, formatWeekday, isToday, KJ_PER_KCAL, LOW_PERCENT, lowRule, mealsNewestFirst, type PatientData } from './intake';
 
 const PLOT = 150; // px for 100 %
 const TOP = 18; // room above 100 % for the value label
 const AXIS = 40; // width of the % axis labels
-const weekday = new Intl.DateTimeFormat('cs-CZ', { weekday: 'short' });
 
 export function OverviewTab({ data }: { data: PatientData }) {
   const { intake, error, loading, refreshing, reload } = data;
@@ -21,20 +21,20 @@ export function OverviewTab({ data }: { data: PatientData }) {
 
   return (
     <Page refreshing={refreshing} onRefresh={reload}>
-      <Typography.Heading type="h3">Přehled</Typography.Heading>
+      <Typography.Heading type="h3">{t('nurse.overview')}</Typography.Heading>
 
       {error && <Notice status="danger">{error}</Notice>}
-      {intake?.low_intake && <Notice status="warning">{LOW_RULE}</Notice>}
+      {intake?.low_intake && <Notice status="warning">{lowRule()}</Notice>}
 
       <Card>
         <Card.Body className="flex-row items-center gap-3">
           <View className="flex-1 gap-1">
-            <Card.Description>Dnes snědeno</Card.Description>
+            <Card.Description>{t('overview.todayEaten')}</Card.Description>
             <Typography type="h2" weight="bold" className="text-accent">
               {today ? Math.round(today.energy_kj / KJ_PER_KCAL) : 0} kcal
             </Typography>
             <Typography color="muted">
-              Bílkoviny {today ? Math.round(today.protein_g) : 0} g · jídel: {today?.meals ?? 0}
+              {t('overview.todayLine', { protein: today ? Math.round(today.protein_g) : 0, meals: today?.meals ?? 0 })}
             </Typography>
           </View>
           <Mascot mood={intake?.low_intake ? 'worried' : today?.meals ? 'happy' : 'default'} size={84} />
@@ -44,20 +44,20 @@ export function OverviewTab({ data }: { data: PatientData }) {
       <Card>
         <Card.Body className="gap-3">
           <View>
-            <Card.Title>Kolik z porce pacient snědl</Card.Title>
-            <Card.Description>Energie v % podané porce · posledních {meals.length || 8} jídel</Card.Description>
+            <Card.Title>{t('overview.chartTitle')}</Card.Title>
+            <Card.Description>{t('overview.chartDesc', { n: meals.length || 8 })}</Card.Description>
           </View>
           {meals.length === 0 ? (
             // no second mascot here: the card above already has one
             <Typography color="muted" align="center" className="py-4">
-              Zatím nic. Začněte fotkou podnosu tlačítkem +.
+              {t('overview.empty')}
             </Typography>
           ) : (
             <>
               <MealChart meals={meals} />
               <View className="flex-row gap-4" style={{ paddingLeft: AXIS }}>
-                <Legend className="bg-accent" label={`nad ${LOW_PERCENT} %`} />
-                <Legend className="bg-muted" label={`${LOW_PERCENT} % a méně`} />
+                <Legend className="bg-accent" label={t('overview.above', { percent: LOW_PERCENT })} />
+                <Legend className="bg-muted" label={t('overview.atOrBelow', { percent: LOW_PERCENT })} />
               </View>
             </>
           )}
@@ -71,10 +71,10 @@ export function OverviewTab({ data }: { data: PatientData }) {
 // the low-intake threshold), X axis = the meal and its day, oldest on the left.
 function MealChart({ meals }: { meals: IntakeMeal[] }) {
   const summary = meals
-    .map((m) => `${m.meal ?? formatTime(m.at)} ${weekday.format(new Date(m.at))}: ${m.energy_percent == null ? 'neznámo' : `${Math.round(m.energy_percent)} %`}`)
+    .map((m) => `${m.meal ?? formatTime(m.at)} ${formatWeekday(m.at)}: ${m.energy_percent == null ? t('overview.unknown') : `${Math.round(m.energy_percent)} %`}`)
     .join(', ');
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={`Graf snědené energie v procentech porce. ${summary}`}>
+    <View accessible accessibilityRole="image" accessibilityLabel={t('overview.chartA11y', { summary })}>
       <View className="flex-row" style={{ height: PLOT + TOP }}>
         <View style={{ width: AXIS }}>
           {[100, LOW_PERCENT, 0].map((tick) => (
@@ -113,7 +113,7 @@ function MealChart({ meals }: { meals: IntakeMeal[] }) {
               {m.meal ?? formatTime(m.at)}
             </Typography>
             <Typography type="body-xs" color="muted">
-              {weekday.format(new Date(m.at))}
+              {formatWeekday(m.at)}
             </Typography>
           </View>
         ))}

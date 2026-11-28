@@ -12,6 +12,8 @@ import { PhotoPair } from '../nurse/ReviewScreen';
 import { TrayCameraView } from '../TrayCameraModal';
 import { PatientHomeView, PatientProfileView, PatientResultView } from '../patient/views';
 import { IntroScreen } from '../IntroScreen';
+import { PhotoGuide } from '../PhotoGuide';
+import { ScanScreen } from '../ScanScreen';
 import { RoleScreen } from '../RoleScreen';
 
 // Sample data for the dev gallery: the real FNUSA diet-3 Monday lunch and a week of intake.
@@ -84,6 +86,7 @@ export const FIXTURES: { name: string; element: ReactNode }[] = [
   { name: '00a-intro', element: <IntroScreen onDone={noop} /> },
   { name: '00b-intro-last', element: <IntroScreen onDone={noop} initialStep={3} /> },
   { name: '01-role', element: <RoleScreen onChoose={noop} /> },
+  { name: '01b-patient-pair-intro', element: <ScanScreen title="Propojte svůj náramek" onPatient={noop} intro={{ text: 'Náramek s QR kódem máte na ruce. Podle něj appka pozná, že jídlo je vaše.', image: require('../../assets/guide/wristband.jpg'), imageLabel: '' }} /> },
   { name: '02-nurse-prehled', element: <NurseTabs patient={patient} data={full} screen="overview" capturing={false} onScreen={noop} onNew={noop} onAfterPhoto={noop} onReview={noop} /> },
   { name: '03-nurse-prehled-empty', element: <NurseTabs patient={patient} data={{ ...base, intake: { days: [], recent_meals: [], meals: [], low_intake: false, rule: '' } }} screen="overview" capturing={false} onScreen={noop} onNew={noop} onAfterPhoto={noop} onReview={noop} /> },
   { name: '04-nurse-jidla', element: <NurseTabs patient={patient} data={waiting} screen="meals" capturing={false} onScreen={noop} onNew={noop} onAfterPhoto={noop} onReview={noop} /> },
@@ -97,10 +100,12 @@ export const FIXTURES: { name: string; element: ReactNode }[] = [
   { name: '08-patient-home', element: <PatientHomeView patient={patient} waiting={null} meals={meals.slice(0, 5)} busy={null} error={null} onPhoto={noop} onProfile={noop} /> },
   { name: '08b-patient-home-empty', element: <PatientHomeView patient={patient} waiting={null} meals={[]} busy={null} error={null} onPhoto={noop} onProfile={noop} /> },
   { name: '09-patient-home-error', element: <PatientHomeView patient={patient} waiting={null} meals={meals.slice(0, 5)} busy={null} error={"Na fotce není čitelný štítek. Vyfoťte celý podnos i se štítkem."} onPhoto={noop} onProfile={noop} /> },
+  { name: '09b-patient-home-help', element: <PatientHomeView patient={patient} waiting={null} meals={meals.slice(0, 5)} busy={null} error={"Na fotce není čitelný štítek. Vyfoťte celý podnos i se štítkem."} onPhoto={noop} onProfile={noop} needsHelp /> },
   { name: '10-patient-after', element: <PatientHomeView patient={patient} waiting={{ meal: 'Ob' }} meals={meals.slice(0, 5)} busy={null} error={null} onPhoto={noop} onProfile={noop} /> },
   { name: '10b-patient-profile', element: <PatientProfileView patient={patient} onBack={noop} onScanAnother={noop} onSwitchRole={noop} /> },
   { name: '11-patient-done', element: <PatientResultView status="sent" afterUri={null} onRetry={noop} onRetake={noop} onHome={noop} /> },
   { name: '11b-patient-failed', element: <PatientResultView status="failed" afterUri={null} message="Bez připojení. Zkuste to znovu." onRetry={noop} onRetake={noop} onHome={noop} /> },
+  { name: '12a-photo-guide', element: <PhotoGuide onDone={noop} onBack={noop} /> },
   { name: '12-camera-before', element: <TrayCameraView request={{ title: 'Foto před jídlem' }} onDone={noop} /> },
   { name: '12b-camera-after', element: <TrayCameraView request={{ title: 'Foto po jídle', ghostUri: 'https://images.dog.ceo/breeds/retriever-golden/n02099601_3004.jpg' }} onDone={noop} /> },
 ];

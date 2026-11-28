@@ -13,36 +13,100 @@
     }
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--fg);
            font: 16px/1.4 system-ui, sans-serif; }
-    main { text-align: center; padding: 16px; }
+    main { text-align: center; padding: 16px; max-width: 1200px; }
     .brand { margin: 0 0 8px; font-size: 40px; font-weight: 800; letter-spacing: -0.02em; color: var(--accent); }
     .brand img { display: inline-block; width: 0.5em; height: 0.5em; margin-left: 0.06em; vertical-align: baseline; }
-    h1 { margin: 0 0 20px; font-size: 20px; font-weight: 600; }
-    #qr { background: #fff; padding: 16px; border-radius: 16px; border: 1px solid var(--border); display: inline-block; }
-    #qr svg { display: block; width: min(80vw, 360px); height: auto; }
-    code { display: inline-block; margin-top: 16px; padding: 8px 12px; background: var(--card); border: 1px solid var(--border);
-           border-radius: 8px; font-size: 18px; letter-spacing: 0.02em; word-break: break-all; }
+    h1 { margin: 0 0 16px; font-size: 20px; font-weight: 600; }
+    .bar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; margin-bottom: 20px; }
+    .bar a, .bar button { font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--border);
+                          border-radius: 999px; padding: 6px 14px; text-decoration: none; cursor: pointer; }
+    .bar a[aria-current] { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .grid { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
+    .band { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 12px; }
+    .band h2 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+    .qr { background: #fff; padding: 12px; border-radius: 12px; border: 1px solid var(--border); display: inline-block; }
+    .qr svg { display: block; width: min(80vw, 360px); height: auto; }
+    .many .qr svg { width: min(80vw, 220px); }
+    code { display: inline-block; margin-top: 12px; padding: 6px 10px; background: var(--bg); border: 1px solid var(--border);
+           border-radius: 8px; font-size: 14px; letter-spacing: 0.02em; word-break: break-all; max-width: min(80vw, 360px); }
+    code b { color: var(--accent); }
     p { color: var(--muted); }
+    @media print { .bar, p { display: none; } body { background: #fff; } .band { break-inside: avoid; } }
   </style>
 </head>
 <body>
   <main>
     <p class="brand">porce<img src="porcik-dot.svg" alt=""></p>
-    <h1>Náramek pacienta</h1>
-    <div id="qr"></div>
-    <div><code id="code"></code></div>
-    <p>Naskenujte v aplikaci porce. Po obnovení stránky vznikne nový kód pacienta.</p>
+    <h1 id="title">Náramek pacienta</h1>
+    <nav class="bar" id="bar"></nav>
+    <div class="grid" id="grid"></div>
+    <p id="hint"></p>
   </main>
   <script src="vendor/qrcode-generator-1.4.4.js"></script>
   <script>
-    // 128-bit random code, hex. The app creates a FHIR Patient with this as its identifier.
-    const bytes = crypto.getRandomValues(new Uint8Array(16));
-    const code = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    // ?n=3: several wristbands at once, kept in this browser until "Nové kódy". One wristband (the
+    // default) gets a new code on every refresh, as before.
+    const KEY = 'porce.wristbands';
+    const n = Math.min(10, Math.max(1, parseInt(new URLSearchParams(location.search).get('n') || '1', 10) || 1));
 
-    const qr = qrcode(0, 'M'); // type 0 = smallest version that fits
-    qr.addData(code);
-    qr.make();
-    document.getElementById('qr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 32, scalable: true });
-    document.getElementById('code').textContent = code;
+    // 128-bit random code, hex. The app creates a FHIR Patient with this as its identifier.
+    function newCode() {
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function load() {
+      try { return JSON.parse(localStorage.getItem(KEY) || '[]').filter((c) => /^[0-9a-f]{32}$/.test(c)); } catch { return []; }
+    }
+
+    function save(codes) {
+      try { localStorage.setItem(KEY, JSON.stringify(codes)); } catch {}
+    }
+
+    function codes() {
+      if (n === 1) return [newCode()];
+      const kept = load();
+      while (kept.length < n) kept.push(newCode());
+      save(kept);
+      return kept.slice(0, n);
+    }
+
+    function render() {
+      const list = codes();
+      document.getElementById('title').textContent = n === 1 ? 'Náramek pacienta' : `Náramky pacientů (${n})`;
+      document.getElementById('grid').className = n === 1 ? 'grid' : 'grid many';
+      document.getElementById('grid').innerHTML = '';
+      list.forEach((code, i) => {
+        const qr = qrcode(0, 'M'); // type 0 = smallest version that fits
+        qr.addData(code);
+        qr.make();
+        const band = document.createElement('section');
+        band.className = 'band';
+        // The app names a patient by the last 4 characters of the code ("Pacient …984e").
+        band.innerHTML = `${n > 1 ? `<h2>Pacient ${i + 1}</h2>` : ''}<div class="qr">${qr.createSvgTag({ cellSize: 8, margin: 16, scalable: true })}</div>`
+          + `<div><code>${code.slice(0, -4)}<b>${code.slice(-4)}</b></code></div>`;
+        document.getElementById('grid').append(band);
+      });
+      document.getElementById('hint').textContent = n === 1
+        ? 'Naskenujte v aplikaci porce. Po obnovení stránky vznikne nový kód pacienta.'
+        : 'Naskenujte v aplikaci porce. Kódy zůstanou i po obnovení stránky; v aplikaci je poznáte podle posledních 4 znaků.';
+    }
+
+    const bar = document.getElementById('bar');
+    for (const count of [1, 3, 5]) {
+      const a = document.createElement('a');
+      a.href = `?n=${count}`;
+      a.textContent = count === 1 ? '1 náramek' : `${count} náramků`;
+      if (count === n) a.setAttribute('aria-current', 'page');
+      bar.append(a);
+    }
+    if (n > 1) {
+      const reset = document.createElement('button');
+      reset.textContent = 'Nové kódy';
+      reset.onclick = () => { save([]); render(); };
+      bar.append(reset);
+    }
+    render();
   </script>
 </body>
 </html>

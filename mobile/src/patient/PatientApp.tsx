@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { photoImageUrl, uploadAfterPhoto, uploadPlatePhoto, waitForTray, type IntakeMeal, type Patient } from '../api';
 import { useDebugHook } from '../dev/debug/hooks';
+import { t } from '../i18n';
 import { MascotLoading } from '../Mascot';
 import { mealsNewestFirst, usePatientData } from '../nurse/intake';
 import { capturePlatePhoto, type CapturedPhoto } from '../photo';
@@ -40,6 +41,10 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   const [justSent, setJustSent] = useState<Waiting | null>(null);
   const [finishedId, setFinishedId] = useState<string | null>(null);
   const [sentMeals, setSentMeals] = useState<IntakeMeal[]>([]);
+  // Photos in a row that could not be used; from the second one the home page offers the guide.
+  const [fails, setFails] = useState(0);
+  const failed = () => setFails((n) => n + 1);
+  const [helpShownAt, setHelpShownAt] = useState(0); // the guide opens by itself once per new failure
   useDebugHook('addMeal', (m) => setSentMeals((list) => [m, ...list]));
   const data = usePatientData(patient?.patient_id ?? null);
 
@@ -92,22 +97,25 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
     setError(null);
     try {
       // busy from the moment the photo is taken: preparing it takes a second before the upload starts
-      const photo = await capturePlatePhoto({ title: 'Foto před jídlem', onTaken: () => setBusy('Odesílám…') });
+      const photo = await capturePlatePhoto({ title: t('common.photoBefore'), onTaken: () => setBusy(t('patient.sending')) });
       if (!photo) return;
       const stored = await uploadPlatePhoto(patient.patient_id, photo);
       // Check now that the tray tag is readable: otherwise the after photo could never be
       // accepted and the patient would be stuck after the meal.
-      setBusy('Kontroluji fotku… chvíli to trvá');
+      setBusy(t('patient.checking'));
       const tray = await waitForTray(stored.document_reference_id);
       if (tray.status === 'failed' || !tray.result?.ok || tray.result.recipes.length === 0) {
-        setError('Na fotce není čitelný štítek. Vyfoťte celý podnos i se štítkem.');
+        setError(t('patient.noTag'));
+        failed();
         return;
       }
       success();
+      setFails(0);
       setJustSent({ beforeId: stored.document_reference_id, meal: tray.result.tag.meal ?? null });
       data.reload();
     } catch (e) {
       setError(friendlyError(e));
+      failed();
     } finally {
       setBusy(null);
     }
@@ -118,6 +126,7 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
     try {
       const after = await uploadAfterPhoto(beforeId, photo);
       success();
+      setFails(0);
       const sent: IntakeMeal = {
         at: new Date().toISOString(),
         energy_percent: null,
@@ -133,6 +142,7 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       setStep({ name: 'result', beforeId, meal, photo, status: 'sent' });
     } catch (e) {
       setStep({ name: 'result', beforeId, meal, photo, status: 'failed', message: friendlyError(e) });
+      failed();
     }
   }
 
@@ -140,8 +150,8 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
     setError(null);
     const photo = await capturePlatePhoto({
       ghostUri: photoImageUrl(beforeId),
-      title: 'Foto po jídle',
-      onTaken: () => setBusy('Odesílám…'),
+      title: t('common.photoAfter'),
+      onTaken: () => setBusy(t('patient.sending')),
     }).catch(() => null);
     const sending = photo ? sendAfter(beforeId, meal, photo) : null; // switches to the result screen at once
     setBusy(null);
@@ -159,11 +169,16 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   if (step.name === 'pair' || !patient) {
     return (
       <ScanScreen
-        title="Propojte svůj náramek"
-        hint="Kód se uloží v telefonu na 7 dní."
+        title={t('scan.patientTitle')}
+        hint={t('scan.patientHint')}
+        intro={{
+          text: t('scan.patientIntro'),
+          image: require('../../assets/guide/wristband.jpg'),
+          imageLabel: t('common.wristbandImage'),
+        }}
         onPatient={paired}
         onCancel={patient ? () => setStep({ name: 'home' }) : undefined}
-        exit={patient ? undefined : { label: 'Přepnout zobrazení', onPress: onSwitchRole }}
+        exit={patient ? undefined : { label: t('common.switchView'), onPress: onSwitchRole }}
       />
     );
   }
@@ -203,6 +218,9 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       onRefresh={data.reload}
       onPhoto={waiting ? () => takeAfter(waiting.beforeId, waiting.meal) : takeBefore}
       onProfile={() => setStep({ name: 'profile' })}
+      needsHelp={fails >= 2}
+      openHelp={fails >= 2 && helpShownAt !== fails}
+      onHelpOpened={() => setHelpShownAt(fails)}
     />
   );
 }

@@ -143,6 +143,7 @@ export type LeftoverResult = {
   intake: { eaten: Nutrients; served: Nutrients; percent_eaten: { energy: number | null; protein: number | null } };
   needs_confirmation: boolean;
   confirmed?: boolean;
+  same_tray?: boolean; // false: the model thinks the after photo shows another tray
   warnings: string[];
   model: string;
   fhir?: { observation: string };
@@ -227,6 +228,16 @@ export async function waitForLeftovers(
     if (Date.now() > deadline) throw new Error('Leftover estimate is taking too long, try again later');
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
+}
+
+// Wrong tray: drop this after photo's estimate; `before` also drops the before photo (retaken next).
+export async function discardAfterPhoto(afterDocumentReferenceId: string, retake: 'before' | 'after'): Promise<void> {
+  const res = await fetch(url(`/v1/photos/${encodeURIComponent(afterDocumentReferenceId)}/discard`), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ retake }),
+  });
+  await parse(res, 'Discard after photo');
 }
 
 export async function confirmLeftovers(afterDocumentReferenceId: string, fractionsLeft: number[]): Promise<LeftoverStatus> {

@@ -5,10 +5,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { t } from './i18n';
 import { Icon } from './icons';
 import { Page, TopBar } from './layout';
 import { Mascot, MascotDot } from './Mascot';
+import { PhotoGuide } from './PhotoGuide';
 import { registerTrayCameraHandler, type RawCameraAsset, type TrayCameraRequest } from './photo';
+import { loadPhotoGuideSeen, savePhotoGuideSeen } from './storage';
+import { EdgeSwipeBack } from './backGesture';
 
 // Full-screen in-app tray camera using expo-camera. Shows an overhead tray framing guide and,
 // for AFTER photos, a semi-transparent ghost overlay of the BEFORE photo so the tray lines up
@@ -33,7 +37,11 @@ export function TrayCameraHost() {
 
   return (
     <Modal visible={!!request} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => finish(null)}>
-      {request && <TrayCameraView request={request} onDone={finish} />}
+      {request && (
+        <EdgeSwipeBack root>
+          <TrayCameraView request={request} onDone={finish} />
+        </EdgeSwipeBack>
+      )}
     </Modal>
   );
 }
@@ -46,6 +54,19 @@ export function TrayCameraView({ request, onDone }: { request: TrayCameraRequest
   const [error, setError] = useState<string | null>(null);
   const cameraRef = useRef<CameraView>(null);
   const insets = useSafeAreaInsets();
+  // Before photos only: the guide covers the camera on the first one (the camera starts behind it).
+  const [guide, setGuide] = useState(false);
+  useEffect(() => {
+    if (request.ghostUri) return;
+    loadPhotoGuideSeen()
+      .then((seen) => !seen && setGuide(true))
+      .catch(() => undefined);
+  }, [request.ghostUri]);
+
+  function closeGuide() {
+    setGuide(false);
+    savePhotoGuideSeen().catch(() => undefined);
+  }
 
   async function shoot() {
     if (!ready || taking || !cameraRef.current) return;
@@ -56,7 +77,7 @@ export function TrayCameraView({ request, onDone }: { request: TrayCameraRequest
       const pic = await cameraRef.current.takePictureAsync({ quality: 0.95 });
       onDone({ uri: pic.uri, width: pic.width, height: pic.height });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Fotku se nepodařilo pořídit.');
+      setError(e instanceof Error ? e.message : t('camera.shootError'));
       setTaking(false);
     }
   }
@@ -66,23 +87,23 @@ export function TrayCameraView({ request, onDone }: { request: TrayCameraRequest
   if (!permission.granted) {
     return (
       <View className="flex-1 bg-background">
-        <TopBar onBack={() => onDone(null)} title={request.title ?? 'Fotka podnosu'} />
+        <TopBar onBack={() => onDone(null)} title={request.title ?? t('camera.title')} />
         <Page
           footer={
             <Button variant="ghost" onPress={() => onDone(null)}>
-              Zrušit
+              {t('common.cancel')}
             </Button>
           }
         >
           <View className="items-center pt-2">
             <Mascot mood="photo" size={120} />
           </View>
-          <Typography.Heading type="h3">Povolte fotoaparát</Typography.Heading>
-          <Typography color="muted">K vyfocení podnosu potřebujeme přístup k fotoaparátu.</Typography>
+          <Typography.Heading type="h3">{t('camera.allowTitle')}</Typography.Heading>
+          <Typography color="muted">{t('camera.allowText')}</Typography>
           {permission.canAskAgain ? (
-            <Button onPress={requestPermission}>Povolit fotoaparát</Button>
+            <Button onPress={requestPermission}>{t('common.allowCamera')}</Button>
           ) : (
-            <Button onPress={() => Linking.openSettings()}>Otevřít nastavení</Button>
+            <Button onPress={() => Linking.openSettings()}>{t('common.openSettings')}</Button>
           )}
         </Page>
       </View>
@@ -91,10 +112,10 @@ export function TrayCameraView({ request, onDone }: { request: TrayCameraRequest
 
   const hasGhost = !!request.ghostUri;
   const hint = hasGhost && showGhost
-    ? 'Zarovnejte podnos podle průhledné předlohy před jídlem'
+    ? t('camera.hintGhost')
     : hasGhost
-      ? 'Vyfoťte stejný podnos shora i se zbytky'
-      : 'Vyfoťte celý podnos shora i se štítkem';
+      ? t('camera.hintAfter')
+      : t('camera.hintBefore');
 
   return (
     <View className="flex-1 bg-black">
@@ -104,7 +125,7 @@ export function TrayCameraView({ request, onDone }: { request: TrayCameraRequest
         facing="back"
         mode="picture"
         onCameraReady={() => setReady(true)}
-        onMountError={(e) => setError(e.message || 'Fotoaparát se nepodařilo spustit.')}
+        onMountError={(e) => setError(e.message || t('camera.mountError'))}
       />
 
       {hasGhost && showGhost && (
@@ -135,11 +156,15 @@ export function TrayCameraView({ request, onDone }: { request: TrayCameraRequest
       <View className="px-4" style={{ paddingTop: insets.top + 10 }}>
         <View className="flex-row items-center justify-between gap-2">
           <Button size="sm" variant="secondary" onPress={() => onDone(null)}>
-            <Button.Label>Zrušit</Button.Label>
+            <Button.Label>{t('common.cancel')}</Button.Label>
           </Button>
-          {hasGhost && (
+          {hasGhost ? (
             <Button size="sm" variant="secondary" onPress={() => setShowGhost((v) => !v)}>
-              <Button.Label>{showGhost ? 'Skrýt předlohu' : 'Zobrazit předlohu'}</Button.Label>
+              <Button.Label>{showGhost ? t('camera.hideGhost') : t('camera.showGhost')}</Button.Label>
+            </Button>
+          ) : (
+            <Button size="sm" variant="secondary" isIconOnly onPress={() => setGuide(true)} accessibilityLabel={t('common.howToPhoto')}>
+              <Icon name="help" size={20} />
             </Button>
           )}
         </View>
@@ -164,7 +189,7 @@ export function TrayCameraView({ request, onDone }: { request: TrayCameraRequest
           onPress={shoot}
           disabled={!ready || taking}
           accessibilityRole="button"
-          accessibilityLabel="Vyfotit podnos"
+          accessibilityLabel={t('camera.shutter')}
           className="size-20 items-center justify-center rounded-full border-4 border-white bg-white/20"
         >
           {taking ? (
@@ -176,6 +201,12 @@ export function TrayCameraView({ request, onDone }: { request: TrayCameraRequest
           )}
         </Pressable>
       </View>
+
+      {guide && (
+        <View style={StyleSheet.absoluteFill}>
+          <PhotoGuide onDone={closeGuide} onBack={() => onDone(null)} />
+        </View>
+      )}
     </View>
   );
 }

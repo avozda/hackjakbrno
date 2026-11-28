@@ -1,12 +1,17 @@
 import { Button, Card, Chip, ListGroup, Spinner, Typography } from 'heroui-native';
-import { Image, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Image, Modal, View } from 'react-native';
 
 import type { IntakeMeal, Patient } from '../api';
+import { t } from '../i18n';
 import { Icon } from '../icons';
+import { LanguagePicker } from '../LanguagePicker';
 import { Notice, Page, TopBar } from '../layout';
 import { Mascot } from '../Mascot';
 import { formatDay, formatTime, isToday } from '../nurse/intake';
-import { MEALS } from '../nurse/TrayFlow';
+import { mealName as nameOfMeal } from '../nurse/TrayFlow';
+import { EdgeSwipeBack } from '../backGesture';
+import { PhotoGuide } from '../PhotoGuide';
 import { shortCode } from '../storage';
 
 // The patient view's screens as plain display components (state lives in PatientApp), so the
@@ -23,33 +28,59 @@ type HomeProps = {
   onRefresh?: () => void;
   onPhoto: () => void; // before photo, or the after photo when a meal is waiting
   onProfile: () => void;
+  needsHelp?: boolean; // two unusable photos in a row: the guide button is highlighted
+  openHelp?: boolean; // ...and the guide opens by itself (once per failure, see onHelpOpened)
+  onHelpOpened?: () => void;
 };
 
-export function PatientHomeView({ patient, waiting, meals, busy, error, refreshing, onRefresh, onPhoto, onProfile }: HomeProps) {
-  const mealName = waiting?.meal ? MEALS[waiting.meal] ?? null : null;
+export function PatientHomeView({ patient, waiting, meals, busy, error, refreshing, onRefresh, onPhoto, onProfile, needsHelp = false, openHelp = false, onHelpOpened }: HomeProps) {
+  const mealName = nameOfMeal(waiting?.meal);
+  const [guide, setGuide] = useState(false);
+  useEffect(() => {
+    if (!openHelp) return;
+    setGuide(true);
+    onHelpOpened?.();
+  }, [openHelp, onHelpOpened]);
   const patientButton = (
-    <Button variant="secondary" size="md" onPress={onProfile} accessibilityLabel={`Pacient ${shortCode(patient.code)}, profil`}>
+    <Button variant="secondary" size="md" onPress={onProfile} accessibilityLabel={t('patient.profileA11y', { code: shortCode(patient.code) })}>
       <Icon name="user" size={18} />
       <Button.Label>{shortCode(patient.code)}</Button.Label>
     </Button>
   );
   return (
     <View className="flex-1 bg-background">
+      <Modal visible={guide} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setGuide(false)}>
+        <EdgeSwipeBack root>
+          <PhotoGuide onDone={() => setGuide(false)} onBack={() => setGuide(false)} doneLabel={t('guide.understood')} />
+        </EdgeSwipeBack>
+      </Modal>
       <TopBar right={patientButton} />
       <Page
         refreshing={refreshing}
         onRefresh={onRefresh}
         footer={
-          <Button size="lg" isDisabled={!!busy} onPress={onPhoto}>
-            {busy ? <Spinner color="#ffffff" /> : <Icon name="camera" tone="accent-foreground" />}
-            <Button.Label>{busy ?? (waiting ? 'Vyfotit po jídle' : 'Vyfotit jídlo')}</Button.Label>
-          </Button>
+          <View className="flex-row gap-2">
+            <Button size="lg" className="flex-1" isDisabled={!!busy} onPress={onPhoto}>
+              {busy ? <Spinner color="#ffffff" /> : <Icon name="camera" tone="accent-foreground" />}
+              <Button.Label>{busy ?? (waiting ? t('patient.photoAfter') : t('patient.photoBefore'))}</Button.Label>
+            </Button>
+            {needsHelp ? (
+              <Button size="lg" variant="secondary" onPress={() => setGuide(true)} className="border-2 border-accent">
+                <Icon name="help" size={22} tone="accent" />
+                <Button.Label>{t('patient.howTo')}</Button.Label>
+              </Button>
+            ) : (
+              <Button size="lg" variant="secondary" isIconOnly onPress={() => setGuide(true)} accessibilityLabel={t('common.howToPhoto')}>
+                <Icon name="help" size={22} />
+              </Button>
+            )}
+          </View>
         }
       >
         <View className="flex-row items-center gap-3">
           <View className="flex-1 gap-1">
-            <Typography.Heading type="h3">{waiting ? 'Dobrou chuť' : 'Dobrý den'}</Typography.Heading>
-            <Typography color="muted">{waiting ? 'Až dojíte, vyfoťte podnos znovu.' : 'Než začnete jíst, vyfoťte podnos.'}</Typography>
+            <Typography.Heading type="h3">{waiting ? t('patient.enjoy') : t('patient.hello')}</Typography.Heading>
+            <Typography color="muted">{waiting ? t('patient.enjoySub') : t('patient.helloSub')}</Typography>
           </View>
           {/* with a spoon while eating, with a phone when a photo is next */}
           <Mascot mood={waiting ? 'default' : 'photo'} size={88} />
@@ -60,21 +91,21 @@ export function PatientHomeView({ patient, waiting, meals, busy, error, refreshi
             <StepRow
               n={1}
               state={waiting ? 'done' : 'active'}
-              title="Foto před jídlem"
-              text={waiting ? `Odesláno${mealName ? ` · ${mealName}` : ''}` : 'Celý podnos i se štítkem.'}
+              title={t('common.photoBefore')}
+              text={waiting ? `${t('patient.step1Sent')}${mealName ? ` · ${mealName}` : ''}` : t('patient.step1Text')}
               line
             />
-            <StepRow n={2} state={waiting ? 'active' : 'locked'} title="Foto po jídle" text="Stejný podnos i se zbytky." />
+            <StepRow n={2} state={waiting ? 'active' : 'locked'} title={t('common.photoAfter')} text={t('patient.step2Text')} />
           </Card.Body>
         </Card>
         <View className="gap-2 pt-2">
           <Typography type="body-sm" weight="semibold" color="muted" accessibilityRole="header" className="px-1">
-            Moje jídla
+            {t('patient.myMeals')}
           </Typography>
           {meals.length === 0 ? (
             // text only: the heading above already has Porcík
             <Typography color="muted" align="center" className="py-4">
-              Zatím žádná jídla.
+              {t('patient.noMeals')}
             </Typography>
           ) : (
             <ListGroup>
@@ -95,16 +126,16 @@ type ProfileProps = { patient: Patient; onBack: () => void; onScanAnother: () =>
 export function PatientProfileView({ patient, onBack, onScanAnother, onSwitchRole }: ProfileProps) {
   return (
     <View className="flex-1 bg-background">
-      <TopBar onBack={onBack} title="Můj profil" />
+      <TopBar onBack={onBack} title={t('patient.profile')} />
       <Page
         footer={
           <>
             <Button variant="secondary" onPress={onScanAnother}>
               <Icon name="qr" />
-              <Button.Label>Naskenovat jiný náramek</Button.Label>
+              <Button.Label>{t('common.scanAnother')}</Button.Label>
             </Button>
             <Button variant="ghost" size="sm" onPress={onSwitchRole}>
-              Přepnout zobrazení
+              {t('common.switchView')}
             </Button>
           </>
         }
@@ -113,13 +144,14 @@ export function PatientProfileView({ patient, onBack, onScanAnother, onSwitchRol
           <Card.Body className="items-center gap-2 py-2">
             <Mascot size={96} />
             <Typography type="h4" weight="bold">
-              Pacient {shortCode(patient.code)}
+              {t('common.patient', { code: shortCode(patient.code) })}
             </Typography>
             <Typography color="muted" align="center">
-              Náramek je uložený v telefonu na 7 dní.
+              {t('patient.savedFor')}
             </Typography>
           </Card.Body>
         </Card>
+        <LanguagePicker />
       </Page>
     </View>
   );
@@ -131,7 +163,7 @@ type StepState = 'done' | 'active' | 'locked';
 function StepRow({ n, state, title, text, line = false }: { n: number; state: StepState; title: string; text: string; line?: boolean }) {
   const circle = state === 'done' ? 'bg-muted' : state === 'active' ? 'bg-accent' : 'bg-surface-secondary';
   return (
-    <View className="flex-row gap-3" accessibilityLabel={`${n}. ${title}. ${state === 'done' ? 'Hotovo. ' : ''}${text}`}>
+    <View className="flex-row gap-3" accessibilityLabel={`${n}. ${title}. ${state === 'done' ? `${t('common.done')}. ` : ''}${text}`}>
       <View className="items-center">
         <View className={`size-9 items-center justify-center rounded-full ${circle}`}>
           {state === 'done' ? (
@@ -158,17 +190,17 @@ function StepRow({ n, state, title, text, line = false }: { n: number; state: St
 
 function PatientMealRow({ meal }: { meal: IntakeMeal }) {
   const confirmed = meal.status === 'final';
-  const day = isToday(meal.at) ? 'Dnes' : formatDay(meal.at);
+  const day = isToday(meal.at) ? t('common.today') : formatDay(meal.at);
   return (
     <ListGroup.Item disabled>
       <ListGroup.ItemContent>
-        <ListGroup.ItemTitle>{meal.meal ? MEALS[meal.meal] ?? meal.meal : 'Jídlo'}</ListGroup.ItemTitle>
+        <ListGroup.ItemTitle>{meal.meal ? nameOfMeal(meal.meal) ?? meal.meal : t('common.meal')}</ListGroup.ItemTitle>
         <ListGroup.ItemDescription>
           {day} · {formatTime(meal.at)}
         </ListGroup.ItemDescription>
       </ListGroup.ItemContent>
       <Chip size="md" variant="soft" color={confirmed ? 'default' : 'warning'}>
-        {confirmed ? 'Potvrzeno' : 'Čeká na potvrzení'}
+        {confirmed ? t('common.confirmed') : t('common.awaitingConfirm')}
       </Chip>
     </ListGroup.Item>
   );
@@ -189,19 +221,19 @@ export function PatientResultView({ status, afterUri, message, onRetry, onRetake
   const footer =
     status === 'sent' ? (
       <Button size="lg" onPress={onHome}>
-        Hotovo
+        {t('common.done')}
       </Button>
     ) : status === 'failed' ? (
       <>
         <Button size="lg" onPress={onRetry}>
-          Odeslat znovu
+          {t('patient.sendAgain')}
         </Button>
         <Button variant="secondary" onPress={onRetake}>
           <Icon name="camera" tone="foreground" />
-          <Button.Label>Vyfotit znovu</Button.Label>
+          <Button.Label>{t('common.retake')}</Button.Label>
         </Button>
         <Button variant="ghost" size="sm" onPress={onHome}>
-          Zpět
+          {t('common.back')}
         </Button>
       </>
     ) : null;
@@ -219,14 +251,14 @@ export function PatientResultView({ status, afterUri, message, onRetry, onRetake
           {status === 'sent' && <Mascot mood="happy" size={144} />}
           {status === 'failed' && <Mascot mood="worried" size={144} />}
           <Typography.Heading type="h3" align="center" accessibilityRole="alert">
-            {status === 'sending' ? 'Odesílám fotku…' : status === 'sent' ? 'Fotky odeslány ke kontrole' : 'Fotku se nepodařilo odeslat'}
+            {status === 'sending' ? t('patient.sendingPhoto') : status === 'sent' ? t('patient.sent') : t('patient.sendFailed')}
           </Typography.Heading>
           {status === 'failed' && (
             <Typography color="muted" align="center">
-              {message ?? 'Zkuste to znovu.'}
+              {message ?? t('patient.tryLater')}
             </Typography>
           )}
-          {afterUri && <Image source={{ uri: afterUri }} className="size-24 rounded-2xl" accessibilityLabel="Foto po jídle" />}
+          {afterUri && <Image source={{ uri: afterUri }} className="size-24 rounded-2xl" accessibilityLabel={t('common.photoAfter')} />}
         </View>
       </Page>
     </View>
