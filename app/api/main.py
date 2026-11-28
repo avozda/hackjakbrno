@@ -109,9 +109,9 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="stoptusinapp api", lifespan=lifespan)
 
-from app.api import ward  # noqa: E402  QUARANTINE (ward-beta): drop these two lines to remove it
+from app.api import patients  # noqa: E402  the nurse's recent-patient list
 
-app.include_router(ward.router)
+app.include_router(patients.router)
 
 
 class ResolveRequest(BaseModel):

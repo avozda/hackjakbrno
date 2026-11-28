@@ -1,4 +1,5 @@
-"""QUARANTINE (ward-beta): delete everything app/api/ward.py created.
+"""QUARANTINE (ward-beta): delete everything the removed ward-beta experiment (app/api/ward.py,
+see git history) created. Kept on its own so it still runs after the code is gone.
 
 Encounters and Locations tagged urn:stoptusinapp:quarantine|ward-beta are deleted; tray Tasks that
 pointed at them lose `location` / `encounter` and stay ordinary trays. Photos, Tasks and intake are kept.
@@ -9,9 +10,9 @@ pointed at them lose `location` / `encounter` and stay ordinary trays. Photos, T
 
 import sys
 
-from app.api.ward import QUARANTINE_SEARCH
 from app.tray import fhir_store as fs
 
+QUARANTINE_SEARCH = "urn:stoptusinapp:quarantine|ward-beta"
 KIND_ORDER = {"bd": 0, "ro": 1, "wa": 2}
 
 
