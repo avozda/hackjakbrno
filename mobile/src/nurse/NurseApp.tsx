@@ -7,7 +7,6 @@ import type { IntakeMeal, Patient } from '../api';
 import { useDebugHook } from '../dev/debug/hooks';
 import { Icon } from '../icons';
 import { TopBar } from '../layout';
-import { MascotDot } from '../Mascot';
 import { ScanScreen } from '../ScanScreen';
 import { shortCode } from '../storage';
 import { formatDay, usePatientData, type PatientData } from './intake';
@@ -137,7 +136,7 @@ type NurseTabsProps = {
 export function NurseTabs({ patient, data, screen, capturing, onScreen, onNew, onAfterPhoto, onReview }: NurseTabsProps) {
   const patientButton = (
     <Button variant="secondary" size="md" onPress={() => onScreen('patient')} accessibilityLabel={`Pacient ${shortCode(patient.code)}, detail`}>
-      <MascotDot size={22} />
+      <Icon name="user" size={18} />
       <Button.Label>{shortCode(patient.code)}</Button.Label>
     </Button>
   );

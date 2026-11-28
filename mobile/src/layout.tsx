@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from './icons';
-import { Mascot, MascotDot } from './Mascot';
+import { MascotDot } from './Mascot';
 
 type TopBarProps = {
   title?: string; // shown next to a back arrow; without it the bar shows the porce. wordmark (the dot is the mascot)
@@ -77,12 +77,11 @@ export function Page({ children, footer, scroll = true, refreshing = false, onRe
 }
 
 // One-line status message (errors, heads-ups). Keep the text short.
+// Plain status icon, no mascot: a screen shows Porcík at most once, and a notice can sit on any screen.
 export function Notice({ status, children }: { status: 'danger' | 'warning' | 'success' | 'default'; children: string }) {
   return (
     <Alert status={status} className={status === 'warning' ? 'border border-warning/40 bg-warning/20' : undefined}>
-      <Alert.Indicator>
-        <Mascot mood={status === 'success' ? 'happy' : status === 'default' ? 'default' : 'worried'} size={40} />
-      </Alert.Indicator>
+      <Alert.Indicator />
       <Alert.Content>
         <Alert.Title>{children}</Alert.Title>
       </Alert.Content>

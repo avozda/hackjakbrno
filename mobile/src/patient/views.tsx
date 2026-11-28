@@ -4,7 +4,7 @@ import { Image, View } from 'react-native';
 import type { IntakeMeal, Patient } from '../api';
 import { Icon } from '../icons';
 import { Notice, Page, TopBar } from '../layout';
-import { Mascot, MascotDot, MascotEmpty } from '../Mascot';
+import { Mascot } from '../Mascot';
 import { formatDay, formatTime, isToday } from '../nurse/intake';
 import { MEALS } from '../nurse/TrayFlow';
 import { shortCode } from '../storage';
@@ -29,7 +29,7 @@ export function PatientHomeView({ patient, waiting, meals, busy, error, refreshi
   const mealName = waiting?.meal ? MEALS[waiting.meal] ?? null : null;
   const patientButton = (
     <Button variant="secondary" size="md" onPress={onProfile} accessibilityLabel={`Pacient ${shortCode(patient.code)}, profil`}>
-      <MascotDot size={22} />
+      <Icon name="user" size={18} />
       <Button.Label>{shortCode(patient.code)}</Button.Label>
     </Button>
   );
@@ -72,7 +72,10 @@ export function PatientHomeView({ patient, waiting, meals, busy, error, refreshi
             Moje jídla
           </Typography>
           {meals.length === 0 ? (
-            <MascotEmpty text="Zatím žádná jídla." />
+            // text only: the heading above already has Porcík
+            <Typography color="muted" align="center" className="py-4">
+              Zatím žádná jídla.
+            </Typography>
           ) : (
             <ListGroup>
               {meals.map((m) => (
