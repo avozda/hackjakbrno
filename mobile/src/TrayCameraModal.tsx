@@ -12,6 +12,7 @@ import { Mascot, MascotDot } from './Mascot';
 import { PhotoGuide } from './PhotoGuide';
 import { registerTrayCameraHandler, type RawCameraAsset, type TrayCameraRequest } from './photo';
 import { loadPhotoGuideSeen, savePhotoGuideSeen } from './storage';
+import { EdgeSwipeBack } from './backGesture';
 
 // Full-screen in-app tray camera using expo-camera. Shows an overhead tray framing guide and,
 // for AFTER photos, a semi-transparent ghost overlay of the BEFORE photo so the tray lines up
@@ -36,7 +37,11 @@ export function TrayCameraHost() {
 
   return (
     <Modal visible={!!request} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => finish(null)}>
-      {request && <TrayCameraView request={request} onDone={finish} />}
+      {request && (
+        <EdgeSwipeBack root>
+          <TrayCameraView request={request} onDone={finish} />
+        </EdgeSwipeBack>
+      )}
     </Modal>
   );
 }

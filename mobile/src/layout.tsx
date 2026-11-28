@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useBackGesture } from './backGesture';
 import { t } from './i18n';
 import { Icon } from './icons';
 import { MascotDot } from './Mascot';
@@ -15,6 +16,7 @@ type TopBarProps = {
 
 export function TopBar({ title, onBack, right }: TopBarProps) {
   const insets = useSafeAreaInsets();
+  useBackGesture(onBack);
   return (
     <View className="flex-row items-center gap-1 border-b border-border bg-surface px-2 pb-2" style={{ paddingTop: insets.top + 6 }}>
       {onBack ? (

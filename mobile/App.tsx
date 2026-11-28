@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { EdgeSwipeBack } from './src/backGesture';
 import { DevBridge } from './src/dev/DevBridge';
 import { DebugMenu } from './src/dev/debug/DebugMenu';
 import { useDebugHook } from './src/dev/debug/hooks';
@@ -56,21 +57,23 @@ export default function App() {
       <SafeAreaProvider>
         <HeroUINativeProvider>
           {/* DevBridge: development-only screenshot bridge to the PC (src/dev). */}
-          <Shell key={epoch}>
-            {role === undefined || introSeen === undefined || langChosen === undefined ? (
-              <MascotLoading />
-            ) : !langChosen ? (
-              <LanguageScreen onDone={() => setLangChosen(true)} />
-            ) : role === 'nurse' ? (
-              <NurseApp onSwitchRole={() => choose(null)} />
-            ) : role === 'patient' ? (
-              <PatientApp onSwitchRole={() => choose(null)} />
-            ) : !introSeen ? (
-              <IntroScreen onDone={finishIntro} />
-            ) : (
-              <RoleScreen onChoose={choose} />
-            )}
-          </Shell>
+          <EdgeSwipeBack>
+            <Shell key={epoch}>
+              {role === undefined || introSeen === undefined || langChosen === undefined ? (
+                <MascotLoading />
+              ) : !langChosen ? (
+                <LanguageScreen onDone={() => setLangChosen(true)} />
+              ) : role === 'nurse' ? (
+                <NurseApp onSwitchRole={() => choose(null)} />
+              ) : role === 'patient' ? (
+                <PatientApp onSwitchRole={() => choose(null)} />
+              ) : !introSeen ? (
+                <IntroScreen onDone={finishIntro} />
+              ) : (
+                <RoleScreen onChoose={choose} />
+              )}
+            </Shell>
+          </EdgeSwipeBack>
           <TrayCameraHost />
           <DebugMenu />
           <StatusBar style="auto" />
