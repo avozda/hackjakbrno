@@ -9,20 +9,22 @@ import { TopBar } from '../layout';
 import { MascotDot } from '../Mascot';
 import { ScanScreen } from '../ScanScreen';
 import { shortCode } from '../storage';
-import { formatDay, usePatientData, type PatientData } from './intake';
+import { formatDay, isConfirmedStatus, usePatientData, type PatientData } from './intake';
 import { MealsTab } from './MealsTab';
 import { OverviewTab } from './OverviewTab';
 import { PatientInfo } from './PatientInfo';
 import { ReviewScreen, type ReviewTarget } from './ReviewScreen';
 import { captureForPatient, MEALS, TrayFlow, type TrayStart } from './TrayFlow';
+import { WardAnalyticsScreen } from './WardAnalyticsScreen';
 
 // Nurse view, one patient at a time (scan their wristband): Přehled · ( + ) · Jídla.
-// + takes a tray photo; the header button opens the patient page.
+// + takes a tray photo; the header buttons open the ward overview or the patient page.
 export type Screen = 'overview' | 'meals' | 'patient';
 
 export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   const [patient, setPatient] = useState<Patient | null>(null);
   const [screen, setScreen] = useState<Screen>('overview');
+  const [wardOpen, setWardOpen] = useState(false);
   const [start, setStart] = useState<TrayStart | null>(null);
   const [capturing, setCapturing] = useState(false);
   const [review, setReview] = useState<ReviewTarget | null>(null);
@@ -42,6 +44,19 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
     }
   }
 
+  if (wardOpen) {
+    return (
+      <WardAnalyticsScreen
+        onBack={() => setWardOpen(false)}
+        onSelectPatient={(p) => {
+          setPatient(p);
+          setScreen('overview');
+          setWardOpen(false);
+        }}
+      />
+    );
+  }
+
   if (!patient) {
     return (
       <ScanScreen
@@ -50,6 +65,7 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
           setPatient(p);
           setScreen('overview');
         }}
+        secondaryAction={{ label: 'Oddělení a kuchyně', onPress: () => setWardOpen(true) }}
         exit={{ label: 'Přepnout zobrazení', onPress: onSwitchRole }}
       />
     );
@@ -60,6 +76,7 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       <PatientInfo
         patient={patient}
         onBack={() => setScreen('overview')}
+        onOpenWard={() => setWardOpen(true)}
         onScanAnother={() => setPatient(null)}
         onSwitchRole={onSwitchRole}
       />
@@ -100,6 +117,7 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       screen={screen}
       capturing={capturing}
       onScreen={setScreen}
+      onOpenWard={() => setWardOpen(true)}
       onNew={() => newPhoto('ask')}
       onAfterPhoto={() => newPhoto('after')}
       onReview={(m) =>
@@ -108,7 +126,7 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
         setReview({
           beforeId: m.before_document_reference_id,
           afterId: m.after_document_reference_id,
-          readOnly: m.status === 'final',
+          readOnly: isConfirmedStatus(m.status),
           title: m.meal ? `${MEALS[m.meal] ?? m.meal} · ${formatDay(m.at)}` : undefined,
         })
       }
@@ -122,6 +140,7 @@ type NurseTabsProps = {
   screen: Screen;
   capturing: boolean;
   onScreen: (s: Screen) => void;
+  onOpenWard?: () => void;
   onNew: () => void;
   onAfterPhoto: () => void;
   onReview: (meal: IntakeMeal) => void;
@@ -129,18 +148,25 @@ type NurseTabsProps = {
 
 // The tabbed home (top bar, Přehled / Jídla, bottom bar) as a display component; also rendered
 // by the dev gallery with sample data.
-export function NurseTabs({ patient, data, screen, capturing, onScreen, onNew, onAfterPhoto, onReview }: NurseTabsProps) {
-  const patientButton = (
-    <Button variant="secondary" size="md" onPress={() => onScreen('patient')} accessibilityLabel={`Pacient ${shortCode(patient.code)}, detail`}>
-      <MascotDot size={22} />
-      <Button.Label>{shortCode(patient.code)}</Button.Label>
-    </Button>
+export function NurseTabs({ patient, data, screen, capturing, onScreen, onOpenWard, onNew, onAfterPhoto, onReview }: NurseTabsProps) {
+  const headerRight = (
+    <View className="flex-row items-center gap-2">
+      {onOpenWard && (
+        <Button variant="secondary" size="md" isIconOnly onPress={onOpenWard} accessibilityLabel="Přehled oddělení a kuchyně">
+          <Icon name="chart" size={18} />
+        </Button>
+      )}
+      <Button variant="secondary" size="md" onPress={() => onScreen('patient')} accessibilityLabel={`Pacient ${shortCode(patient.code)}, detail`}>
+        <MascotDot size={22} />
+        <Button.Label>{shortCode(patient.code)}</Button.Label>
+      </Button>
+    </View>
   );
   const waiting = !!data.openTray?.before_document_reference_id;
 
   return (
     <View className="flex-1 bg-background">
-      <TopBar right={patientButton} />
+      <TopBar right={headerRight} />
       <View className="flex-1">
         {screen === 'meals' ? <MealsTab data={data} onAfterPhoto={onAfterPhoto} onReview={onReview} /> : <OverviewTab data={data} />}
       </View>

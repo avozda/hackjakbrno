@@ -9,13 +9,14 @@ from app.tray.fhir_store import FLAG_CODE, ITEM_SYSTEM, OBS_CODE
 
 def kitchen_waste_summary(conn=None, limit: int = 50) -> list[dict]:
     """Per-dish leftover share across all patients, joining projected FHIR Observations with Kitchen.*."""
+    limit = max(1, min(int(limit), 200))
     own = conn is None
     conn = conn or iris_connection()
     try:
         cur = conn.cursor()
         cur.execute(
             f"""
-            SELECT TOP {int(limit)}
+            SELECT TOP {limit}
                 MAX(c.CompText) AS dish,
                 COUNT(DISTINCT c.ID) AS meals_observed,
                 ROUND(AVG(c.CompValue) * 100, 1) AS avg_percent_left,
@@ -74,7 +75,8 @@ def ward_overview(conn=None) -> dict:
                 ROUND(AVG(o.EnergyPercent), 1) AS avg_energy_percent,
                 SUM(CASE WHEN o.EnergyPercent <= 50 THEN 1 ELSE 0 END) AS low_meals,
                 MAX(o.EffectiveDateTime) AS last_meal_at,
-                MAX(CASE WHEN f.Status = 'active' THEN 1 ELSE 0 END) AS active_flag
+                MAX(CASE WHEN f.Status = 'active' THEN 1 ELSE 0 END) AS active_flag,
+                SUM(CASE WHEN o.Status = 'preliminary' THEN 1 ELSE 0 END) AS unconfirmed_meals
             FROM IntakeSQL.Observation o
             LEFT JOIN IntakeSQL.Flag f
               ON f.SubjectRef = o.SubjectRef AND f.Code = ?
@@ -93,6 +95,7 @@ def ward_overview(conn=None) -> dict:
                 "low_meals": int(r[3] or 0),
                 "last_meal_at": r[4],
                 "low_intake_flag": bool(r[5]),
+                "unconfirmed_meals": int(r[6] or 0) if len(r) > 6 else 0,
             }
             for r in cur.fetchall()
         ]
@@ -100,6 +103,7 @@ def ward_overview(conn=None) -> dict:
             "source": "IRIS FHIR SQL Builder (IntakeSQL.*)",
             "patients_tracked": len(patients),
             "patients_flagged": sum(1 for p in patients if p["low_intake_flag"]),
+            "unconfirmed_total": sum(p["unconfirmed_meals"] for p in patients),
             "patients": patients,
         }
     finally:
@@ -109,13 +113,14 @@ def ward_overview(conn=None) -> dict:
 
 def alert_history(conn=None, limit: int = 50) -> list[dict]:
     """Recent low-intake alert events recorded by IRIS Interoperability (Stoptusin.AlertOperation)."""
+    limit = max(1, min(int(limit), 200))
     own = conn is None
     conn = conn or iris_connection()
     try:
         cur = conn.cursor()
         cur.execute(
             f"""
-            SELECT TOP {int(limit)}
+            SELECT TOP {limit}
                 ID, PatientId, ObservationId, FlagId, Active, LowMeals, EvaluatedMeals,
                 LatestEnergyPercent, RuleText, EventTimeUTC
             FROM Stoptusin.AlertLog

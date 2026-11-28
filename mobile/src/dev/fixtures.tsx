@@ -9,6 +9,7 @@ import { MacroCard } from '../nurse/MacroCard';
 import { NurseTabs } from '../nurse/NurseApp';
 import { PatientInfo } from '../nurse/PatientInfo';
 import { PhotoPair } from '../nurse/ReviewScreen';
+import { WardAnalyticsView } from '../nurse/WardAnalyticsScreen';
 import { TrayCameraView } from '../TrayCameraModal';
 import { PatientHomeView, PatientProfileView, PatientResultView } from '../patient/views';
 import { IntroScreen } from '../IntroScreen';
@@ -38,7 +39,15 @@ const today = new Date().toISOString().slice(0, 10);
 const base: PatientData = { intake: null, openTray: null, error: null, loading: false, refreshing: false, reload: noop };
 const full: PatientData = {
   ...base,
-  intake: { days: [{ date: today, meals: 2, energy_kj: 2858, protein_g: 27.6 }], recent_meals: meals.slice(0, 3), meals, low_intake: true, rule: '' },
+  intake: {
+    days: [{ date: today, meals: 2, energy_kj: 2858, protein_g: 27.6, carbs_g: 84.2, fat_g: 24.5 }],
+    recent_meals: meals.slice(0, 3),
+    meals,
+    low_intake: true,
+    rule: '',
+    diet: 3,
+    daily_target: { date: today, diet: 3, energy_kj: 8800, energy_kcal: 2103, protein_g: 82, carbs_g: 255, fat_g: 75 },
+  },
 };
 const recipes: Recipe[] = [
   { meal: 'Ob', name: '*vepřová pečeně selská N', energy_kj: 1633.4, protein_g: 27.99, carbs_g: 7.74, fat_g: 27.15 },
@@ -103,4 +112,35 @@ export const FIXTURES: { name: string; element: ReactNode }[] = [
   { name: '11b-patient-failed', element: <PatientResultView status="failed" afterUri={null} message="Bez připojení. Zkuste to znovu." onRetry={noop} onRetake={noop} onHome={noop} /> },
   { name: '12-camera-before', element: <TrayCameraView request={{ title: 'Foto před jídlem' }} onDone={noop} /> },
   { name: '12b-camera-after', element: <TrayCameraView request={{ title: 'Foto po jídle', ghostUri: 'https://images.dog.ceo/breeds/retriever-golden/n02099601_3004.jpg' }} onDone={noop} /> },
+  {
+    name: '13-ward-analytics',
+    element: (
+      <WardAnalyticsView
+        ward={{
+          source: 'IRIS FHIR SQL Builder (IntakeSQL.*)',
+          patients_tracked: 3,
+          patients_flagged: 1,
+          unconfirmed_total: 2,
+          patients: [
+            { patient_id: '6', meals: 5, avg_energy_percent: 42, low_meals: 3, last_meal_at: at(0, 12), low_intake_flag: true, unconfirmed_meals: 1 },
+            { patient_id: '14', meals: 4, avg_energy_percent: 68, low_meals: 1, last_meal_at: at(0, 12), low_intake_flag: false, unconfirmed_meals: 1 },
+            { patient_id: '22', meals: 3, avg_energy_percent: 88, low_meals: 0, last_meal_at: at(0, 7), low_intake_flag: false, unconfirmed_meals: 0 },
+          ],
+        }}
+        dishes={[
+          { dish: '*vepřová pečeně selská N', meals_observed: 8, avg_percent_left: 62.5, avg_percent_eaten: 37.5, served_protein_g: 28, served_energy_kj: 1633, category: 'maso' },
+          { dish: '*kapusta - N', meals_observed: 8, avg_percent_left: 41.0, avg_percent_eaten: 59.0, served_protein_g: 2.2, served_energy_kj: 492, category: 'zelenina' },
+        ]}
+        alerts={[
+          { id: 1, patient_id: '6', observation_id: '99', flag_id: '12', active: true, low_meals: 2, evaluated_meals: 3, latest_energy_percent: 38, rule: null, event_time_utc: at(0, 12) },
+        ]}
+        loading={false}
+        refreshing={false}
+        error={null}
+        onRefresh={noop}
+        onBack={noop}
+        onSelectPatient={noop}
+      />
+    ),
+  },
 ];

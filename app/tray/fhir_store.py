@@ -137,7 +137,7 @@ def _interpretation(energy_pct: float | None) -> list[dict] | None:
 
 def intake_observation(patient_id: str, after_doc_id: str, before_doc_id: str, leftovers: dict,
                        tag: dict | None = None, nutrition_order_id: str | None = None,
-                       confirmed: bool = False) -> dict:
+                       confirmed: bool = False, effective_datetime: str | None = None) -> dict:
     """Observation of what a patient ate from one tray. `leftovers` is LeftoverResult.dict()."""
     eaten = leftovers["intake"]["eaten"]
     pct = leftovers["intake"]["percent_eaten"]
@@ -165,7 +165,7 @@ def intake_observation(patient_id: str, after_doc_id: str, before_doc_id: str, l
                       "text": "nutrition"}],
         "code": {"coding": [{"system": OBS_SYSTEM, "code": OBS_CODE}], "text": "Meal intake from tray photos"},
         "subject": {"reference": f"Patient/{patient_id}"},
-        "effectiveDateTime": _now(),
+        "effectiveDateTime": effective_datetime or _now(),
         "valueQuantity": _quantity(energy_pct if energy_pct is not None else 0, "%"),
         "method": {"text": method},
         "derivedFrom": [{"reference": f"DocumentReference/{before_doc_id}"},
@@ -189,15 +189,39 @@ def _now() -> str:
 
 
 def save_intake_observation(body: dict, s=None) -> dict:
-    """Create or update (same after photo) the intake Observation."""
+    """Create or update (same after photo) the intake Observation.
+
+    Preserves the original effectiveDateTime on update so confirming an older meal does not
+    shift it into today's daily total or reorder the sliding 3-meal alert window.
+    """
     s = s or _session()
     existing = _search_one(s, "Observation", {"identifier": f"{INTAKE_ID_SYSTEM}|{body['identifier'][0]['value']}"})
     if existing:
         body = {**body, "id": existing["id"]}
-        if body["status"] == "final" and existing.get("status") in ("preliminary", "final"):
-            body["status"] = "amended" if existing.get("status") == "final" else "final"
+        if existing.get("effectiveDateTime"):
+            body["effectiveDateTime"] = existing["effectiveDateTime"]
+        if body["status"] == "final" and existing.get("status") in ("preliminary", "final", "amended"):
+            body["status"] = "amended" if existing.get("status") in ("final", "amended") else "final"
         return _write(s, "PUT", f"Observation/{existing['id']}", body)
     return _write(s, "POST", "Observation", body)
+
+
+def latest_patient_diet(patient_id: str, s=None) -> tuple[int, str] | None:
+    """Return (diet, YYYY-MM-DD) from the patient's newest NutritionOrder, or None."""
+    s = s or _session()
+    orders = _search(s, "NutritionOrder", {"patient": f"Patient/{patient_id}", "_count": 20})
+    orders.sort(key=lambda o: o.get("dateTime") or "", reverse=True)
+    for o in orders:
+        dt = (o.get("dateTime") or "")[:10]
+        types = (o.get("oralDiet") or {}).get("type") or []
+        for t in types:
+            for c in t.get("coding") or []:
+                if c.get("system") == DIET_SYSTEM and c.get("code"):
+                    try:
+                        return int(c["code"]), dt
+                    except ValueError:
+                        continue
+    return None
 
 
 def intake_observations(patient_id: str, s=None, count: int = 100) -> list[dict]:

@@ -1,17 +1,20 @@
 import * as Haptics from 'expo-haptics';
-import { Button, Card, Spinner, Typography } from 'heroui-native';
+import { Button, Card, Chip, Spinner, Typography } from 'heroui-native';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert as NativeAlert, Image, Modal, Pressable, View } from 'react-native';
 
 import {
   confirmLeftovers,
+  getMenuOptions,
   getOpenTray,
+  overrideTray,
   photoImageUrl,
   uploadAfterPhoto,
   uploadPlatePhoto,
   waitForLeftovers,
   waitForTray,
   type LeftoverResult,
+  type MenuOptions,
   type Patient,
   type TrayMatch,
 } from '../api';
@@ -71,10 +74,10 @@ export async function captureForPatient(patientId: string, intent: Intent = 'ask
 
 type State =
   | { name: 'working'; label: string }
-  | { name: 'tray'; tray: TrayMatch }
+  | { name: 'tray'; docId: string; tray: TrayMatch }
   | { name: 'review'; afterId: string; result: LeftoverResult; tray: TrayMatch }
   | { name: 'saved'; result: LeftoverResult; tray: TrayMatch }
-  | { name: 'error'; message: string };
+  | { name: 'error'; message: string; docId?: string };
 
 const success = () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
 
@@ -86,13 +89,15 @@ export function TrayFlow({ patient, start, onClose }: { patient: Patient; start:
 
   const process = useCallback(
     async (s: TrayStart) => {
+      let uploadedBeforeId: string | undefined;
       try {
         if (s.kind === 'before') {
           setState({ name: 'working', label: 'Čtu štítek… první fotka může trvat až minutu' });
           const stored = await uploadPlatePhoto(patient.patient_id, s.photo);
+          uploadedBeforeId = stored.document_reference_id;
           const result = await waitForTray(stored.document_reference_id);
           if (result.status === 'failed' || !result.result) throw new Error('Štítek se nepodařilo přečíst.');
-          setState({ name: 'tray', tray: result.result });
+          setState({ name: 'tray', docId: stored.document_reference_id, tray: result.result });
           if (result.result.ok) success();
         } else {
           setState({ name: 'working', label: 'Odhaduji, kolik se snědlo…' });
@@ -102,7 +107,7 @@ export function TrayFlow({ patient, start, onClose }: { patient: Patient; start:
           setState({ name: 'review', afterId: stored.document_reference_id, result: result.result, tray: s.tray });
         }
       } catch (e) {
-        setState({ name: 'error', message: friendlyError(e) });
+        setState({ name: 'error', message: friendlyError(e), docId: uploadedBeforeId });
       }
     },
     [patient.patient_id],
@@ -198,6 +203,16 @@ export function TrayFlow({ patient, start, onClose }: { patient: Patient; start:
         {issue && <Notice status="warning">{issue.title}</Notice>}
         {state.name === 'tray' && state.tray.recipes.length > 0 && <TrayCard tray={state.tray} />}
         {state.name === 'tray' && !issue && <Notice status="success">Uloženo. Po jídle vyfoťte zbytky.</Notice>}
+        {((state.name === 'tray' && !!issue) || (state.name === 'error' && current.kind === 'before' && !!state.docId)) && (
+          <ManualTrayPicker
+            docId={state.name === 'tray' ? state.docId : state.docId!}
+            initial={state.name === 'tray' ? state.tray.tag : undefined}
+            onConfirmed={(tray) => {
+              success();
+              setState({ name: 'tray', docId: state.name === 'tray' ? state.docId : state.docId!, tray });
+            }}
+          />
+        )}
 
         {state.name === 'saved' && (
           <View className="items-center">
@@ -240,6 +255,119 @@ function TrayCard({ tray }: { tray: TrayMatch }) {
           Podáno {Math.round((totals.energy_kj ?? 0) / KJ_PER_KCAL)} kcal · bílkoviny {Math.round(totals.protein_g ?? 0)} g
           {fromPlate ? ' · jídlo určeno podle talíře' : ''}
         </Card.Description>
+      </Card.Body>
+    </Card>
+  );
+}
+
+const DEFAULT_OPTIONS: MenuOptions = {
+  dates: ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29'],
+  diets: [2, 3, 4, 9],
+  meals: ['Sn', 'Ob', 'Ve', 'Sv'],
+};
+
+// Manual diet/meal/date picker when the paper tag is unreadable or disagrees with the plate.
+function ManualTrayPicker({
+  docId,
+  initial,
+  onConfirmed,
+}: {
+  docId: string;
+  initial?: TrayMatch['tag'];
+  onConfirmed: (tray: TrayMatch) => void;
+}) {
+  const [options, setOptions] = useState<MenuOptions>(DEFAULT_OPTIONS);
+  const [diet, setDiet] = useState<number>(initial?.diet && DEFAULT_OPTIONS.diets.includes(initial.diet) ? initial.diet : 3);
+  const [meal, setMeal] = useState<string>(initial?.meal && MEALS[initial.meal] ? initial.meal : 'Ob');
+  const [date, setDate] = useState<string>(initial?.date || DEFAULT_OPTIONS.dates[0]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    getMenuOptions()
+      .then((opts) => {
+        if (!alive || !opts.dates.length) return;
+        setOptions(opts);
+        if (!initial?.date || !opts.dates.includes(initial.date)) {
+          const today = new Date().toISOString().slice(0, 10);
+          setDate(opts.dates.includes(today) ? today : opts.dates[opts.dates.length - 1]);
+        }
+        if (initial?.diet && opts.diets.includes(initial.diet)) setDiet(initial.diet);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [initial?.date, initial?.diet]);
+
+  async function submit() {
+    setBusy(true);
+    setError(null);
+    try {
+      const saved = await overrideTray(docId, { date, diet, meal });
+      if (!saved.result) throw new Error('Jídlo se nepodařilo uložit.');
+      onConfirmed(saved.result);
+    } catch (e) {
+      setError(friendlyError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <Card.Body className="gap-3">
+        <View>
+          <Card.Title>Vybrat jídlo ručně</Card.Title>
+          <Card.Description>Pokud štítek nejde přečíst, vyberte dietu, chod a datum z jídelníčku.</Card.Description>
+        </View>
+        <View className="gap-1.5">
+          <Typography type="body-xs" color="muted" weight="semibold">
+            Dieta
+          </Typography>
+          <View className="flex-row flex-wrap gap-2">
+            {options.diets.map((d) => (
+              <Pressable key={d} onPress={() => setDiet(d)} accessibilityRole="button" accessibilityState={{ selected: diet === d }}>
+                <Chip variant={diet === d ? 'primary' : 'soft'} color={diet === d ? 'accent' : 'default'}>
+                  Dieta {d}
+                </Chip>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+        <View className="gap-1.5">
+          <Typography type="body-xs" color="muted" weight="semibold">
+            Jídlo
+          </Typography>
+          <View className="flex-row flex-wrap gap-2">
+            {options.meals.map((m) => (
+              <Pressable key={m} onPress={() => setMeal(m)} accessibilityRole="button" accessibilityState={{ selected: meal === m }}>
+                <Chip variant={meal === m ? 'primary' : 'soft'} color={meal === m ? 'accent' : 'default'}>
+                  {MEALS[m] ?? m}
+                </Chip>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+        <View className="gap-1.5">
+          <Typography type="body-xs" color="muted" weight="semibold">
+            Datum
+          </Typography>
+          <View className="flex-row flex-wrap gap-2">
+            {options.dates.map((d) => (
+              <Pressable key={d} onPress={() => setDate(d)} accessibilityRole="button" accessibilityState={{ selected: date === d }}>
+                <Chip variant={date === d ? 'primary' : 'soft'} color={date === d ? 'accent' : 'default'}>
+                  {shortDate(d)}
+                </Chip>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+        {error && <Notice status="danger">{error}</Notice>}
+        <Button size="md" isDisabled={busy} onPress={submit}>
+          {busy ? <Spinner color="#ffffff" /> : <Button.Label>Potvrdit výběr jídla</Button.Label>}
+        </Button>
       </Card.Body>
     </Card>
   );

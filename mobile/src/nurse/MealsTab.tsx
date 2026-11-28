@@ -8,7 +8,7 @@ import { Notice, Page } from '../layout';
 import { MascotEmpty, MascotLoading } from '../Mascot';
 import { PortionRing } from '../PortionRing';
 import { shortDate } from '../text';
-import { formatDay, formatTime, isToday, LOW_PERCENT, mealsNewestFirst, type PatientData } from './intake';
+import { formatDay, formatTime, isConfirmedStatus, isToday, LOW_PERCENT, mealsNewestFirst, type PatientData } from './intake';
 import { MEALS } from './TrayFlow';
 
 type Props = { data: PatientData; onAfterPhoto: () => void; onReview: (meal: IntakeMeal) => void };
@@ -24,8 +24,8 @@ export function MealsTab({ data, onAfterPhoto, onReview }: Props) {
   if (loading) return <MascotLoading />;
 
   const meals = mealsNewestFirst(intake);
-  const unconfirmed = meals.filter((m) => m.status !== 'final');
-  const confirmed = meals.filter((m) => m.status === 'final');
+  const unconfirmed = meals.filter((m) => !isConfirmedStatus(m.status));
+  const confirmed = meals.filter((m) => isConfirmedStatus(m.status));
   const waiting = !!openTray?.before_document_reference_id;
   const openTag = openTray?.tray?.result?.tag;
 

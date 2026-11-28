@@ -10,6 +10,14 @@ ORDER BY r.jidlo, r.receptura
 """
 
 
+_DIRECT_LOOKUP = """
+SELECT r.jidlo, r.receptura, r.energie_kj, r.bilkoviny_g, r.sacharidy_g, r.tuky_g
+FROM Kitchen.Recipe r
+WHERE r.dieta = ? AND r.jidlo = ? AND r.datum = ?
+ORDER BY r.jidlo, r.receptura
+"""
+
+
 @dataclass
 class Recipe:
     meal: str
@@ -29,7 +37,12 @@ def lookup(date: str, tag_diet: int, tag_meal: str, conn=None) -> list[Recipe]:
     try:
         cur = conn.cursor()
         cur.execute(_LOOKUP, [int(tag_diet), tag_meal, date])
-        return [Recipe(r[0], r[1], *(float(x) for x in r[2:])) for r in cur.fetchall()]
+        rows = cur.fetchall()
+        if not rows:
+            # Direct fallback for diets/meals not explicitly listed in Kitchen.DietMap (e.g. diet 4, Sv, Př, V2).
+            cur.execute(_DIRECT_LOOKUP, [int(tag_diet), tag_meal, date])
+            rows = cur.fetchall()
+        return [Recipe(r[0], r[1], *(float(x) for x in r[2:])) for r in rows]
     finally:
         if own:
             conn.close()
@@ -42,6 +55,28 @@ def menu_dates(conn=None) -> list[str]:
         cur = conn.cursor()
         cur.execute("SELECT DISTINCT datum FROM Kitchen.Recipe ORDER BY datum")
         return [r[0] for r in cur.fetchall()]
+    finally:
+        if own:
+            conn.close()
+
+
+def menu_options(conn=None) -> dict:
+    """Available dates, tag diets, and meal codes for manual tray selection."""
+    own = conn is None
+    conn = conn or iris_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT DISTINCT datum FROM Kitchen.Recipe ORDER BY datum")
+        dates = [str(r[0]) for r in cur.fetchall()]
+        cur.execute("SELECT DISTINCT dieta FROM Kitchen.Recipe ORDER BY dieta")
+        recipe_diets = {int(r[0]) for r in cur.fetchall()}
+        try:
+            cur.execute("SELECT DISTINCT tag_diet FROM Kitchen.DietMap")
+            map_diets = {int(r[0]) for r in cur.fetchall()}
+        except Exception:
+            map_diets = set()
+        diets = sorted(recipe_diets | map_diets) or [2, 3, 4, 9]
+        return {"dates": dates, "diets": diets, "meals": ["Sn", "Ob", "Ve", "Sv"]}
     finally:
         if own:
             conn.close()

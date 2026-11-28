@@ -112,3 +112,50 @@ def test_task_view_parses_result():
     task = {"id": "t", "status": "completed", "lastModified": "x",
             "output": [{"type": {"text": "tray-match"}, "valueString": json.dumps({"ok": True})}]}
     assert tray.task_view(task) == {"status": "completed", "task_id": "t", "updated_at": "x", "result": {"ok": True}}
+
+
+def test_manual_tray_override_and_menu_options(fake, monkeypatch):
+    from app.tray import menu
+
+    sample_recipes = [menu.Recipe("Ob", "*vepřová pečeně selská N", 1633.4, 27.99, 7.74, 27.15)]
+
+    def search_one(s, rtype, params):
+        sys_val = params["identifier"]
+        system, val = sys_val.split("|", 1)
+        return next(
+            (r for (t, _), r in fake.db.items() if t == rtype
+             and any(i.get("system") == system and i.get("value") == val for i in r.get("identifier", []))),
+            None,
+        )
+
+    monkeypatch.setattr(tray.fhir_store, "_search_one", search_one)
+    monkeypatch.setattr(tray.fhir_store, "save_nutrition_order", lambda pid, tag, recs, tots, s=None: {"id": "no-manual"})
+    monkeypatch.setattr(menu, "lookup", lambda dt, d, m, conn=None: sample_recipes if (dt == "2026-11-23" and d == 4 and m == "Ob") else [])
+    monkeypatch.setattr(menu, "menu_options", lambda conn=None: {"dates": ["2026-11-23"], "diets": [2, 3, 4, 9], "meals": ["Sn", "Ob", "Ve", "Sv"]})
+    # Initial automatic read fails
+    monkeypatch.setattr(tray, "identify_tray", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("unreadable")))
+
+    with TestClient(main.app) as client:
+        opts = client.get("/v1/menu/options")
+        assert opts.status_code == 200 and 4 in opts.json()["diets"]
+
+        doc_id = client.post("/v1/patients/p1/photos", files={"file": ("t.jpg", JPEG)}).json()["document_reference_id"]
+        assert client.get(f"/v1/photos/{doc_id}/tray").json()["status"] == "failed"
+
+        # Unknown menu entry returns 409
+        bad = client.put(f"/v1/photos/{doc_id}/tray", json={"date": "2026-11-30", "diet": 4, "meal": "Ob"})
+        assert bad.status_code == 409
+
+        # Unknown doc returns 404
+        assert client.put("/v1/photos/999/tray", json={"date": "2026-11-23", "diet": 4, "meal": "Ob"}).status_code == 404
+
+        # Valid manual selection recovers the Task and saves NutritionOrder
+        ok = client.put(f"/v1/photos/{doc_id}/tray", json={"date": "2026-11-23", "diet": 4, "meal": "Ob"})
+        assert ok.status_code == 200, ok.text
+        body = ok.json()
+        assert body["status"] == "completed"
+        assert body["error"] is None
+        assert body["result"]["ok"] is True
+        assert body["result"]["tag"]["source"] == "manual"
+        assert body["result"]["tag"]["diet"] == 4
+        assert body["result"]["fhir"]["nutrition_order"] == "no-manual"

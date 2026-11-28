@@ -15,7 +15,7 @@ import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
-from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Request, Response, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -116,6 +116,12 @@ class CorrectionIn(BaseModel):
     fractions_left: list[float]  # one per item, in the order of result.items
 
 
+class TrayOverrideIn(BaseModel):
+    date: str
+    diet: int
+    meal: str
+
+
 @app.exception_handler(fhir.FhirError)
 async def fhir_error(_: Request, exc: fhir.FhirError):
     log.error("FHIR error: %s", exc)
@@ -197,6 +203,26 @@ async def tray_status(document_reference_id: str, request: Request):
     if task is None:
         raise HTTPException(404, f"No tray job for DocumentReference/{document_reference_id}")
     return TrayStatus(**tray.task_view(task))
+
+
+@app.put("/v1/photos/{document_reference_id}/tray", response_model=TrayStatus)
+async def override_tray(document_reference_id: str, body: TrayOverrideIn):
+    """Manual nurse selection of diet, meal and date when the tray tag could not be read."""
+    try:
+        view = await asyncio.to_thread(tray.override_tray, document_reference_id, body.date, body.diet, body.meal)
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    return TrayStatus(**view)
+
+
+@app.get("/v1/menu/options")
+async def menu_options():
+    """Available dates, diets and meal codes from Kitchen.* for manual tray confirmation."""
+    from app.tray import menu
+
+    return await asyncio.to_thread(menu.menu_options)
 
 
 # --- After-meal photo -> leftovers ------------------------------------------------------------
@@ -285,19 +311,29 @@ async def photo_image(document_reference_id: str, request: Request):
 
 @app.get("/v1/patients/{patient_id}/intake")
 async def patient_intake(patient_id: str):
-    """Daily eaten energy/protein and the low-intake flag from the patient's intake Observations."""
-    from app.tray import fhir_store
+    """Daily eaten energy/protein/carbs, daily target and low-intake flag from the patient's Observations."""
+    from app.tray import fhir_store, menu
 
     def _load():
         s = fhir_store._session()
-        return fhir_store.intake_observations(patient_id, s), fhir_store.get_low_intake_flag(patient_id, s)
+        obs = fhir_store.intake_observations(patient_id, s)
+        flag = fhir_store.get_low_intake_flag(patient_id, s)
+        diet, target = None, None
+        try:
+            latest = fhir_store.latest_patient_diet(patient_id, s)
+            if latest:
+                diet, dt = latest
+                target = menu.daily_target(dt, diet)
+        except Exception:
+            log.debug("daily target lookup skipped for Patient/%s", patient_id, exc_info=True)
+        return obs, flag, target, diet
 
-    observations, flag = await asyncio.to_thread(_load)
-    return leftovers.intake_summary(observations, flag=flag)
+    observations, flag, target, diet = await asyncio.to_thread(_load)
+    return leftovers.intake_summary(observations, flag=flag, daily_target=target, diet=diet)
 
 
 @app.get("/v1/analytics/kitchen-waste")
-async def kitchen_waste(limit: int = 50):
+async def kitchen_waste(limit: int = Query(50, ge=1, le=200)):
     """Per-dish leftover share across all patients (FHIR SQL Builder IntakeSQL.* JOIN Kitchen.*)."""
     return {"source": "IRIS FHIR SQL Builder (IntakeSQL.* JOIN Kitchen.*)",
             "dishes": await asyncio.to_thread(analytics.kitchen_waste_summary, None, limit)}
@@ -310,7 +346,7 @@ async def ward_analytics():
 
 
 @app.get("/v1/analytics/alerts")
-async def alert_analytics(limit: int = 50):
+async def alert_analytics(limit: int = Query(50, ge=1, le=200)):
     """Low-intake clinical alert log written by IRIS Interoperability (Stoptusin.AlertOperation)."""
     return {"source": "IRIS Interoperability (Stoptusin.AlertLog)",
             "alerts": await asyncio.to_thread(analytics.alert_history, None, limit)}

@@ -142,15 +142,17 @@ def test_pick_open_tray_and_intake_summary():
     assert api_leftovers.pick_open_tray(trays, lefts)["focus"]["reference"] == "DocumentReference/1"
     assert api_leftovers.pick_open_tray(trays[:2], lefts) is None
 
-    def obs(day, pct, kj):
+    def obs(day, pct, kj, carbs=0.0):
         return {"effectiveDateTime": f"{day}T12:00:00Z", "status": "final", "component": [
             {"code": {"coding": [{"code": "energy-eaten"}]}, "valueQuantity": {"value": kj}},
+            {"code": {"coding": [{"code": "carbohydrate-eaten"}]}, "valueQuantity": {"value": carbs}},
             {"code": {"coding": [{"code": "energy-percent-eaten"}]}, "valueQuantity": {"value": pct}}]}
 
-    s = api_leftovers.intake_summary([obs("2026-11-27", 90, 2000), obs("2026-11-28", 40, 800),
-                                      obs("2026-11-28", 30, 500)])
+    s = api_leftovers.intake_summary([obs("2026-11-27", 90, 2000, 40.0), obs("2026-11-28", 40, 800, 22.5),
+                                      obs("2026-11-28", 30, 500, 10.0)])
     assert s["low_intake"] is True
-    assert s["days"][1] == {"date": "2026-11-28", "meals": 2, "energy_kj": 1300.0, "protein_g": 0.0}
+    assert s["days"][1] == {"date": "2026-11-28", "meals": 2, "energy_kj": 1300.0, "protein_g": 0.0,
+                            "carbs_g": 32.5, "fat_g": 0.0}
     assert api_leftovers.intake_summary([obs("2026-11-28", 90, 1)])["low_intake"] is False
 
 

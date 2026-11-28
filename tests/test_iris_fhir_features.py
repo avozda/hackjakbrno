@@ -79,9 +79,13 @@ def test_sync_low_intake_flag_lifecycle(monkeypatch):
 def test_intake_summary_includes_fhir_flag():
     flag = fhir_store.low_intake_flag("p1", active=True)
     flag["id"] = "flag-7"
-    out = leftovers.intake_summary([], flag=flag)
+    target = {"date": "2026-11-28", "diet": 9, "energy_kj": 8200.0, "protein_g": 85.0,
+              "carbs_g": 220.0, "fat_g": 65.0, "energy_kcal": 1959.8}
+    out = leftovers.intake_summary([], flag=flag, daily_target=target, diet=9)
     assert out["fhir_flag"]["id"] == "flag-7"
     assert out["fhir_flag"]["status"] == "active"
+    assert out["diet"] == 9
+    assert out["daily_target"]["carbs_g"] == 220.0
 
 
 def test_analytics_endpoints(monkeypatch):
@@ -89,7 +93,8 @@ def test_analytics_endpoints(monkeypatch):
         {"dish": "*vepřová pečeně selská N", "meals_observed": 3, "avg_percent_left": 60.0}
     ])
     monkeypatch.setattr(analytics, "ward_overview", lambda conn=None: {
-        "source": "IRIS FHIR SQL Builder (IntakeSQL.*)", "patients_tracked": 1, "patients_flagged": 1, "patients": []
+        "source": "IRIS FHIR SQL Builder (IntakeSQL.*)", "patients_tracked": 1, "patients_flagged": 1,
+        "unconfirmed_total": 0, "patients": []
     })
     monkeypatch.setattr(analytics, "alert_history", lambda conn=None, limit=50: [
         {"id": 1, "patient_id": "p1", "flag_id": "f1", "active": True}
@@ -104,3 +109,5 @@ def test_analytics_endpoints(monkeypatch):
         assert r2.status_code == 200 and r2.json()["patients_flagged"] == 1
         r3 = client.get("/v1/analytics/alerts")
         assert r3.status_code == 200 and r3.json()["alerts"][0]["active"] is True
+        assert client.get("/v1/analytics/kitchen-waste?limit=0").status_code == 422
+        assert client.get("/v1/analytics/alerts?limit=500").status_code == 422

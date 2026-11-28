@@ -23,10 +23,15 @@ def test_meal_codes():
     assert normalise_meal("Jídlo: Sn") == "Sn"
     assert normalise_meal("večeře") == "Ve"
     assert normalise_meal("OB") == "Ob"
+    assert normalise_meal("svačina") == "Sv"
+    assert normalise_meal("přesnídávka") == "Př"
+    assert normalise_meal("druhá večeře") == "V2"
 
 
 def test_validate():
     assert validate(TagReading(diet=3, meal="Ob", date="2026-11-24"), MENU) == []
+    assert validate(TagReading(diet=4, meal="Sv", date="2026-11-24"), MENU) == []
+    assert validate(TagReading(diet=9, meal="V2", date="2026-11-24"), MENU) == []
     assert len(validate(TagReading(diet=5, meal="Xx", date="2026-12-01"), MENU)) == 3
 
 

@@ -15,12 +15,15 @@ from pydantic import BaseModel
 
 from app.tray.tag_crop import find_tag
 
-VALID_DIETS = {2, 3, 9}
-VALID_MEALS = {"Sn", "Ob", "Ve"}
+VALID_DIETS = {2, 3, 4, 9}
+VALID_MEALS = {"Sn", "Ob", "Ve", "Př", "Sv", "V2"}
 _MEAL_WORDS = {
     "sn": "Sn", "snidane": "Sn", "snídaně": "Sn",
+    "pr": "Př", "př": "Př", "presnidavka": "Př", "přesnídávka": "Př",
     "ob": "Ob", "obed": "Ob", "oběd": "Ob",
+    "sv": "Sv", "svacina": "Sv", "svačina": "Sv",
     "ve": "Ve", "vecere": "Ve", "večeře": "Ve",
+    "v2": "V2", "druha vecere": "V2", "druhá večeře": "V2",
 }
 
 UPRIGHT_TAG_PROMPT = """This is an upright, enlarged photo of a paper tag from a hospital meal tray. Its layout:

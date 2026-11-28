@@ -59,9 +59,11 @@ TABLES = {
 }
 
 DIET_MAP = (
-    [(2, m, 4, m) for m in ("Sn", "Ob", "Ve")]
-    + [(3, m, 3, m) for m in ("Sn", "Ob", "Ve")]
-    + [(9, "Sn", 9, "Sn"), (9, "Sn", 9, "Př"), (9, "Ob", 9, "Ob"), (9, "Ve", 9, "Ve"), (9, "Ve", 9, "V2")]
+    [(2, m, 4, m) for m in ("Sn", "Ob", "Ve", "Sv")]
+    + [(3, m, 3, m) for m in ("Sn", "Ob", "Ve", "Sv")]
+    + [(4, m, 4, m) for m in ("Sn", "Ob", "Ve", "Sv")]
+    + [(9, "Sn", 9, "Sn"), (9, "Sn", 9, "Př"), (9, "Ob", 9, "Ob"), (9, "Sv", 9, "Sv"),
+       (9, "Ve", 9, "Ve"), (9, "Ve", 9, "V2"), (9, "Př", 9, "Př"), (9, "V2", 9, "V2")]
 )
 
 
