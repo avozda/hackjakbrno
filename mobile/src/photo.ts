@@ -8,12 +8,21 @@ const MAX_EDGE = 1280;
 
 export type CapturedPhoto = PhotoFile & { width: number; height: number; previewUri: string };
 
-// Opens the camera; resolves to null if the user cancels.
-export async function capturePlatePhoto(): Promise<CapturedPhoto | null> {
-  const permission = await ImagePicker.requestCameraPermissionsAsync();
-  if (!permission.granted) throw new Error('Camera permission denied');
+// 'camera' takes a new photo; 'library' picks an existing image (gallery, Files, Drive) - handy
+// for testing with the FNUSA kitchen photos instead of photographing a screen.
+export type PhotoSource = 'camera' | 'library';
 
-  const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 });
+// Resolves to null if the user cancels.
+export async function capturePlatePhoto(source: PhotoSource = 'camera'): Promise<CapturedPhoto | null> {
+  let result: ImagePicker.ImagePickerResult;
+  if (source === 'camera') {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) throw new Error('Camera permission denied');
+    result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 });
+  } else {
+    // The system photo picker needs no media-library permission.
+    result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+  }
   if (result.canceled) return null;
   const asset = result.assets[0];
 

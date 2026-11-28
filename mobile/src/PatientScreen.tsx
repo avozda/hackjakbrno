@@ -16,7 +16,7 @@ import {
   type TrayMatch,
 } from './api';
 import { LeftoversCard } from './Leftovers';
-import { capturePlatePhoto } from './photo';
+import { capturePlatePhoto, type PhotoSource } from './photo';
 import { c } from './theme';
 import { Banner, Btn, TaskBar } from './ui';
 
@@ -67,10 +67,10 @@ export function PatientScreen({ patient, onDone, onStage }: Props) {
       .catch((e) => console.warn('intake lookup failed', e));
   }
 
-  async function takeAfterPhoto() {
+  async function takeAfterPhoto(source: PhotoSource = 'camera') {
     if (!openTray) return;
     try {
-      const photo = await capturePlatePhoto();
+      const photo = await capturePlatePhoto(source);
       if (!photo) return;
       setPreviewUri(photo.previewUri);
       setTray(null);
@@ -111,9 +111,9 @@ export function PatientScreen({ patient, onDone, onStage }: Props) {
     }
   }
 
-  async function takeTrayPhoto() {
+  async function takeTrayPhoto(source: PhotoSource = 'camera') {
     try {
-      const photo = await capturePlatePhoto();
+      const photo = await capturePlatePhoto(source);
       if (!photo) return;
       setPreviewUri(photo.previewUri);
       setTray(null);
@@ -191,11 +191,25 @@ export function PatientScreen({ patient, onDone, onStage }: Props) {
       </ScrollView>
 
       <View style={styles.footer}>
-        {openTray && <Btn label="Vyfotit zbytky po jídle" kind="dark" onPress={busy ? () => undefined : takeAfterPhoto} />}
+        {openTray && (
+          <>
+            <Btn label="Vyfotit zbytky po jídle" kind="dark" onPress={busy ? () => undefined : () => takeAfterPhoto()} />
+            <Btn
+              label="Nahrát fotku zbytků ze souboru"
+              kind="text"
+              onPress={busy ? () => undefined : () => takeAfterPhoto('library')}
+            />
+          </>
+        )}
         <Btn
           label={openTray ? 'Nový podnos (před jídlem)' : 'Vyfotit podnos před jídlem'}
           kind={openTray ? 'secondary' : 'dark'}
-          onPress={busy ? () => undefined : takeTrayPhoto}
+          onPress={busy ? () => undefined : () => takeTrayPhoto()}
+        />
+        <Btn
+          label="Nahrát fotku podnosu ze souboru"
+          kind="text"
+          onPress={busy ? () => undefined : () => takeTrayPhoto('library')}
         />
       </View>
     </View>
