@@ -5,6 +5,7 @@ import type { Patient } from '../api';
 import { Icon } from '../icons';
 import { Page, TopBar } from '../layout';
 import { shortCode } from '../storage';
+import { LOW_RULE } from './intake';
 
 type Props = { patient: Patient; onBack: () => void; onScanAnother: () => void; onSwitchRole: () => void };
 
@@ -40,7 +41,7 @@ export function PatientInfo({ patient, onBack, onScanAnother, onSwitchRole }: Pr
           <ListGroup.Item disabled>
             <ListGroup.ItemContent>
               <ListGroup.ItemTitle>Upozornění</ListGroup.ItemTitle>
-              <ListGroup.ItemDescription>Pod 50 % energie 3 dny po sobě</ListGroup.ItemDescription>
+              <ListGroup.ItemDescription>{LOW_RULE}</ListGroup.ItemDescription>
             </ListGroup.ItemContent>
           </ListGroup.Item>
           <ListGroup.Item disabled>

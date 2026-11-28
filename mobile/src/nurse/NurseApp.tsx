@@ -11,6 +11,7 @@ import { shortCode } from '../storage';
 import { MealsTab } from './MealsTab';
 import { OverviewTab } from './OverviewTab';
 import { PatientInfo } from './PatientInfo';
+import { ReviewScreen, type ReviewTarget } from './ReviewScreen';
 import { captureForPatient, TrayFlow, type TrayStart } from './TrayFlow';
 
 // Nurse view, one patient at a time (scan their wristband): Přehled · ( + ) · Jídla.
@@ -25,6 +26,7 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   // + opens the camera directly; the flow screen appears only once there is a photo.
   const [start, setStart] = useState<TrayStart | null>(null);
   const [capturing, setCapturing] = useState(false);
+  const [review, setReview] = useState<ReviewTarget | null>(null);
 
   async function newPhoto() {
     if (!patient || capturing) return;
@@ -62,6 +64,19 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
     );
   }
 
+  if (review) {
+    return (
+      <ReviewScreen
+        patient={patient}
+        target={review}
+        onClose={(changed) => {
+          if (changed) setVersion((v) => v + 1);
+          setReview(null);
+        }}
+      />
+    );
+  }
+
   if (start) {
     return (
       <TrayFlow
@@ -92,7 +107,16 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
         {screen === 'overview' ? (
           <OverviewTab key={`o${version}`} patient={patient} />
         ) : (
-          <MealsTab key={`m${version}`} patient={patient} onOpenTray={newPhoto} />
+          <MealsTab
+            key={`m${version}`}
+            patient={patient}
+            onOpenTray={newPhoto}
+            onReview={(m) =>
+              m.before_document_reference_id &&
+              m.after_document_reference_id &&
+              setReview({ beforeId: m.before_document_reference_id, afterId: m.after_document_reference_id })
+            }
+          />
         )}
       </View>
       <BottomBar screen={screen} onScreen={setScreen} onNew={newPhoto} capturing={capturing} />

@@ -147,6 +147,17 @@ def test_pick_open_tray_and_intake_summary():
     assert api_leftovers.intake_summary([obs("2026-11-28", 90, 1)])["low_intake"] is False
 
 
+def test_intake_summary_links_meals_to_their_photos():
+    o = {"effectiveDateTime": "2026-11-28T12:00:00Z", "status": "preliminary", "component": [],
+         "derivedFrom": [{"reference": "DocumentReference/10"}, {"reference": "DocumentReference/12"}],
+         "note": [{"text": "meal Ob 2026-11-28"}]}
+    s = api_leftovers.intake_summary([o, {**o, "effectiveDateTime": "2026-11-28T18:00:00Z", "note": []}])
+    newest, older = s["meals"]
+    assert older["before_document_reference_id"] == "10" and older["after_document_reference_id"] == "12"
+    assert older["meal"] == "Ob" and newest["meal"] is None
+    assert s["recent_meals"][0]["at"] == newest["at"]  # newest first, like recent_meals
+
+
 def test_planned_portion_amount():
     assert planned_portion_amount("*vepřová pečeně selská N") == {"amount": 90.0, "unit": "g"}  # 85-95 g midpoint
     assert planned_portion_amount("*brambory vařené N") == {"amount": 200.0, "unit": "g"}

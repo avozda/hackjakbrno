@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 
 import type { Patient } from '../api';
 import { Page } from '../layout';
-import { formatDay, formatTime, isToday, KJ_PER_KCAL, LOW_PERCENT, usePatientData } from './intake';
+import { formatDay, formatTime, isToday, KJ_PER_KCAL, LOW_PERCENT, LOW_RULE, mealsNewestFirst, usePatientData } from './intake';
 
 const PLOT = 140; // px for 100 %
 
@@ -21,7 +21,7 @@ export function OverviewTab({ patient }: { patient: Patient }) {
   }
 
   const today = intake?.days.find((d) => isToday(d.date));
-  const meals = (intake?.recent_meals ?? []).slice(-8);
+  const meals = mealsNewestFirst(intake).slice(0, 8).reverse(); // chronological, newest on the right
   const sel = picked != null ? meals[picked] : meals[meals.length - 1];
 
   return (
@@ -53,7 +53,7 @@ export function OverviewTab({ patient }: { patient: Patient }) {
         <Alert status="warning">
           <Alert.Indicator />
           <Alert.Content>
-            <Alert.Title>Pod {LOW_PERCENT} % energie · 3 dny</Alert.Title>
+            <Alert.Title>{LOW_RULE}</Alert.Title>
           </Alert.Content>
         </Alert>
       )}

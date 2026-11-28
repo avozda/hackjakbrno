@@ -1,12 +1,15 @@
 import { Chip, ListGroup, Spinner, Typography } from 'heroui-native';
 import { View } from 'react-native';
 
-import type { Patient } from '../api';
+import type { IntakeMeal, Patient } from '../api';
 import { Icon } from '../icons';
 import { Page } from '../layout';
-import { formatDay, formatTime, LOW_PERCENT, usePatientData } from './intake';
+import { formatDay, formatTime, LOW_PERCENT, mealsNewestFirst, usePatientData } from './intake';
+import { MEALS } from './TrayFlow';
 
-export function MealsTab({ patient, onOpenTray }: { patient: Patient; onOpenTray: () => void }) {
+type Props = { patient: Patient; onOpenTray: () => void; onReview: (meal: IntakeMeal) => void };
+
+export function MealsTab({ patient, onOpenTray, onReview }: Props) {
   const { intake, openTray, error, loading } = usePatientData(patient.patient_id);
 
   if (loading) {
@@ -17,7 +20,7 @@ export function MealsTab({ patient, onOpenTray }: { patient: Patient; onOpenTray
     );
   }
 
-  const meals = [...(intake?.recent_meals ?? [])].reverse();
+  const meals = mealsNewestFirst(intake);
 
   return (
     <Page>
@@ -48,10 +51,13 @@ export function MealsTab({ patient, onOpenTray }: { patient: Patient; onOpenTray
           {meals.map((m, i) => {
             const pct = m.energy_percent;
             const low = pct != null && pct <= LOW_PERCENT;
+            // Estimates (e.g. photos the patient sent) open the review; confirmed meals are read-only.
+            const reviewable = m.status !== 'final' && !!m.before_document_reference_id && !!m.after_document_reference_id;
             return (
-              <ListGroup.Item key={m.at + i} disabled>
+              <ListGroup.Item key={m.at + i} disabled={!reviewable} onPress={reviewable ? () => onReview(m) : undefined}>
                 <ListGroup.ItemContent>
                   <ListGroup.ItemTitle>
+                    {m.meal ? `${MEALS[m.meal] ?? m.meal} · ` : ''}
                     {formatDay(m.at)} · {formatTime(m.at)}
                   </ListGroup.ItemTitle>
                   <ListGroup.ItemDescription>
@@ -60,15 +66,22 @@ export function MealsTab({ patient, onOpenTray }: { patient: Patient; onOpenTray
                   </ListGroup.ItemDescription>
                 </ListGroup.ItemContent>
                 <ListGroup.ItemSuffix>
-                  {low ? (
-                    <Chip size="sm" color="warning" variant="soft">
-                      Pod {LOW_PERCENT} %
-                    </Chip>
-                  ) : (
-                    <Chip size="sm" color={m.status === 'final' ? 'success' : 'default'} variant="soft">
-                      {m.status === 'final' ? 'Potvrzeno' : 'Odhad'}
-                    </Chip>
-                  )}
+                  <View className="flex-row items-center gap-1">
+                    {low && (
+                      <Chip size="sm" color="warning" variant="soft">
+                        Pod {LOW_PERCENT} %
+                      </Chip>
+                    )}
+                    {reviewable ? (
+                      <Chip size="sm" color="accent" variant="soft">
+                        Zkontrolovat
+                      </Chip>
+                    ) : (
+                      <Chip size="sm" color={m.status === 'final' ? 'success' : 'default'} variant="soft">
+                        {m.status === 'final' ? 'Potvrzeno' : 'Odhad'}
+                      </Chip>
+                    )}
+                  </View>
                 </ListGroup.ItemSuffix>
               </ListGroup.Item>
             );

@@ -164,9 +164,20 @@ export type AfterPhoto = {
   leftovers: LeftoverStatus;
 };
 
+export type IntakeMeal = {
+  at: string;
+  energy_percent: number | null;
+  protein_percent: number | null;
+  status: string; // 'preliminary' = model estimate, 'final' = confirmed by a nurse
+  before_document_reference_id?: string | null;
+  after_document_reference_id?: string | null;
+  meal?: string | null; // Sn / Ob / Ve …
+};
+
 export type IntakeSummary = {
   days: { date: string; meals: number; energy_kj: number; protein_g: number }[];
-  recent_meals: { at: string; energy_percent: number | null; protein_percent: number | null; status: string }[];
+  recent_meals: IntakeMeal[]; // last 3, newest first (the low-intake rule)
+  meals?: IntakeMeal[]; // history, newest first (newer servers)
   low_intake: boolean;
   rule: string;
 };
