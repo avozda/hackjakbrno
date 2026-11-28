@@ -14,6 +14,7 @@ import logging
 import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from typing import Literal
 
 from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
@@ -133,6 +134,10 @@ class OpenTrayOut(BaseModel):
 
 class CorrectionIn(BaseModel):
     fractions_left: list[float]  # one per item, in the order of result.items
+
+
+class DiscardIn(BaseModel):
+    retake: Literal["after", "before"] = "after"  # which photo was wrong
 
 
 @app.exception_handler(fhir.FhirError)
@@ -293,6 +298,17 @@ async def correct_leftovers(document_reference_id: str, body: CorrectionIn):
     except ValueError as e:
         raise HTTPException(409, str(e))
     return LeftoverStatus(status="completed", result=data)
+
+
+@app.post("/v1/photos/{document_reference_id}/discard")
+async def discard_after_photo(document_reference_id: str, body: DiscardIn):
+    """Wrong tray: drop this after photo's estimate (and with retake=before also the before photo)."""
+    try:
+        return await asyncio.to_thread(leftovers.discard, document_reference_id, body.retake == "before")
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except ValueError as e:
+        raise HTTPException(409, str(e))
 
 
 @app.get("/v1/photos/{document_reference_id}/image")

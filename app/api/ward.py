@@ -207,6 +207,8 @@ async def discharge(http: httpx.AsyncClient, bed: Resource) -> int:
 
 def tray_state(trays: list[Resource], lefts: list[Resource]) -> dict:
     """The newest tray of a patient as the board shows it."""
+    trays = [t for t in trays if t.get("status") != "cancelled"]
+    lefts = [lt for lt in lefts if lt.get("status") != "cancelled"]
     if not trays:
         return {"state": "none"}
     t = trays[0]
