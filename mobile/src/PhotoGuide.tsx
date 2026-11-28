@@ -7,9 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from './icons';
 
 // Shown over the camera before the very first tray photo (and from the "?" buttons): what has
-// to be in the picture (the whole tray, the paper tag), from where (straight above), and that
-// the patient is identified by the wristband on their hand, not by anything on the tray. The tag is the only way
-// the server knows the menu, so a photo without it can't be used.
+// to be in the picture (the whole tray, the paper tag) and from where (straight above).
+// The tag is the only way the server knows the menu, so a photo without it can't be used.
 export function PhotoGuide({ onDone, doneLabel = 'Rozumím, vyfotit' }: { onDone: () => void; doneLabel?: string }) {
   const insets = useSafeAreaInsets();
   return (
@@ -28,13 +27,6 @@ export function PhotoGuide({ onDone, doneLabel = 'Rozumím, vyfotit' }: { onDone
         </Rule>
         <Rule icon={<FromAboveIcon />} title="Foťte přímo shora">
           Telefon držte rovně nad tácem, jako ptačí pohled.
-        </Rule>
-        <Illustration
-          source={require('../assets/guide/wristband.jpg')}
-          label="Ilustrace: náramek s QR kódem na ruce pacienta, telefon ho skenuje"
-        />
-        <Rule icon={<Icon name="user" size={22} tone="accent" />} title="Náramek máte na ruce">
-          Podle něj appka pozná, že je jídlo vaše. Na tác ho nedávejte, fotí se jen jídlo s lístečkem.
         </Rule>
       </ScrollView>
       <View className="border-t border-border px-4 pt-3" style={{ paddingBottom: insets.bottom + 12 }}>

@@ -164,6 +164,11 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       <ScanScreen
         title="Propojte svůj náramek"
         hint="Kód se uloží v telefonu na 7 dní."
+        intro={{
+          text: 'Náramek s QR kódem máte na ruce. Podle něj appka pozná, že jídlo je vaše. Stačí ho naskenovat jednou, telefon si ho zapamatuje na 7 dní. Na tác ho nedávejte, fotí se jen jídlo s lístečkem.',
+          image: require('../../assets/guide/wristband.jpg'),
+          imageLabel: 'Ilustrace: náramek s QR kódem na ruce pacienta, telefon ho skenuje',
+        }}
         onPatient={paired}
         onCancel={patient ? () => setStep({ name: 'home' }) : undefined}
         exit={patient ? undefined : { label: 'Přepnout zobrazení', onPress: onSwitchRole }}

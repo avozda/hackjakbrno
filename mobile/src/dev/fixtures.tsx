@@ -13,6 +13,7 @@ import { TrayCameraView } from '../TrayCameraModal';
 import { PatientHomeView, PatientProfileView, PatientResultView } from '../patient/views';
 import { IntroScreen } from '../IntroScreen';
 import { PhotoGuide } from '../PhotoGuide';
+import { ScanScreen } from '../ScanScreen';
 import { RoleScreen } from '../RoleScreen';
 
 // Sample data for the dev gallery: the real FNUSA diet-3 Monday lunch and a week of intake.
@@ -85,6 +86,7 @@ export const FIXTURES: { name: string; element: ReactNode }[] = [
   { name: '00a-intro', element: <IntroScreen onDone={noop} /> },
   { name: '00b-intro-last', element: <IntroScreen onDone={noop} initialStep={3} /> },
   { name: '01-role', element: <RoleScreen onChoose={noop} /> },
+  { name: '01b-patient-pair-intro', element: <ScanScreen title="Propojte svůj náramek" onPatient={noop} intro={{ text: 'Náramek s QR kódem máte na ruce. Podle něj appka pozná, že jídlo je vaše.', image: require('../../assets/guide/wristband.jpg'), imageLabel: '' }} /> },
   { name: '02-nurse-prehled', element: <NurseTabs patient={patient} data={full} screen="overview" capturing={false} onScreen={noop} onNew={noop} onAfterPhoto={noop} onReview={noop} /> },
   { name: '03-nurse-prehled-empty', element: <NurseTabs patient={patient} data={{ ...base, intake: { days: [], recent_meals: [], meals: [], low_intake: false, rule: '' } }} screen="overview" capturing={false} onScreen={noop} onNew={noop} onAfterPhoto={noop} onReview={noop} /> },
   { name: '04-nurse-jidla', element: <NurseTabs patient={patient} data={waiting} screen="meals" capturing={false} onScreen={noop} onNew={noop} onAfterPhoto={noop} onReview={noop} /> },

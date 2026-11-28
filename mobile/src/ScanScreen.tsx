@@ -2,7 +2,7 @@ import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'ex
 import * as Haptics from 'expo-haptics';
 import { Button, Card, Spinner, Typography } from 'heroui-native';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Image, Linking, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isWristbandCode, resolvePatient, type Patient } from './api';
@@ -16,10 +16,13 @@ type Props = {
   onPatient: (patient: Patient) => void;
   onCancel?: () => void; // back to where the scan was started from
   exit?: { label: string; onPress: () => void }; // way out when the scan is the first screen
+  // Explainer before the camera opens (patient pairing): where the wristband is and what it's for.
+  intro?: { text: string; image: number; imageLabel: string };
 };
 
 // Wristband QR scanner: resolves the code to a FHIR Patient (created on first scan).
-export function ScanScreen({ title, hint, onPatient, onCancel, exit }: Props) {
+export function ScanScreen({ title, hint, onPatient, onCancel, exit, intro }: Props) {
+  const [introOpen, setIntroOpen] = useState(!!intro);
   const [permission, requestPermission] = useCameraPermissions();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -70,6 +73,35 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit }: Props) {
       )}
     </>
   );
+
+  if (intro && introOpen) {
+    return (
+      <View className="flex-1 bg-background">
+        <TopBar onBack={onCancel} />
+        <Page
+          footer={
+            <>
+              <Button size="lg" onPress={() => setIntroOpen(false)}>
+                <Button.Label>Naskenovat náramek</Button.Label>
+              </Button>
+              {exits}
+            </>
+          }
+        >
+          <Image
+            source={intro.image}
+            accessible
+            accessibilityLabel={intro.imageLabel}
+            resizeMode="cover"
+            className="w-full rounded-3xl"
+            style={{ aspectRatio: 4 / 3 }}
+          />
+          <Typography.Heading type="h3">{title}</Typography.Heading>
+          <Typography color="muted">{intro.text}</Typography>
+        </Page>
+      </View>
+    );
+  }
 
   if (!permission) return <View className="flex-1 bg-background" />;
 
