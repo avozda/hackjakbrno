@@ -14,7 +14,8 @@ export function PhotoGuide({ onDone, doneLabel = 'Rozumím, vyfotit' }: { onDone
   const { width, height } = useWindowDimensions();
   const [tray, setTray] = useState<keyof typeof TRAYS>('Sn');
   // Content column up to 560 wide (tablets); the picture at most ~38 % of the screen height so
-  // the rules stay in view on short phones.
+  // the rules stay in view on short phones. The height is explicit: a require()d image otherwise
+  // keeps its pixel height (675) and aspectRatio is ignored.
   const column = Math.min(width, 560) - 40;
   const pictureWidth = Math.round(Math.min(column, height * 0.38 * (4 / 3)));
   return (
@@ -27,8 +28,7 @@ export function PhotoGuide({ onDone, doneLabel = 'Rozumím, vyfotit' }: { onDone
             accessible
             accessibilityLabel={TRAYS[tray].label}
             resizeMode="cover"
-            className="rounded-3xl"
-            style={{ width: pictureWidth, aspectRatio: 4 / 3 }}
+            style={{ width: pictureWidth, height: Math.round(pictureWidth * 0.75), borderRadius: 24 }}
           />
           <View className="flex-row gap-2">
             {(Object.keys(TRAYS) as (keyof typeof TRAYS)[]).map((k) => (

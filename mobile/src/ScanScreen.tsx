@@ -127,8 +127,7 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit, intro }: Pr
                   accessible
                   accessibilityLabel={intro.imageLabel}
                   resizeMode="cover"
-                  className="rounded-2xl"
-                  style={{ width: pictureWidth, aspectRatio: 4 / 3 }}
+                  style={{ width: pictureWidth, height: Math.round(pictureWidth * 0.75), borderRadius: 16 }}
                 />
                 <Typography type="body-sm" color="muted" className="flex-1">
                   {intro.text}
