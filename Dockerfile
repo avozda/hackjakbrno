@@ -9,7 +9,9 @@ RUN pip install --no-cache-dir -r requirements-services.txt
 
 # Kitchen menu CSVs: loaded into IRIS by the pre-deploy bootstrap (app/scripts/bootstrap_iris.py)
 COPY hack-jak-brno-kolik-toho-pacient-snedl/*.csv hack-jak-brno-kolik-toho-pacient-snedl/
-COPY app/__init__.py app/config.py app/
+# llm.py: leftover estimation (app/tray/leftovers.py) imports it lazily, so a missing copy only
+# fails on the first after photo, not at startup.
+COPY app/__init__.py app/config.py app/llm.py app/
 COPY app/api app/api
 COPY app/tray app/tray
 COPY app/scripts/__init__.py app/scripts/bootstrap_iris.py app/scripts/load_kitchen.py app/scripts/
