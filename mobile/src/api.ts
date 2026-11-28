@@ -80,7 +80,8 @@ export async function resolvePatient(code: string): Promise<Patient> {
   return parse<Patient>(res, 'Patient lookup');
 }
 
-export async function uploadPlatePhoto(patientId: string, photo: PhotoFile): Promise<StoredPhoto> {
+// `headers`: extra request headers, e.g. X-Fake-AI from the debug menu (app/tray/fake_ai.py).
+export async function uploadPlatePhoto(patientId: string, photo: PhotoFile, headers: Record<string, string> = {}): Promise<StoredPhoto> {
   // SDK 58's global fetch (expo/fetch) only accepts Blob-like parts with bytes(), not React
   // Native's old { uri, name, type } objects. expo-file-system's File is one; its name and
   // MIME type (from the .jpg extension) become the part's filename and Content-Type.
@@ -88,7 +89,7 @@ export async function uploadPlatePhoto(patientId: string, photo: PhotoFile): Pro
   form.append('file', new File(photo.uri));
   const res = await fetch(url(`/v1/patients/${encodeURIComponent(patientId)}/photos`), {
     method: 'POST',
-    headers: { Accept: 'application/json' },
+    headers: { Accept: 'application/json', ...headers },
     body: form,
   });
   return parse<StoredPhoto>(res, 'Photo upload');
@@ -193,12 +194,16 @@ export async function getOpenTray(patientId: string): Promise<OpenTray> {
   return parse<OpenTray>(res, 'Open tray lookup');
 }
 
-export async function uploadAfterPhoto(beforeDocumentReferenceId: string, photo: PhotoFile): Promise<AfterPhoto> {
+export async function uploadAfterPhoto(
+  beforeDocumentReferenceId: string,
+  photo: PhotoFile,
+  headers: Record<string, string> = {},
+): Promise<AfterPhoto> {
   const form = new FormData();
   form.append('file', new File(photo.uri));
   const res = await fetch(url(`/v1/photos/${encodeURIComponent(beforeDocumentReferenceId)}/after`), {
     method: 'POST',
-    headers: { Accept: 'application/json' },
+    headers: { Accept: 'application/json', ...headers },
     body: form,
   });
   return parse<AfterPhoto>(res, 'After photo upload');

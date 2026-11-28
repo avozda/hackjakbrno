@@ -28,6 +28,21 @@ log = logging.getLogger("api")
 ALLOWED_TYPES = {"image/jpeg", "image/png"}
 
 
+def fake_ai(request: Request) -> dict | None:
+    """X-Fake-AI: 1 (+ optional X-Fake-Tag: 3/Ob/2026-11-23, X-Fake-Left: 0.5,0,1): skip the model."""
+    if not config.ALLOW_FAKE_AI or request.headers.get("x-fake-ai", "").strip().lower() not in ("1", "true"):
+        return None
+    spec: dict = {}
+    if request.headers.get("x-fake-tag"):
+        spec["tag"] = request.headers["x-fake-tag"].strip()
+    if request.headers.get("x-fake-left"):
+        try:
+            spec["left"] = [float(x) for x in request.headers["x-fake-left"].split(",") if x.strip()]
+        except ValueError:
+            raise HTTPException(422, "X-Fake-Left: comma-separated fractions, e.g. 0.5,0,1")
+    return spec
+
+
 def sniff_image_type(data: bytes) -> str | None:
     if data.startswith(b"\xff\xd8\xff"):
         return "image/jpeg"
@@ -136,7 +151,8 @@ async def health():
     # commit: set by Railway on deploys from GitHub (absent locally and after `railway up`).
     commit = os.getenv("RAILWAY_GIT_COMMIT_SHA", "").strip()[:7] or None
     rows, source = _meal_context_info()
-    return {"status": "ok", "commit": commit, "meal_context_rows": rows, "meal_context_source": source}
+    return {"status": "ok", "commit": commit, "meal_context_rows": rows, "meal_context_source": source,
+            "fake_ai": config.ALLOW_FAKE_AI}
 
 
 @app.post("/v1/patients/resolve", response_model=PatientOut)
@@ -176,9 +192,10 @@ async def upload_photo(
     binary, document = await fhir.store_plate_photo(
         http, patient, data, content_type, file.filename or "plate.jpg"
     )
-    task = await fhir.create_tray_task(http, patient_id, document["id"])
+    fake = fake_ai(request)
+    task = await fhir.create_tray_task(http, patient_id, document["id"], fake=fake)
     background.add_task(tray.process_task, task["id"])
-    log.info("stored DocumentReference/%s, queued Task/%s", document["id"], task["id"])
+    log.info("stored DocumentReference/%s, queued Task/%s%s", document["id"], task["id"], " (fake-ai)" if fake is not None else "")
     return PhotoOut(
         patient_id=patient_id,
         document_reference_id=document["id"],
@@ -239,7 +256,8 @@ async def upload_after_photo(
 
     _, document = await fhir.store_plate_photo(http, patient, data, content_type, file.filename or "after.jpg",
                                                after_of=before_document_reference_id)
-    task = await fhir.create_leftovers_task(http, patient_id, document["id"], before_document_reference_id)
+    task = await fhir.create_leftovers_task(http, patient_id, document["id"], before_document_reference_id,
+                                            fake=fake_ai(request))
     background.add_task(leftovers.process_task, task["id"])
     log.info("stored after photo DocumentReference/%s, queued Task/%s", document["id"], task["id"])
     return AfterPhotoOut(

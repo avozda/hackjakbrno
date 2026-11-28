@@ -14,8 +14,8 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from app.api.fhir import TASK_CODE, TASK_SYSTEM
-from app.tray import fhir_store
+from app.api.fhir import TASK_CODE, TASK_SYSTEM, fake_ai_spec
+from app.tray import fake_ai, fhir_store
 from app.tray.identify import identify_tray
 
 log = logging.getLogger("api.tray")
@@ -60,7 +60,11 @@ def process_task(task_id: str) -> None:
         task = _save(s, task, "in-progress")
         document_id = _ref_id(task["focus"]["reference"], "DocumentReference")
         patient_id = _ref_id(task["for"]["reference"], "Patient")
-        match = identify_tray(_photo_bytes(s, document_id), patient_id=patient_id)
+        fake = fake_ai_spec(task)
+        if fake is not None:
+            match = fake_ai.tray_match(fake, patient_id)
+        else:
+            match = identify_tray(_photo_bytes(s, document_id), patient_id=patient_id)
         result = match.dict()
         outputs = [{"type": {"text": "tray-match"}, "valueString": json.dumps(result, ensure_ascii=False)}]
         if match.nutrition_order_id:

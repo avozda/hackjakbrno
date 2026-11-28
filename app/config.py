@@ -31,6 +31,9 @@ def iris_connection(namespace: str | None = None):
 
 # --- api service (app/api) ---
 MAX_PHOTO_BYTES = int(os.getenv("MAX_PHOTO_BYTES", str(10 * 1024 * 1024)))
+# Uploads with the header X-Fake-AI: 1 skip the vision model (app/tray/fake_ai.py; the app's debug
+# menu sends it for end-to-end tests). ALLOW_FAKE_AI=0 makes the api ignore the header.
+ALLOW_FAKE_AI = os.getenv("ALLOW_FAKE_AI", "1").strip() != "0"
 
 # --- Leftover estimation (before/after tray photos -> fraction left per menu item) ---
 # Hosted vision LLM. A bare name is a Gemini model; "openai:<model>" / "anthropic:<model>" pick

@@ -12,9 +12,9 @@ import json
 import logging
 from typing import Any
 
-from app.api.fhir import LEFTOVERS_CODE, LEFTOVERS_ID_SYSTEM, LEFTOVERS_OF_SYSTEM, TASK_ID_SYSTEM, TASK_SYSTEM
+from app.api.fhir import LEFTOVERS_CODE, LEFTOVERS_ID_SYSTEM, LEFTOVERS_OF_SYSTEM, TASK_ID_SYSTEM, TASK_SYSTEM, fake_ai_spec
 from app.api.tray import _photo_bytes, _ref_id, _save
-from app.tray import fhir_store, leftovers
+from app.tray import fake_ai, fhir_store, leftovers
 
 log = logging.getLogger("api.leftovers")
 
@@ -78,8 +78,12 @@ def process_task(task_id: str, backend=None) -> None:
         before_id = before_doc_id(task)
         patient_id = _ref_id(task["for"]["reference"], "Patient")
         match = tray_match_for(s, before_id)
-        result = leftovers.estimate_leftovers(_photo_bytes(s, before_id), _photo_bytes(s, after_id),
-                                              match["recipes"], backend=backend, tag=match.get("tag"))
+        fake = fake_ai_spec(task)
+        if fake is not None:
+            result = fake_ai.leftovers_result(match["recipes"], fake)
+        else:
+            result = leftovers.estimate_leftovers(_photo_bytes(s, before_id), _photo_bytes(s, after_id),
+                                                  match["recipes"], backend=backend, tag=match.get("tag"))
         data = result.dict()
         obs = fhir_store.save_intake_observation(fhir_store.intake_observation(
             patient_id, after_id, before_id, data, tag=match.get("tag"),

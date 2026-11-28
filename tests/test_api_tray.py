@@ -39,8 +39,8 @@ def fake(monkeypatch):
         doc = f.add({"resourceType": "DocumentReference", "content": [{"attachment": {"url": f"Binary/{binary['id']}"}}]})
         return binary, doc
 
-    async def create_tray_task(http, pid, doc_id):
-        return f.add(main.fhir.tray_task(pid, doc_id))
+    async def create_tray_task(http, pid, doc_id, fake=None):
+        return f.add(main.fhir.with_fake_ai(main.fhir.tray_task(pid, doc_id), fake))
 
     async def get_tray_task(http, doc_id):
         return next((r for (t, _), r in f.db.items() if t == "Task" and r["focus"]["reference"] == f"DocumentReference/{doc_id}"), None)

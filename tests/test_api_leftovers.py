@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from app.api import leftovers, main, tray
-from app.tray import fhir_store
+from app.tray import fake_ai, fhir_store
 from app.tray.identify import TrayMatch
 from app.tray.menu import Recipe
 from app.tray.tag_reader import TagReading
@@ -73,11 +73,11 @@ def fake(monkeypatch):
     async def create(http, resource):
         return f.add(resource)
 
-    async def create_tray_task(http, pid, doc_id):
-        return f.add(main.fhir.tray_task(pid, doc_id))
+    async def create_tray_task(http, pid, doc_id, fake=None):
+        return f.add(main.fhir.with_fake_ai(main.fhir.tray_task(pid, doc_id), fake))
 
-    async def create_leftovers_task(http, pid, after, before):
-        return f.add(main.fhir.leftovers_task(pid, after, before))
+    async def create_leftovers_task(http, pid, after, before, fake=None):
+        return f.add(main.fhir.with_fake_ai(main.fhir.leftovers_task(pid, after, before), fake))
 
     async def get_tray_task(http, doc_id):
         found = f.by_identifier("Task", f"{main.fhir.TASK_ID_SYSTEM}|{doc_id}")
@@ -200,6 +200,36 @@ def test_model_failure_is_recorded(fake, monkeypatch):
             "document_reference_id"]
         s = client.get(f"/v1/photos/{after_id}/leftovers").json()
     assert s["status"] == "failed" and "quota" in s["error"]
+
+
+def test_fake_ai_runs_the_flow_without_the_model(fake, monkeypatch):
+    monkeypatch.setattr(tray, "identify_tray", lambda *a, **kw: pytest.fail("model called for a fake-ai photo"))
+    monkeypatch.setattr(fake.model, "ask", lambda *a, **kw: pytest.fail("model called for a fake-ai photo"))
+    looked_up = []
+    monkeypatch.setattr(fake_ai.menu, "lookup", lambda date, diet, meal: looked_up.append((date, diet, meal)) or RECIPES)
+    monkeypatch.setattr(fake_ai.fhir_store, "save_nutrition_order", lambda *a, **kw: {"id": "no9"})
+    headers = {"X-Fake-AI": "1", "X-Fake-Tag": "3/Ob/2026-11-23"}
+    with TestClient(main.app) as client:
+        before = client.post("/v1/patients/p1/photos", files={"file": ("b.jpg", BEFORE)}, headers=headers).json()
+        before_id = before["document_reference_id"]
+        t = client.get(f"/v1/photos/{before_id}/tray").json()
+        assert t["status"] == "completed" and t["result"]["ok"], t
+        assert t["result"]["tag"]["source"] == "fake-ai" and looked_up == [("2026-11-23", 3, "Ob")]
+
+        after = client.post(f"/v1/photos/{before_id}/after", files={"file": ("a.jpg", AFTER)},
+                            headers={"X-Fake-AI": "1", "X-Fake-Left": "0.5,0"}).json()
+        s = client.get(f"/v1/photos/{after['document_reference_id']}/leftovers").json()
+        assert s["status"] == "completed", s
+        assert [i["fraction_left"] for i in s["result"]["items"]] == [0.5, 0.0]
+        assert s["result"]["model"] == "fake-ai"
+        obs = fake.db[("Observation", s["result"]["fhir"]["observation"])]
+        assert obs["method"]["text"] == "photo-ai:fake-ai" and obs["status"] == "preliminary"
+
+        monkeypatch.setattr(main.config, "ALLOW_FAKE_AI", False)
+        monkeypatch.setattr(tray, "identify_tray", lambda image, patient_id=None, **kw: TrayMatch(
+            tag=TagReading(diet=3, meal="Ob", date="2026-11-23"), recipes=RECIPES, patient_id=patient_id))
+        off = client.post("/v1/patients/p1/photos", files={"file": ("b.jpg", BEFORE)}, headers=headers).json()
+        assert client.get(f"/v1/photos/{off['document_reference_id']}/tray").json()["result"]["tag"]["source"] != "fake-ai"
 
 
 def test_task_view_parses_result():

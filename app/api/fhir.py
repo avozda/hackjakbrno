@@ -7,6 +7,7 @@ Attachment.url.
 """
 
 import base64
+import json
 import re
 from datetime import datetime, timezone
 from typing import Any
@@ -150,8 +151,28 @@ def tray_task(patient_id: str, document_id: str) -> Resource:
     }
 
 
-async def create_tray_task(http: httpx.AsyncClient, patient_id: str, document_id: str) -> Resource:
-    return await _create(http, tray_task(patient_id, document_id))
+# Uploads with X-Fake-AI (app/tray/fake_ai.py) carry their spec as a Task input, so a job resumed
+# after an api restart is still faked.
+FAKE_AI_INPUT = "fake-ai"
+
+
+def with_fake_ai(task: Resource, fake: dict | None) -> Resource:
+    if fake is not None:
+        task["input"] = [*(task.get("input") or []),
+                         {"type": {"text": FAKE_AI_INPUT}, "valueString": json.dumps(fake)}]
+    return task
+
+
+def fake_ai_spec(task: Resource) -> dict | None:
+    for item in task.get("input") or []:
+        if (item.get("type") or {}).get("text") == FAKE_AI_INPUT:
+            return json.loads(item.get("valueString") or "{}")
+    return None
+
+
+async def create_tray_task(http: httpx.AsyncClient, patient_id: str, document_id: str,
+                           fake: dict | None = None) -> Resource:
+    return await _create(http, with_fake_ai(tray_task(patient_id, document_id), fake))
 
 
 async def get_tray_task(http: httpx.AsyncClient, document_id: str) -> Resource | None:
@@ -190,8 +211,8 @@ def leftovers_task(patient_id: str, after_doc_id: str, before_doc_id: str) -> Re
 
 
 async def create_leftovers_task(http: httpx.AsyncClient, patient_id: str, after_doc_id: str,
-                                before_doc_id: str) -> Resource:
-    return await _create(http, leftovers_task(patient_id, after_doc_id, before_doc_id))
+                                before_doc_id: str, fake: dict | None = None) -> Resource:
+    return await _create(http, with_fake_ai(leftovers_task(patient_id, after_doc_id, before_doc_id), fake))
 
 
 async def _search(http: httpx.AsyncClient, rtype: str, params: dict) -> list[Resource]:

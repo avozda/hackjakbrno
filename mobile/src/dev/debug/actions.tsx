@@ -50,6 +50,44 @@ async function samplePair(base: string): Promise<{ name: string; before: File; a
   return { name: pair.after.replace(/\.jpg$/, ''), before: await get('before', pair.before), after: await get('after', pair.after) };
 }
 
+// A random before/after pair through the real api for the paired patient. fakeAi: the api skips
+// the vision model (X-Fake-AI, app/tray/fake_ai.py); the rest of the flow runs as usual.
+async function sendTestMeal(fakeAi: boolean): Promise<string> {
+  const patient = await loadPairedPatient();
+  if (!patient) return 'Nejdřív spáruj náramek.';
+  const base = devServer();
+  if (!base) return 'Neznám adresu dev serveru.';
+  if (fakeAi) {
+    // An api without fake-ai support would ignore the header and call Gemini: check first.
+    const health = (await (await fetch(`${API_URL}/health`)).json()) as { fake_ai?: boolean };
+    if (!health.fake_ai) return 'Server zatím neumí testovací jídla bez AI (není nasazený, nebo ALLOW_FAKE_AI=0).';
+  }
+  const headers: Record<string, string> = fakeAi ? { 'X-Fake-AI': '1' } : {};
+  const pair = await samplePair(base);
+  const stored = await uploadPlatePhoto(patient.patient_id, { uri: pair.before.uri }, headers);
+  const tray = await waitForTray(stored.document_reference_id, undefined, { intervalMs: fakeAi ? 700 : 2000 });
+  const lines = [`Pár: ${pair.name}${fakeAi ? ' (bez AI)' : ''}`, `Foto před: DocumentReference/${stored.document_reference_id}`];
+  if (tray.status === 'failed' || !tray.result?.ok || !tray.result.recipes.length) {
+    lines.push('Štítek nepřečten, foto po se neposílá.', tray.error ?? '', ...(tray.result?.warnings ?? []));
+    return lines.filter(Boolean).join('\n');
+  }
+  const meal = tray.result.tag.meal;
+  lines.push(`Štítek: dieta ${tray.result.tag.diet}, ${meal}, ${tray.result.tag.date}`);
+  lines.push(...tray.result.recipes.map((r) => `· ${r.name}`));
+  const after = await uploadAfterPhoto(stored.document_reference_id, { uri: pair.after.uri }, headers);
+  lines.push(`Foto po: DocumentReference/${after.document_reference_id} (zbytky se počítají na serveru)`);
+  debugHooks.addMeal?.({
+    at: new Date().toISOString(),
+    energy_percent: null,
+    protein_percent: null,
+    status: 'preliminary',
+    meal,
+    before_document_reference_id: stored.document_reference_id,
+    after_document_reference_id: after.document_reference_id,
+  });
+  return lines.join('\n');
+}
+
 function randomCode(): string {
   return Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
 }
@@ -67,38 +105,18 @@ export const DEBUG_ACTIONS: DebugAction[] = [
   },
   {
     section: 'Pacient',
-    title: 'Poslat testovací jídlo',
-    description: 'Náhodný pár fotek před/po z repa pošle na server za spárovaného pacienta (cca 1 min)',
+    title: 'Poslat testovací jídlo (bez AI)',
+    description: 'Náhodné fotky z repa, štítek z jídelníčku a zbytky náhodně, bez Gemini (pár vteřin)',
     when: ({ role }) => role === 'patient',
-    run: async () => {
-      const patient = await loadPairedPatient();
-      if (!patient) return 'Nejdřív spáruj náramek.';
-      const base = devServer();
-      if (!base) return 'Neznám adresu dev serveru.';
-      const pair = await samplePair(base);
-      const stored = await uploadPlatePhoto(patient.patient_id, { uri: pair.before.uri });
-      const tray = await waitForTray(stored.document_reference_id);
-      const lines = [`Pár: ${pair.name}`, `Foto před: DocumentReference/${stored.document_reference_id}`];
-      if (tray.status === 'failed' || !tray.result?.ok || !tray.result.recipes.length) {
-        lines.push('Štítek nepřečten, foto po se neposílá.', tray.error ?? '', ...(tray.result?.warnings ?? []));
-        return lines.filter(Boolean).join('\n');
-      }
-      const meal = tray.result.tag.meal;
-      lines.push(`Štítek: dieta ${tray.result.tag.diet}, ${meal}, ${tray.result.tag.date}`);
-      lines.push(...tray.result.recipes.map((r) => `· ${r.name}`));
-      const after = await uploadAfterPhoto(stored.document_reference_id, { uri: pair.after.uri });
-      lines.push(`Foto po: DocumentReference/${after.document_reference_id} (odhad zbytků běží na serveru)`);
-      debugHooks.addMeal?.({
-        at: new Date().toISOString(),
-        energy_percent: null,
-        protein_percent: null,
-        status: 'preliminary',
-        meal,
-        before_document_reference_id: stored.document_reference_id,
-        after_document_reference_id: after.document_reference_id,
-      });
-      return lines.join('\n');
-    },
+    run: () => sendTestMeal(true),
+  },
+  {
+    section: 'Pacient',
+    title: 'Poslat testovací jídlo (Gemini)',
+    description: 'Totéž přes skutečné AI: stojí kredit Gemini (cca 1 min)',
+    confirm: 'Pošle fotky do Gemini (4–6 volání, stojí kredit). Pokračovat?',
+    when: ({ role }) => role === 'patient',
+    run: () => sendTestMeal(false),
   },
   {
     section: 'Pacient',

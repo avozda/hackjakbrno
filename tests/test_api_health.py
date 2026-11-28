@@ -27,6 +27,11 @@ def test_health_reports_the_deployed_commit(monkeypatch: pytest.MonkeyPatch) -> 
     assert out["commit"] == "31e9574"
 
 
+def test_health_says_whether_fake_ai_is_allowed(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(main.config, "ALLOW_FAKE_AI", False)
+    assert _health()["fake_ai"] is False
+
+
 def test_health_without_a_commit_variable(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("RAILWAY_GIT_COMMIT_SHA", raising=False)
     assert _health()["commit"] is None
