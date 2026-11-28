@@ -15,6 +15,7 @@ import {
   type Patient,
   type TrayMatch,
 } from '../api';
+import { t, type StringKey } from '../i18n';
 import { Icon } from '../icons';
 import { Notice, Page, TopBar } from '../layout';
 import { Mascot } from '../Mascot';
@@ -25,7 +26,11 @@ import { KJ_PER_KCAL } from './intake';
 import { LeftoversReview } from './LeftoversReview';
 import { PhotoPair } from './ReviewScreen';
 
-export const MEALS: Record<string, string> = { Sn: 'Snídaně', Př: 'Přesnídávka', Ob: 'Oběd', Sv: 'Svačina', Ve: 'Večeře', V2: '2. večeře' };
+const MEAL_CODES = ['Sn', 'Př', 'Ob', 'Sv', 'Ve', 'V2'];
+
+// The tag's meal code ('Ob') as a name ('Oběd' / 'Lunch'); null for an unknown code.
+export const mealName = (code: string | null | undefined): string | null =>
+  code && MEAL_CODES.includes(code) ? t(`meal.${code}` as StringKey) : null;
 
 // What was captured: a new tray (before photo) or the after photo of the patient's open tray.
 export type TrayStart =
@@ -37,12 +42,12 @@ type Intent = 'ask' | 'after' | 'before';
 function askWhich(mealLabel: string): Promise<'after' | 'before' | null> {
   return new Promise((resolve) => {
     NativeAlert.alert(
-      'Co fotíte?',
+      t('tray.askTitle'),
       undefined,
       [
-        { text: `Po jídle · ${mealLabel}`, onPress: () => resolve('after') },
-        { text: 'Nový podnos (před jídlem)', onPress: () => resolve('before') },
-        { text: 'Zrušit', style: 'cancel', onPress: () => resolve(null) },
+        { text: t('tray.askAfter', { meal: mealLabel }), onPress: () => resolve('after') },
+        { text: t('tray.askNew'), onPress: () => resolve('before') },
+        { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(null) },
       ],
       { cancelable: true, onDismiss: () => resolve(null) },
     );
@@ -56,14 +61,14 @@ export async function captureForPatient(patientId: string, intent: Intent = 'ask
   const waiting = open?.before_document_reference_id && open.tray?.result ? { beforeId: open.before_document_reference_id, tray: open.tray.result } : null;
   let kind: 'after' | 'before' = waiting ? 'after' : 'before';
   if (waiting && intent === 'ask') {
-    const choice = await askWhich(MEALS[waiting.tray.tag.meal ?? ''] ?? 'jídlo');
+    const choice = await askWhich(mealName(waiting.tray.tag.meal) ?? t('common.mealLower'));
     if (!choice) return null;
     kind = choice;
   }
   const photo = await capturePlatePhoto(
     kind === 'after' && waiting
-      ? { ghostUri: photoImageUrl(waiting.beforeId), title: 'Foto po jídle' }
-      : { title: 'Foto před jídlem' },
+      ? { ghostUri: photoImageUrl(waiting.beforeId), title: t('common.photoAfter') }
+      : { title: t('common.photoBefore') },
   );
   if (!photo) return null;
   return kind === 'after' && waiting ? { kind: 'after', photo, ...waiting } : { kind: 'before', photo };
@@ -88,17 +93,17 @@ export function TrayFlow({ patient, start, onClose }: { patient: Patient; start:
     async (s: TrayStart) => {
       try {
         if (s.kind === 'before') {
-          setState({ name: 'working', label: 'Čtu štítek… první fotka může trvat až minutu' });
+          setState({ name: 'working', label: t('tray.reading') });
           const stored = await uploadPlatePhoto(patient.patient_id, s.photo);
           const result = await waitForTray(stored.document_reference_id);
-          if (result.status === 'failed' || !result.result) throw new Error('Štítek se nepodařilo přečíst.');
+          if (result.status === 'failed' || !result.result) throw new Error(t('tray.readFailed'));
           setState({ name: 'tray', tray: result.result });
           if (result.result.ok) success();
         } else {
-          setState({ name: 'working', label: 'Odhaduji, kolik se snědlo…' });
+          setState({ name: 'working', label: t('tray.estimating') });
           const stored = await uploadAfterPhoto(s.beforeId, s.photo);
           const result = await waitForLeftovers(stored.document_reference_id);
-          if (result.status === 'failed' || !result.result) throw new Error('Odhad se nepodařil.');
+          if (result.status === 'failed' || !result.result) throw new Error(t('tray.estimateFailed'));
           setState({ name: 'review', afterId: stored.document_reference_id, result: result.result, tray: s.tray });
         }
       } catch (e) {
@@ -123,7 +128,7 @@ export function TrayFlow({ patient, start, onClose }: { patient: Patient; start:
     setSaving(true);
     try {
       const saved = await confirmLeftovers(afterId, fractionsLeft);
-      if (!saved.result) throw new Error('Uložení se nepodařilo.');
+      if (!saved.result) throw new Error(t('error.saveFailed'));
       setState({ name: 'saved', result: saved.result, tray });
       success();
     } catch (e) {
@@ -134,13 +139,13 @@ export function TrayFlow({ patient, start, onClose }: { patient: Patient; start:
   }
 
   const isAfter = current.kind === 'after';
-  const title = state.name === 'review' || state.name === 'saved' ? 'Kontrola' : isAfter ? 'Foto po jídle' : 'Foto před jídlem';
+  const title = state.name === 'review' || state.name === 'saved' ? t('tray.review') : isAfter ? t('common.photoAfter') : t('common.photoBefore');
   const issue = state.name === 'tray' ? trayIssue(state.tray) : null;
 
   const retakeButton = (primary: boolean) => (
     <Button size={primary ? 'lg' : 'md'} variant={primary ? 'primary' : 'secondary'} onPress={retake}>
       <Icon name="camera" tone={primary ? 'accent-foreground' : 'foreground'} />
-      <Button.Label>Vyfotit znovu</Button.Label>
+      <Button.Label>{t('common.retake')}</Button.Label>
     </Button>
   );
 
@@ -148,7 +153,7 @@ export function TrayFlow({ patient, start, onClose }: { patient: Patient; start:
   if (state.name === 'saved' || (state.name === 'tray' && !issue)) {
     footer = (
       <Button size="lg" onPress={onClose}>
-        Hotovo
+        {t('common.done')}
       </Button>
     );
   } else if (state.name === 'tray' && issue) {
@@ -156,7 +161,7 @@ export function TrayFlow({ patient, start, onClose }: { patient: Patient; start:
       <>
         {issue.retake && retakeButton(true)}
         <Button variant={issue.retake ? 'ghost' : 'primary'} size={issue.retake ? 'md' : 'lg'} onPress={onClose}>
-          Zavřít
+          {t('common.close')}
         </Button>
       </>
     );
@@ -164,7 +169,7 @@ export function TrayFlow({ patient, start, onClose }: { patient: Patient; start:
     footer = (
       <>
         <Button size="lg" onPress={() => process(current)}>
-          Zkusit znovu
+          {t('common.tryAgain')}
         </Button>
         {retakeButton(false)}
       </>
@@ -179,7 +184,7 @@ export function TrayFlow({ patient, start, onClose }: { patient: Patient; start:
           <PhotoPair before={photoImageUrl(current.beforeId)} after={current.photo.previewUri} />
         )}
         {state.name !== 'review' && state.name !== 'saved' && (
-          <Pressable onPress={() => setZoom(true)} accessibilityRole="imagebutton" accessibilityLabel="Zobrazit celou fotku">
+          <Pressable onPress={() => setZoom(true)} accessibilityRole="imagebutton" accessibilityLabel={t('tray.showPhoto')}>
             <Image source={{ uri: current.photo.previewUri }} className="h-64 w-full rounded-2xl bg-surface-secondary" />
           </Pressable>
         )}
@@ -197,7 +202,7 @@ export function TrayFlow({ patient, start, onClose }: { patient: Patient; start:
         {state.name === 'error' && <Notice status="danger">{state.message}</Notice>}
         {issue && <Notice status="warning">{issue.title}</Notice>}
         {state.name === 'tray' && state.tray.recipes.length > 0 && <TrayCard tray={state.tray} />}
-        {state.name === 'tray' && !issue && <Notice status="success">Uloženo. Po jídle vyfoťte zbytky.</Notice>}
+        {state.name === 'tray' && !issue && <Notice status="success">{t('tray.saved')}</Notice>}
 
         {state.name === 'saved' && (
           <View className="items-center">
@@ -214,7 +219,7 @@ export function TrayFlow({ patient, start, onClose }: { patient: Patient; start:
         )}
       </Page>
       <Modal visible={zoom} animationType="fade" onRequestClose={() => setZoom(false)} transparent>
-        <Pressable className="flex-1 items-center justify-center bg-black" onPress={() => setZoom(false)} accessibilityLabel="Zavřít fotku">
+        <Pressable className="flex-1 items-center justify-center bg-black" onPress={() => setZoom(false)} accessibilityLabel={t('common.closePhoto')}>
           <Image source={{ uri: current.photo.previewUri }} resizeMode="contain" className="h-full w-full" />
         </Pressable>
       </Modal>
@@ -229,7 +234,7 @@ function TrayCard({ tray }: { tray: TrayMatch }) {
     <Card>
       <Card.Body className="gap-1">
         <Card.Title>
-          {MEALS[tag.meal ?? ''] ?? tag.meal ?? '?'} · dieta {tag.diet ?? '?'} · {shortDate(tag.date) || '?'}
+          {t('tray.cardTitle', { meal: mealName(tag.meal) ?? tag.meal ?? '?', diet: tag.diet ?? '?', date: shortDate(tag.date) || '?' })}
         </Card.Title>
         {tray.recipes.map((r) => (
           <Typography key={`${r.meal}-${r.name}`} type="body-sm">
@@ -237,8 +242,8 @@ function TrayCard({ tray }: { tray: TrayMatch }) {
           </Typography>
         ))}
         <Card.Description>
-          Podáno {Math.round((totals.energy_kj ?? 0) / KJ_PER_KCAL)} kcal · bílkoviny {Math.round(totals.protein_g ?? 0)} g
-          {fromPlate ? ' · jídlo určeno podle talíře' : ''}
+          {t('tray.served', { kcal: Math.round((totals.energy_kj ?? 0) / KJ_PER_KCAL), protein: Math.round(totals.protein_g ?? 0) })}
+          {fromPlate ? ` · ${t('tray.fromPlate')}` : ''}
         </Card.Description>
       </Card.Body>
     </Card>

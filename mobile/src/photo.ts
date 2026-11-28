@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 
 import type { PhotoFile } from './api';
+import { t } from './i18n';
 
 // Long edge of the uploaded image. Enough for a plate, keeps uploads to a few hundred KB.
 const MAX_EDGE = 1280;
@@ -38,12 +39,12 @@ function askSource(): Promise<PhotoSource | null> {
   if (!__DEV__) return Promise.resolve('camera');
   return new Promise((resolve) => {
     Alert.alert(
-      'Fotka podnosu',
+      t('camera.title'),
       undefined,
       [
-        { text: 'Vyfotit', onPress: () => resolve('camera') },
-        { text: 'Nahrát ze souboru (test)', onPress: () => resolve('library') },
-        { text: 'Zrušit', style: 'cancel', onPress: () => resolve(null) },
+        { text: t('camera.sourceCamera'), onPress: () => resolve('camera') },
+        { text: t('camera.sourceFile'), onPress: () => resolve('library') },
+        { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(null) },
       ],
       { cancelable: true, onDismiss: () => resolve(null) },
     );

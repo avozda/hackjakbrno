@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Image, Linking, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { t } from './i18n';
 import { isWristbandCode, resolvePatient, type Patient } from './api';
 import { Notice, Page, TopBar } from './layout';
 import { Mascot } from './Mascot';
@@ -44,7 +45,7 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit, intro }: Pr
     if (handling.current) return;
     const code = data.trim();
     if (!isWristbandCode(code)) {
-      setError('Tohle není náramek pacienta.');
+      setError(t('scan.notWristband'));
       return;
     }
     handling.current = true;
@@ -66,7 +67,7 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit, intro }: Pr
     <>
       {onCancel && (
         <Button variant="ghost" onPress={onCancel}>
-          Zpět
+          {t('common.back')}
         </Button>
       )}
       {exit && (
@@ -88,11 +89,11 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit, intro }: Pr
             <Mascot mood="photo" size={120} />
           </View>
           <Typography.Heading type="h3">{title}</Typography.Heading>
-          <Typography color="muted">Ke skenování je potřeba fotoaparát.</Typography>
+          <Typography color="muted">{t('scan.needCamera')}</Typography>
           {permission.canAskAgain ? (
-            <Button onPress={requestPermission}>Povolit fotoaparát</Button>
+            <Button onPress={requestPermission}>{t('common.allowCamera')}</Button>
           ) : (
-            <Button onPress={() => Linking.openSettings()}>Otevřít nastavení</Button>
+            <Button onPress={() => Linking.openSettings()}>{t('common.openSettings')}</Button>
           )}
         </Page>
       </View>

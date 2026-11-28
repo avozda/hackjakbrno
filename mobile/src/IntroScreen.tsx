@@ -3,17 +3,18 @@ import { useRef, useState } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { t, type StringKey } from './i18n';
 import { TopBar } from './layout';
 import { Mascot } from './Mascot';
 import type { MascotMood } from './mascotSvg';
 
 // Very first launch, before the role choice: what the app does, one short step per screen.
 // The mascot is decorative, so the heading and sentence carry the meaning.
-const STEPS: { mood: MascotMood; title: string; text: string }[] = [
-  { mood: 'default', title: 'Vítejte v aplikaci porce.', text: 'Pomáhá v nemocnici sledovat, kolik toho sníte.' },
-  { mood: 'photo', title: 'Vyfoťte tác před jídlem', text: 'Celý tác shora, i s papírovou cedulkou.' },
-  { mood: 'thinking', title: 'Po jídle vyfoťte tác znovu', text: 'Aplikace z fotek odhadne, kolik jste snědli.' },
-  { mood: 'happy', title: 'Sestra odhad zkontroluje', text: 'Potvrdí ho a uvidí, kolik toho za den sníte.' },
+const STEPS: { mood: MascotMood; title: StringKey; text: StringKey }[] = [
+  { mood: 'default', title: 'intro.s1.title', text: 'intro.s1.text' },
+  { mood: 'photo', title: 'intro.s2.title', text: 'intro.s2.text' },
+  { mood: 'thinking', title: 'intro.s3.title', text: 'intro.s3.text' },
+  { mood: 'happy', title: 'intro.s4.title', text: 'intro.s4.text' },
 ];
 
 export function IntroScreen({ onDone, initialStep = 0 }: { onDone: () => void; initialStep?: number }) {
@@ -35,7 +36,7 @@ export function IntroScreen({ onDone, initialStep = 0 }: { onDone: () => void; i
         right={
           !last && (
             <Button variant="ghost" size="sm" onPress={onDone}>
-              <Button.Label>Přeskočit</Button.Label>
+              <Button.Label>{t('intro.skip')}</Button.Label>
             </Button>
           )
         }
@@ -54,20 +55,20 @@ export function IntroScreen({ onDone, initialStep = 0 }: { onDone: () => void; i
             {/* animated only on the visible step, so the entrance plays when it comes into view */}
             <Mascot mood={s.mood} size={168} animated={i === step} />
             <Typography.Heading type="h3" align="center">
-              {s.title}
+              {t(s.title)}
             </Typography.Heading>
-            <Typography align="center">{s.text}</Typography>
+            <Typography align="center">{t(s.text)}</Typography>
           </View>
         ))}
       </ScrollView>
       <View className="gap-4 px-4 pt-3" style={{ paddingBottom: insets.bottom + 12 }}>
-        <View className="flex-row justify-center gap-2" accessible accessibilityLabel={`Krok ${step + 1} ze ${STEPS.length}`}>
+        <View className="flex-row justify-center gap-2" accessible accessibilityLabel={t('intro.stepA11y', { n: step + 1, total: STEPS.length })}>
           {STEPS.map((s, i) => (
             <View key={s.mood} className={`h-2 rounded-full ${i === step ? 'w-5 bg-accent' : 'w-2 bg-surface-secondary'}`} />
           ))}
         </View>
         <Button size="lg" onPress={() => (last ? onDone() : goTo(step + 1))}>
-          <Button.Label>{last ? 'Začít' : 'Další'}</Button.Label>
+          <Button.Label>{last ? t('intro.start') : t('intro.next')}</Button.Label>
         </Button>
       </View>
     </View>

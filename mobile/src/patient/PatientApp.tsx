@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { photoImageUrl, uploadAfterPhoto, uploadPlatePhoto, waitForTray, type IntakeMeal, type Patient } from '../api';
 import { useDebugHook } from '../dev/debug/hooks';
+import { t } from '../i18n';
 import { MascotLoading } from '../Mascot';
 import { mealsNewestFirst, usePatientData } from '../nurse/intake';
 import { capturePlatePhoto, type CapturedPhoto } from '../photo';
@@ -95,16 +96,16 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
     if (!patient) return;
     setError(null);
     try {
-      const photo = await capturePlatePhoto({ title: 'Foto před jídlem' });
+      const photo = await capturePlatePhoto({ title: t('common.photoBefore') });
       if (!photo) return;
-      setBusy('Odesílám…');
+      setBusy(t('patient.sending'));
       const stored = await uploadPlatePhoto(patient.patient_id, photo);
       // Check now that the tray tag is readable: otherwise the after photo could never be
       // accepted and the patient would be stuck after the meal.
-      setBusy('Kontroluji fotku… chvíli to trvá');
+      setBusy(t('patient.checking'));
       const tray = await waitForTray(stored.document_reference_id);
       if (tray.status === 'failed' || !tray.result?.ok || tray.result.recipes.length === 0) {
-        setError('Na fotce není čitelný štítek. Vyfoťte celý podnos i se štítkem.');
+        setError(t('patient.noTag'));
         failed();
         return;
       }
@@ -147,7 +148,7 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
 
   async function takeAfter(beforeId: string, meal: string | null) {
     setError(null);
-    const photo = await capturePlatePhoto({ ghostUri: photoImageUrl(beforeId), title: 'Foto po jídle' }).catch(() => null);
+    const photo = await capturePlatePhoto({ ghostUri: photoImageUrl(beforeId), title: t('common.photoAfter') }).catch(() => null);
     if (photo) await sendAfter(beforeId, meal, photo);
   }
 
@@ -162,16 +163,16 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   if (step.name === 'pair' || !patient) {
     return (
       <ScanScreen
-        title="Propojte svůj náramek"
-        hint="Kód se uloží v telefonu na 7 dní."
+        title={t('scan.patientTitle')}
+        hint={t('scan.patientHint')}
         intro={{
-          text: 'Náramek s QR kódem máte na ruce. Podle něj appka pozná, že jídlo je vaše. Na tác ho nedávejte.',
+          text: t('scan.patientIntro'),
           image: require('../../assets/guide/wristband.jpg'),
-          imageLabel: 'Ilustrace: náramek s QR kódem na ruce pacienta, telefon ho skenuje',
+          imageLabel: t('common.wristbandImage'),
         }}
         onPatient={paired}
         onCancel={patient ? () => setStep({ name: 'home' }) : undefined}
-        exit={patient ? undefined : { label: 'Přepnout zobrazení', onPress: onSwitchRole }}
+        exit={patient ? undefined : { label: t('common.switchView'), onPress: onSwitchRole }}
       />
     );
   }

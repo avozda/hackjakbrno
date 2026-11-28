@@ -3,12 +3,13 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import type { IntakeMeal } from '../api';
+import { t } from '../i18n';
 import { Icon } from '../icons';
 import { Notice, Page } from '../layout';
 import { MascotEmpty, MascotLoading } from '../Mascot';
 import { shortDate } from '../text';
 import { formatDay, formatTime, isToday, LOW_PERCENT, mealsNewestFirst, type PatientData } from './intake';
-import { MEALS } from './TrayFlow';
+import { mealName } from './TrayFlow';
 
 type Props = { data: PatientData; onAfterPhoto: () => void; onReview: (meal: IntakeMeal) => void };
 
@@ -30,13 +31,13 @@ export function MealsTab({ data, onAfterPhoto, onReview }: Props) {
 
   return (
     <Page refreshing={refreshing} onRefresh={reload}>
-      <Typography.Heading type="h3">Jídla</Typography.Heading>
+      <Typography.Heading type="h3">{t('nurse.meals')}</Typography.Heading>
       {error && <Notice status="danger">{error}</Notice>}
 
-      {!waiting && meals.length === 0 && <MascotEmpty text="Zatím nic. Začněte fotkou podnosu tlačítkem +." />}
+      {!waiting && meals.length === 0 && <MascotEmpty text={t('overview.empty')} />}
 
       {waiting && (
-        <Section title="Čeká na foto po jídle">
+        <Section title={t('meals.awaitingAfter')}>
           <ListGroup>
             <ListGroup.Item onPress={onAfterPhoto}>
               <ListGroup.ItemPrefix>
@@ -44,9 +45,9 @@ export function MealsTab({ data, onAfterPhoto, onReview }: Props) {
               </ListGroup.ItemPrefix>
               <ListGroup.ItemContent>
                 <ListGroup.ItemTitle>
-                  {MEALS[openTag?.meal ?? ''] ?? 'Jídlo'} · {shortDate(openTag?.date)}
+                  {mealName(openTag?.meal) ?? t('common.meal')} · {shortDate(openTag?.date)}
                 </ListGroup.ItemTitle>
-                <ListGroup.ItemDescription>Vyfoťte podnos po jídle</ListGroup.ItemDescription>
+                <ListGroup.ItemDescription>{t('meals.takeAfter')}</ListGroup.ItemDescription>
               </ListGroup.ItemContent>
               <ListGroup.ItemSuffix />
             </ListGroup.Item>
@@ -55,7 +56,7 @@ export function MealsTab({ data, onAfterPhoto, onReview }: Props) {
       )}
 
       {unconfirmed.length > 0 && (
-        <Section title="Čeká na potvrzení" count={unconfirmed.length}>
+        <Section title={t('common.awaitingConfirm')} count={unconfirmed.length}>
           <ListGroup>
             {unconfirmed.map((m, i) => (
               <MealRow key={m.at + i} meal={m} onPress={hasPhotos(m) ? () => onReview(m) : undefined} />
@@ -95,7 +96,7 @@ function dayTitle(iso: string): string {
   const day = new Date(iso);
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
-  const prefix = isToday(iso) ? 'Dnes · ' : day.toDateString() === yesterday.toDateString() ? 'Včera · ' : '';
+  const prefix = isToday(iso) ? `${t('common.today')} · ` : day.toDateString() === yesterday.toDateString() ? `${t('common.yesterday')} · ` : '';
   return prefix + formatDay(iso);
 }
 
@@ -117,13 +118,13 @@ function MealRow({ meal, onPress, showDay = true }: { meal: IntakeMeal; onPress?
     <ListGroup.Item disabled={!onPress} onPress={onPress}>
       <ListGroup.ItemContent className="gap-2">
         <ListGroup.ItemTitle>
-          {meal.meal ? `${MEALS[meal.meal] ?? meal.meal} · ` : ''}
+          {meal.meal ? `${mealName(meal.meal) ?? meal.meal} · ` : ''}
           {showDay ? `${formatDay(meal.at)} · ` : ''}
           {formatTime(meal.at)}
         </ListGroup.ItemTitle>
         <View className="flex-row flex-wrap gap-2">
-          <EatenPill label="energie" value={meal.energy_percent} />
-          <EatenPill label="bílkovin" value={meal.protein_percent} />
+          <EatenPill label={t('meals.energy')} value={meal.energy_percent} />
+          <EatenPill label={t('meals.protein')} value={meal.protein_percent} />
         </View>
       </ListGroup.ItemContent>
       {onPress && <ListGroup.ItemSuffix />}
@@ -135,7 +136,7 @@ function MealRow({ meal, onPress, showDay = true }: { meal: IntakeMeal; onPress?
 function EatenPill({ label, value }: { label: string; value: number | null }) {
   const low = value != null && value <= LOW_PERCENT;
   return (
-    <Chip size="md" color={low ? 'warning' : 'default'} variant="soft" accessibilityLabel={`Snědeno ${pct(value)} ${label}`}>
+    <Chip size="md" color={low ? 'warning' : 'default'} variant="soft" accessibilityLabel={t('meals.eatenA11y', { value: pct(value), label })}>
       {pct(value)} {label}
     </Chip>
   );

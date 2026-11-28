@@ -1,6 +1,8 @@
 import type { TrayMatch } from './api';
+import { t } from './i18n';
 
-// Turns server/kitchen data into what a nurse or patient should read: short, Czech, no jargon.
+// Turns server/kitchen data into what a nurse or patient should read: short, no jargon.
+// Dish names stay as the kitchen writes them (Czech).
 
 // '*CHLEB_chléb 0,12' -> 'Chléb 0,12'; '*brambory vařené N' -> 'Brambory vařené'.
 export function dishName(raw: string): string {
@@ -18,25 +20,25 @@ export function shortDate(iso: string | null | undefined): string {
   return m ? `${Number(m[3])}. ${Number(m[2])}.` : (iso ?? '');
 }
 
-// One short Czech sentence for any failure; details go to the console, not the screen.
+// One short sentence for any failure (in the app's language); details go to the console, not the screen.
 export function friendlyError(e: unknown): string {
   const raw = e instanceof Error ? e.message : String(e);
   console.warn('error shown to user:', raw);
-  if (/network request failed|failed to fetch|timed out|timeout/i.test(raw)) return 'Bez připojení. Zkuste to znovu.';
-  if (/still being read/i.test(raw)) return 'Foto před jídlem se ještě zpracovává. Zkuste to za chvíli.';
-  if (/not matched to menu/i.test(raw)) return 'U fotky před jídlem chybí jídlo z jídelníčku. Vyfoťte podnos znovu i se štítkem.';
-  if (/taking too long/i.test(raw)) return 'Trvá to déle než obvykle. Zkuste to za chvíli.';
-  if (/HTTP 404/.test(raw)) return 'Záznam nenalezen.';
-  if (/HTTP 4\d\d/.test(raw)) return 'Fotku se nepodařilo zpracovat. Vyfoťte ji znovu.';
-  if (/^[^a-zA-Z]*[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ][^.]*\.$/.test(raw) && !/HTTP|Error/.test(raw)) return raw; // already ours
-  return 'Něco se nepovedlo. Zkuste to znovu.';
+  if (/network request failed|failed to fetch|timed out|timeout/i.test(raw)) return t('error.offline');
+  if (/still being read/i.test(raw)) return t('error.stillReading');
+  if (/not matched to menu/i.test(raw)) return t('error.notMatched');
+  if (/taking too long/i.test(raw)) return t('error.slow');
+  if (/HTTP 404/.test(raw)) return t('error.notFound');
+  if (/HTTP 4\d\d/.test(raw)) return t('error.unprocessable');
+  if (/^[^a-zA-Z]*[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽА-ЩЬЮЯЄІЇҐ][^.]*\.$/.test(raw) && !/HTTP|Error/.test(raw)) return raw; // already ours
+  return t('error.generic');
 }
 
 // Why a tray photo cannot be used as it is (null = fine). `retake` = a new photo is the fix.
 export function trayIssue(tray: TrayMatch): { title: string; retake: boolean } | null {
   if (tray.ok) return null;
   const w = tray.warnings.join(' | ');
-  if (/disagree|plate looks like/i.test(w)) return { title: 'Štítek a jídlo nesedí. Vyfoťte znovu.', retake: true };
-  if (/no menu entry/i.test(w)) return { title: 'Jídlo ze štítku není v jídelníčku.', retake: false };
-  return { title: 'Štítek nejde přečíst. Vyfoťte znovu i se štítkem.', retake: true };
+  if (/disagree|plate looks like/i.test(w)) return { title: t('tray.mismatch'), retake: true };
+  if (/no menu entry/i.test(w)) return { title: t('tray.notInMenu'), retake: false };
+  return { title: t('tray.unreadable'), retake: true };
 }

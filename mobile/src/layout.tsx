@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { t } from './i18n';
 import { Icon } from './icons';
 import { Mascot, MascotDot } from './Mascot';
 
@@ -17,7 +18,7 @@ export function TopBar({ title, onBack, right }: TopBarProps) {
   return (
     <View className="flex-row items-center gap-1 border-b border-border bg-surface px-2 pb-2" style={{ paddingTop: insets.top + 6 }}>
       {onBack ? (
-        <Button variant="ghost" isIconOnly onPress={onBack} accessibilityLabel="Zpět">
+        <Button variant="ghost" isIconOnly onPress={onBack} accessibilityLabel={t('common.back')}>
           <Icon name="back" size={22} />
         </Button>
       ) : (

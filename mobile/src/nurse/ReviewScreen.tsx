@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, View } from 'react-native';
 
 import { confirmLeftovers, getLeftovers, getTrayStatus, photoImageUrl, type LeftoverResult, type Patient, type Recipe } from '../api';
+import { t } from '../i18n';
 import { Notice, Page, TopBar } from '../layout';
 import { Mascot, MascotLoading } from '../Mascot';
 import { shortCode } from '../storage';
@@ -25,7 +26,7 @@ export function ReviewScreen({ patient, target, onClose }: { patient: Patient; t
   useEffect(() => {
     Promise.all([getLeftovers(target.afterId), getTrayStatus(target.beforeId)])
       .then(([left, tray]) => {
-        if (!left.result || !tray.result) throw new Error('Odhad není k dispozici.');
+        if (!left.result || !tray.result) throw new Error(t('review.unavailable'));
         setData({ result: left.result, recipes: tray.result.recipes });
       })
       .catch((e) => setError(friendlyError(e)));
@@ -36,7 +37,7 @@ export function ReviewScreen({ patient, target, onClose }: { patient: Patient; t
     setSaving(true);
     try {
       const res = await confirmLeftovers(target.afterId, fractionsLeft);
-      if (!res.result) throw new Error('Uložení se nepodařilo.');
+      if (!res.result) throw new Error(t('error.saveFailed'));
       setData({ ...data, result: res.result });
       setSaved(true);
       setError(null);
@@ -50,8 +51,8 @@ export function ReviewScreen({ patient, target, onClose }: { patient: Patient; t
 
   return (
     <View className="flex-1 bg-background">
-      <TopBar onBack={onClose} title={target.title ?? `${target.readOnly ? 'Detail jídla' : 'Kontrola'} · ${shortCode(patient.code)}`} />
-      <Page footer={saved ? <Button size="lg" onPress={onClose}>Hotovo</Button> : undefined}>
+      <TopBar onBack={onClose} title={target.title ?? `${target.readOnly ? t('review.detail') : t('tray.review')} · ${shortCode(patient.code)}`} />
+      <Page footer={saved ? <Button size="lg" onPress={onClose}>{t('common.done')}</Button> : undefined}>
         <PhotoPair before={photoImageUrl(target.beforeId)} after={photoImageUrl(target.afterId)} />
         {error && <Notice status="danger">{error}</Notice>}
         {!data && !error && <MascotLoading fill={false} />}
@@ -79,8 +80,8 @@ export function ReviewScreen({ patient, target, onClose }: { patient: Patient; t
 export function PhotoPair({ before, after }: { before: string; after: string }) {
   const [zoom, setZoom] = useState<string | null>(null);
   const photos = [
-    { uri: before, label: 'Foto před jídlem', short: 'Před jídlem' },
-    { uri: after, label: 'Foto po jídle', short: 'Po jídle' },
+    { uri: before, label: t('common.photoBefore'), short: t('common.beforeShort') },
+    { uri: after, label: t('common.photoAfter'), short: t('common.afterShort') },
   ];
   return (
     <View className="flex-row gap-2">
@@ -93,7 +94,7 @@ export function PhotoPair({ before, after }: { before: string; after: string }) 
         </Pressable>
       ))}
       <Modal visible={!!zoom} animationType="fade" onRequestClose={() => setZoom(null)} transparent>
-        <Pressable className="flex-1 items-center justify-center bg-black" onPress={() => setZoom(null)} accessibilityLabel="Zavřít fotku">
+        <Pressable className="flex-1 items-center justify-center bg-black" onPress={() => setZoom(null)} accessibilityLabel={t('common.closePhoto')}>
           {zoom && <Image source={{ uri: zoom }} resizeMode="contain" className="h-full w-full" />}
         </Pressable>
       </Modal>
