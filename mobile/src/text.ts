@@ -1,11 +1,16 @@
 import type { TrayMatch } from './api';
-import { t } from './i18n';
+import { getLang, t } from './i18n';
+import { DISHES } from './i18n/dishes';
 
 // Turns server/kitchen data into what a nurse or patient should read: short, no jargon.
-// Dish names stay as the kitchen writes them (Czech).
 
+// The kitchen's recipe name as a dish name. In English / Ukrainian from locales/dishes.csv;
+// in Czech, and for a dish the sheet doesn't know yet, the kitchen's own name cleaned up:
 // '*CHLEB_chléb 0,12' -> 'Chléb 0,12'; '*brambory vařené N' -> 'Brambory vařené'.
 export function dishName(raw: string): string {
+  const lang = getLang();
+  const translated = lang === 'cs' ? undefined : DISHES[lang][raw.trim()];
+  if (translated) return translated;
   let s = raw.replace(/^[*\s]+/, '').trim();
   const prefix = s.split('_', 1)[0];
   if (s.includes('_') && prefix === prefix.toUpperCase()) s = s.slice(prefix.length + 1);
