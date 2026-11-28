@@ -278,17 +278,57 @@ class MealComponent:
     nadoba: str = ""  # bowl | cup | small bowl | plate | portion pack | loose on the tray | ...
 
 
+_CONTEXT_COLS = (
+    "datum", "den", "jidlo", "podnos", "dieta", "receptura", "kategorie", "forma",
+    "gramy_norma", "gramy_min", "gramy_max", "gramy_zdroj", "gramy_suroviny", "nadoba",
+    "kj", "bilkoviny_g", "sacharidy_g", "tuky_g", "podil_kj", "prompt", "foto", "poznamka",
+)
+_context_source: str = "none"
+
+
+def _load_context_from_iris() -> list[dict[str, str]] | None:
+    try:
+        from app.config import iris_connection
+
+        conn = iris_connection()
+        try:
+            cur = conn.cursor()
+            cur.execute(f"SELECT {', '.join(_CONTEXT_COLS)} FROM Kitchen.MealContext")
+            rows = [
+                {col: ("" if val is None else str(val)) for col, val in zip(_CONTEXT_COLS, r)}
+                for r in cur.fetchall()
+            ]
+            return rows or None
+        finally:
+            conn.close()
+    except Exception:
+        return None
+
+
 @lru_cache(maxsize=1)
 def _context_rows() -> list[dict[str, str]]:
+    global _context_source
+    iris_rows = _load_context_from_iris()
+    if iris_rows:
+        _context_source = "iris"
+        return iris_rows
     if not CONTEXT_CSV.exists():
+        _context_source = "none"
         return []
     with CONTEXT_CSV.open(encoding="utf-8") as fh:
+        _context_source = "csv"
         return list(csv.DictReader(fh))
 
 
 def context_size() -> int:
-    """Rows of the meal context table this process can read; 0 when the csv is missing (GET /health)."""
+    """Rows of the meal context table this process can read; 0 when unavailable (GET /health)."""
     return len(_context_rows())
+
+
+def context_source() -> str:
+    """Where meal context rows were loaded from: 'iris', 'csv', or 'none'."""
+    _context_rows()
+    return _context_source
 
 
 def meal_now(now: datetime | None = None) -> str:

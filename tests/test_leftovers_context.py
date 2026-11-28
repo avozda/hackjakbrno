@@ -340,6 +340,7 @@ def test_v2_item_outside_the_table_keeps_adams_line_and_rule():
 def test_v2_without_context_falls_back_to_adams_lines(monkeypatch, break_it):
     if break_it == "no_csv":
         menu = importlib.import_module("app.vision.menu")
+        monkeypatch.setattr(menu, "_load_context_from_iris", lambda: None)
         monkeypatch.setattr(menu, "CONTEXT_CSV", menu.CONTEXT_CSV.with_name("does_not_exist.csv"))
         menu._context_rows.cache_clear()
         monkeypatch.setattr(menu, "_context_rows", menu._context_rows)

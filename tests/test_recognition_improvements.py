@@ -281,3 +281,85 @@ def test_soup_empirical_curve_overrides_cone_and_is_monotonic(tmp_path: Path, mo
     monkeypatch.delenv("VISION_SOUP_BOTTOM", raising=False)
     r, method = amount.soup_remaining(amount.PairObs("tekute", "bowl", 0.5, 0.25))
     assert method == "soup_curve_calibrated" and r == pytest.approx(0.2)
+
+
+# ---------------------------------------------------------------- Parallel multi-sample & pure-OpenCV tight-crop/dishes
+def test_parallel_multi_sample_runs_concurrently_and_takes_median(monkeypatch):
+    import threading
+
+    monkeypatch.delenv("LEFTOVER_PREPROCESS", raising=False)
+    monkeypatch.delenv("LEFTOVER_CROPS", raising=False)
+    monkeypatch.delenv("LEFTOVER_CV_CROPS", raising=False)
+    recipes = [Recipe("Ob", "*brambory vařené N", 510.0, 3.8, 26.2, 0.2)]
+    barrier = threading.Barrier(3, timeout=3.0)
+    vals = iter([0.2, 0.5, 0.3])
+    lock = threading.Lock()
+
+    class ConcurrentBackend:
+        name = "concurrent-fake"
+
+        def ask(self, prompt, before, after, schema=None, crops=None):
+            # If samples ran sequentially, this barrier would raise BrokenBarrierError after timeout.
+            barrier.wait()
+            with lock:
+                f = next(vals)
+            return {
+                "same_tray": True, "overall_fraction_left": f, "extra_food_seen": "",
+                "items": {"item_1": {"before": "full", "after": "left", "fraction_left": f, "confidence": "high"}},
+            }
+
+    res = leftovers.estimate_leftovers(_solid_jpeg(), _solid_jpeg(), recipes, backend=ConcurrentBackend(), samples=3)
+    assert res.samples == 3
+    assert res.items[0]["fraction_left"] == pytest.approx(0.3)  # median([0.2, 0.5, 0.3])
+    assert res.items[0]["spread"] == pytest.approx(0.3)
+    assert res.needs_confirmation is True  # spread 0.30 > MAX_SPREAD 0.25
+
+
+def test_tight_crop_pair_crops_wide_tray_and_keeps_tight_tray():
+    fotky = Path(__file__).resolve().parents[1] / "hack-jak-brno-kolik-toho-pacient-snedl" / "fotky"
+    wide_bytes = (fotky / "IMG-20261124-WA0013.jpg").read_bytes()
+    tight_bytes = (fotky / "motion_photo_3705982869118414522.jpg").read_bytes()
+
+    b_out, a_out, cropped = align_pair.tight_crop_pair(wide_bytes, wide_bytes, max_edge=1280)
+    assert cropped is True
+    img_in = cv2.imdecode(np.frombuffer(wide_bytes, np.uint8), cv2.IMREAD_COLOR)
+    img_out = cv2.imdecode(np.frombuffer(b_out, np.uint8), cv2.IMREAD_COLOR)
+    assert img_out is not None and max(img_out.shape[:2]) <= 1280
+    # WA0013 is tall portrait (2048x1536) with floor & counter; cropped tray is landscape!
+    assert img_out.shape[1] > img_out.shape[0] and img_in.shape[0] > img_in.shape[1]
+
+    b2, a2, cropped2 = align_pair.tight_crop_pair(tight_bytes, tight_bytes, max_edge=1280)
+    assert cropped2 is False and b2 == tight_bytes and a2 == tight_bytes
+
+
+def test_opencv_container_crops_finds_dishes_and_wires_into_leftovers(monkeypatch):
+    fotky = Path(__file__).resolve().parents[1] / "hack-jak-brno-kolik-toho-pacient-snedl" / "fotky"
+    lunch_bytes = (fotky / "motion_photo_4924403541906347262.jpg").read_bytes()
+
+    crops = align_pair.opencv_container_crops(lunch_bytes, lunch_bytes, max_crops=3, max_edge=512)
+    assert crops is not None and 2 <= len(crops) <= 3
+    for c in crops:
+        assert c["label"].startswith("dish ")
+        im = cv2.imdecode(np.frombuffer(c["before"], np.uint8), cv2.IMREAD_COLOR)
+        assert im is not None and max(im.shape[:2]) <= 512
+
+    monkeypatch.setenv("LEFTOVER_CV_CROPS", "1")
+    monkeypatch.delenv("LEFTOVER_CROPS", raising=False)
+    monkeypatch.delenv("LEFTOVER_PREPROCESS", raising=False)
+    seen = {}
+
+    class CaptureBackend:
+        name = "capture"
+
+        def ask(self, prompt, before, after, schema=None, crops=None):
+            seen["prompt"] = prompt
+            seen["crops"] = crops
+            return {
+                "same_tray": True, "overall_fraction_left": 0.5, "extra_food_seen": "",
+                "items": {"item_1": {"before": "full", "after": "half", "fraction_left": 0.5, "confidence": "high"}},
+            }
+
+    leftovers.estimate_leftovers(lunch_bytes, lunch_bytes, [Recipe("Ob", "*brambory vařené N", 510, 3.8, 26.2, 0.2)],
+                                 backend=CaptureBackend(), samples=1)
+    assert seen["crops"] and len(seen["crops"]) >= 2
+    assert leftovers.CV_CROPS_NOTE in seen["prompt"]

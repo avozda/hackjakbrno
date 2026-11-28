@@ -3,7 +3,7 @@ IAD    := submodules/iris-agentic-dev
 PY     := .venv/bin/python
 
 .PHONY: help setup submodules venv env tools check-llm iris-up iris-down iris-reset iris-shell jupyter data update mobile-install mobile wristband \
-        kitchen ollama-model eval-tags synthetic-afters review-afters eval-leftovers api api-image iris-image modal-deploy test
+        kitchen fhir-sql iris-interop ollama-model eval-tags synthetic-afters review-afters eval-leftovers api api-image iris-image modal-deploy test
 
 help:            ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -58,8 +58,14 @@ data:            ## Create Sample.* SQL tables (kit script) + Diabetes.VectorSto
 	$(PY) -m app.scripts.setup_vector_store
 	$(MAKE) kitchen
 
-kitchen:         ## Load the FNUSA kitchen menu CSVs into Kitchen.* SQL tables
+kitchen:         ## Load the FNUSA kitchen menu & meal context CSVs into Kitchen.* SQL tables
 	$(PY) -m app.scripts.load_kitchen
+
+fhir-sql:        ## Create/refresh the IRIS FHIR SQL Builder projection (IntakeSQL.*)
+	$(PY) -m app.scripts.setup_fhir_sql
+
+iris-interop:    ## Compile & activate the IRIS Interoperability intake-alert Production on /fhir/r4
+	$(PY) -m app.scripts.setup_iris_interop
 
 TAG_MODEL ?= qwen3-vl:2b-instruct
 ollama-model:    ## Pull the local vision model used to read tray tags (needs `brew install ollama`)

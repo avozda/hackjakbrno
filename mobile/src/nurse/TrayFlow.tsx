@@ -6,6 +6,7 @@ import { Alert as NativeAlert, Image, Modal, Pressable, View } from 'react-nativ
 import {
   confirmLeftovers,
   getOpenTray,
+  photoImageUrl,
   uploadAfterPhoto,
   uploadPlatePhoto,
   waitForLeftovers,
@@ -57,7 +58,11 @@ export async function captureForPatient(patientId: string, intent: Intent = 'ask
     if (!choice) return null;
     kind = choice;
   }
-  const photo = await capturePlatePhoto();
+  const photo = await capturePlatePhoto(
+    kind === 'after' && waiting
+      ? { ghostUri: photoImageUrl(waiting.beforeId), title: 'Foto po jídle' }
+      : { title: 'Foto před jídlem' },
+  );
   if (!photo) return null;
   return kind === 'after' && waiting ? { kind: 'after', photo, ...waiting } : { kind: 'before', photo };
 }

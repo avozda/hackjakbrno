@@ -14,7 +14,7 @@ from base64 import b64encode
 import iris
 
 from app import config
-from app.scripts import load_kitchen
+from app.scripts import load_kitchen, setup_fhir_sql, setup_iris_interop
 
 FHIR_ENDPOINT = "/" + config.FHIR_BASE_URL.split("://", 1)[1].split("/", 1)[1].strip("/")  # /fhir/r4
 STRATEGY = "HS.FHIRServer.Storage.JsonAdvSQL.InteractionsStrategy"
@@ -79,6 +79,8 @@ def main() -> None:
     ensure_fhir_server()
     check_fhir_http()
     load_kitchen.main(only_if_missing=True)
+    setup_iris_interop.ensure_interop_production()
+    setup_fhir_sql.ensure_projection()
     print("IRIS bootstrap done", flush=True)
 
 

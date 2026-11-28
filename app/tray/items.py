@@ -7,6 +7,7 @@ and only helps the model with scale; macros always come from the recipe, never f
 
 from __future__ import annotations
 
+from functools import lru_cache
 import re
 import unicodedata
 
@@ -67,6 +68,23 @@ _PORTIONS: list[tuple[tuple[str, ...], str]] = [
 ]
 
 
+@lru_cache(maxsize=1)
+def _iris_portion_rules() -> tuple[tuple[str, str], ...]:
+    """Load additional dish portion norms from IRIS SQL Kitchen.PortionWeight (fallback: empty)."""
+    try:
+        from app.tray.menu import portion_weights
+
+        rules: list[tuple[str, str]] = []
+        for _group, dish, gramaz in portion_weights():
+            key = _plain(dish)
+            m = re.search(r"(\d+(?:\s*-\s*\d+)?)\s*(ml|g)\b", _plain(gramaz))
+            if key and m:
+                rules.append((key, f"{m.group(1).replace(' ', '')} {m.group(2)}"))
+        return tuple(rules)
+    except Exception:
+        return ()
+
+
 def planned_portion(name: str) -> str | None:
     s = _plain(name)
     m = re.search(r"(\d+)\s*g\b", s)
@@ -77,6 +95,9 @@ def planned_portion(name: str) -> str | None:
         return f"{m.group(1)} pieces"
     for keys, portion in _PORTIONS:
         if any(k in s for k in keys):
+            return portion
+    for key, portion in _iris_portion_rules():
+        if key in s:
             return portion
     return None
 
@@ -100,6 +121,12 @@ def planned_portion_amount(name: str) -> dict | None:
             if "per piece" in portion:
                 amount *= int(pieces.group(1)) if pieces else 1
             return {"amount": amount, "unit": "ml" if "ml" in portion else "g"}
+    for key, portion in _iris_portion_rules():
+        if key in s:
+            nums = [float(x) for x in re.findall(r"\d+", portion)]
+            if nums:
+                amount = (nums[0] + nums[1]) / 2 if "-" in portion and len(nums) > 1 else nums[0]
+                return {"amount": amount, "unit": "ml" if "ml" in portion else "g"}
     return None
 
 
