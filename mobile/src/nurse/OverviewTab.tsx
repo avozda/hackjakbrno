@@ -6,7 +6,7 @@ import { t } from '../i18n';
 import { Notice, Page } from '../layout';
 import { Mascot, MascotLoading } from '../Mascot';
 import { Grow, useGrowOnce } from '../motion';
-import { formatTime, formatWeekday, isToday, KJ_PER_KCAL, LOW_PERCENT, lowRule, mealsNewestFirst, type PatientData } from './intake';
+import { formatTime, formatWeekday, intakeBar, isToday, KJ_PER_KCAL, LOW_PERCENT, lowRule, mealsNewestFirst, type PatientData } from './intake';
 
 const PLOT = 150; // px for 100 %
 const TOP = 18; // room above 100 % for the value label
@@ -86,7 +86,6 @@ function MealChart({ meals }: { meals: IntakeMeal[] }) {
           <View className="absolute bottom-0 left-0 right-0 flex-row items-end gap-1.5" style={{ height: PLOT + TOP }}>
             {meals.map((m, i) => {
               const pct = m.energy_percent;
-              const low = pct != null && pct <= LOW_PERCENT;
               return (
                 <View key={m.at + i} className="flex-1 items-center justify-end gap-0.5">
                   <Typography type="body-xs" weight="semibold">
@@ -96,7 +95,7 @@ function MealChart({ meals }: { meals: IntakeMeal[] }) {
                     play={grow}
                     delay={i * 30}
                     axis="y"
-                    className={`w-full max-w-8 rounded-t-md ${low ? 'bg-warning' : 'bg-data'}`}
+                    className={`w-full max-w-8 rounded-t-md ${intakeBar(pct)}`}
                     style={{ height: Math.max(2, (PLOT * Math.min(pct ?? 0, 100)) / 100) }}
                   />
                 </View>

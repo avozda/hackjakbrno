@@ -8,7 +8,7 @@ import { Icon } from '../icons';
 import { Notice, Page, TopBar } from '../layout';
 import { removeRecentPatients, shortCode, type RecentPatient } from '../storage';
 import { friendlyError } from '../text';
-import { formatTime, LOW_PERCENT } from './intake';
+import { formatTime, intakeChip } from './intake';
 import { mealName } from './TrayFlow';
 
 // Nurse home once someone has been scanned: the patients from this phone, last opened first,
@@ -166,7 +166,7 @@ function PatientRow({ row, onPress, onLongPress }: { row: Row; onPress: () => vo
       </ListGroup.ItemContent>
       <ListGroup.ItemSuffix>
         {pct !== undefined ? (
-          <Chip size="sm" variant="soft" color={pct <= LOW_PERCENT ? 'warning' : 'default'}>
+          <Chip size="sm" variant="soft" color={intakeChip(pct)}>
             {`${Math.round(pct)} %`}
           </Chip>
         ) : undefined}

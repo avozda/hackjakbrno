@@ -8,7 +8,7 @@ import { Icon } from '../icons';
 import { Notice, Page } from '../layout';
 import { MascotEmpty, MascotLoading } from '../Mascot';
 import { shortDate } from '../text';
-import { formatDay, formatTime, isToday, LOW_PERCENT, mealsNewestFirst, type PatientData } from './intake';
+import { formatDay, formatTime, intakeBar, intakeText, isToday, mealsNewestFirst, type PatientData } from './intake';
 import { mealName } from './TrayFlow';
 
 type Props = { data: PatientData; onAfterPhoto: () => void; onReview: (meal: IntakeMeal) => void };
@@ -114,10 +114,9 @@ function Section({ title, count, children }: { title: string; count?: number; ch
 }
 
 // The section says the status; the row shows what was left (the after photo) and how much was
-// eaten: one bar for energy (amber at or under the low-intake line), protein as text beside it.
+// eaten: one bar for energy (red to green, see intakeTier), protein as text beside it.
 function MealRow({ meal, onPress, showDay = true }: { meal: IntakeMeal; onPress?: () => void; showDay?: boolean }) {
   const energy = meal.energy_percent;
-  const low = energy != null && energy <= LOW_PERCENT;
   const title = `${meal.meal ? `${mealName(meal.meal) ?? meal.meal} · ` : ''}${showDay ? `${formatDay(meal.at)} · ` : ''}${formatTime(meal.at)}`;
   const eaten = `${t('meals.eatenA11y', { value: pct(energy), label: t('meals.energy') })}, ${t('meals.eatenA11y', { value: pct(meal.protein_percent), label: t('meals.protein') })}`;
   return (
@@ -134,10 +133,10 @@ function MealRow({ meal, onPress, showDay = true }: { meal: IntakeMeal; onPress?
       <ListGroup.ItemContent className="gap-1.5">
         <ListGroup.ItemTitle>{title}</ListGroup.ItemTitle>
         <View className="h-1.5 overflow-hidden rounded-full bg-surface-secondary">
-          <View className={`h-1.5 rounded-full ${low ? 'bg-warning' : 'bg-data'}`} style={{ width: `${Math.min(energy ?? 0, 100)}%` }} />
+          <View className={`h-1.5 rounded-full ${intakeBar(energy)}`} style={{ width: `${Math.min(energy ?? 0, 100)}%` }} />
         </View>
         <Typography type="body-sm" color="muted">
-          <Typography type="body-sm" weight="semibold" className={low ? 'text-warning' : undefined}>
+          <Typography type="body-sm" weight="semibold" className={intakeText(energy) || undefined}>
             {pct(energy)} {t('meals.energy')}
           </Typography>
           {` · ${pct(meal.protein_percent)} ${t('meals.protein')}`}

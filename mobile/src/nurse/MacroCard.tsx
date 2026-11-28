@@ -5,7 +5,7 @@ import type { LeftoverResult } from '../api';
 import { t, type StringKey } from '../i18n';
 import { Mascot } from '../Mascot';
 import { Grow, useGrowOnce } from '../motion';
-import { LOW_PERCENT } from './intake';
+import { intakeBar, LOW_PERCENT } from './intake';
 
 type Intake = LeftoverResult['intake'];
 
@@ -53,7 +53,7 @@ export function MacroCard({ intake }: { intake: Intake }) {
                 </Typography>
               </View>
               <View className="h-1.5 overflow-hidden rounded-full bg-surface-secondary">
-                <Grow play={grow} axis="x" className="h-1.5 bg-data" style={{ width: `${Math.min(percent ?? 0, 100)}%` }} />
+                <Grow play={grow} axis="x" className={`h-1.5 ${intakeBar(percent)}`} style={{ width: `${Math.min(percent ?? 0, 100)}%` }} />
               </View>
             </View>
           );

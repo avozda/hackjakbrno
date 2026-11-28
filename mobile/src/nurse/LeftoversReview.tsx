@@ -7,7 +7,7 @@ import { t } from '../i18n';
 import { Icon } from '../icons';
 import { dishName } from '../text';
 import { AmountSlider } from './AmountSlider';
-import { KJ_PER_KCAL, LOW_PERCENT } from './intake';
+import { intakeBar, KJ_PER_KCAL, LOW_PERCENT } from './intake';
 
 // Estimate per item as eaten / served grams (ml for soups). Tapping an item opens its editor: a slider
 // (slow drag = gram by gram) and a number field for an exact value; it is converted back to the fraction the server stores. Items without a
@@ -180,7 +180,7 @@ export function LeftoversReview({ result, recipes, editable = false, initialOpen
                 </View>
                 {(confirmed || open !== i) && (
                   <View className="h-1.5 overflow-hidden rounded-full bg-surface-secondary">
-                    <View className="h-1.5 bg-data" style={{ width: `${round(eaten * 100)}%` }} />
+                    <View className={`h-1.5 ${intakeBar(eaten * 100)}`} style={{ width: `${round(eaten * 100)}%` }} />
                   </View>
                 )}
               </Card.Body>
