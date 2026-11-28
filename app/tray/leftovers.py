@@ -10,6 +10,8 @@ It never sees nutrient values and does no arithmetic; app/tray/intake.py does th
 from __future__ import annotations
 
 import base64
+import importlib
+import os
 import statistics
 import time
 from dataclasses import asdict, dataclass, field
@@ -101,10 +103,13 @@ class LeftoverResult:
     samples: int = 1
     seconds: float = 0.0
     raw: list[dict] = field(default_factory=list)
+    preprocess: list[dict] | None = None  # LEFTOVER_PREPROCESS=vision only
 
     def dict(self) -> dict:
         d = asdict(self)
         d.pop("raw")
+        if d["preprocess"] is None:
+            d.pop("preprocess")
         return d
 
 
@@ -165,6 +170,17 @@ def combine(recipes: list, replies: list[dict]) -> tuple[list[dict], list[str]]:
     return rows, warnings
 
 
+def _preprocess(before: bytes, after: bytes, recipes: list) -> tuple[list[dict] | None, str]:
+    """LEFTOVER_PREPROCESS=vision: the local vision pipeline's measurement as a prior for the model.
+    app.vision (torch, weights) is not in the api image, hence importlib; any failure -> (None, "")."""
+    try:
+        hints_mod = importlib.import_module("app.vision.hints")
+        hints = hints_mod.leftover_hints(before, after, recipes)
+        return (hints, hints_mod.prompt_block(hints)) if hints else (None, "")
+    except Exception:
+        return None, ""
+
+
 def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: int | None = None,
                        max_edge: int | None = None) -> LeftoverResult:
     from app import config
@@ -176,10 +192,17 @@ def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: i
     edge = max_edge or config.LEFTOVER_MAX_EDGE
     b, a = _prepare(before, edge), _prepare(after, edge)
     prompt = build_prompt(recipes)
+    hints = None
+    preprocess = os.getenv("LEFTOVER_PREPROCESS", "").strip().lower() == "vision"
+    if preprocess:
+        hints, block = _preprocess(b, a, recipes)
+        prompt += block
 
     t0 = time.time()
     replies = [backend.ask(prompt, b, a) for _ in range(samples)]
     rows, warnings = combine(recipes, replies)
+    if preprocess and hints is None:
+        warnings.append("local vision preprocessing unavailable")
 
     same_tray = sum(bool(r.get("same_tray", True)) for r in replies) * 2 > len(replies) - 1  # majority (ties: same)
     overall = [intake.clamp_fraction(r["overall_fraction_left"]) for r in replies
@@ -210,6 +233,7 @@ def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: i
         samples=samples,
         seconds=round(time.time() - t0, 1),
         raw=replies,
+        preprocess=hints,
     )
 
 

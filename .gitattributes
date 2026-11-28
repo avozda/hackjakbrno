@@ -1,0 +1,4 @@
+# Trained models are data, not text: with core.autocrlf=true git rewrote the LightGBM model to
+# CRLF on checkout/merge and LightGBM could no longer parse it ("Model format error, expect a tree").
+models/*.txt -text
+*.npz binary

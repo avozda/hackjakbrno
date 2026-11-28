@@ -62,6 +62,16 @@ model.predict({
   s `KAFKA_BOOTSTRAP_SERVERS=localhost:9094` (externí listener z compose). Kafka a api zůstanou v Dockeru.
 - Závislosti: `uv pip install -r requirements-vision.txt`. Váhy: `python -m training.fetch_models` (jednorázově, pak offline).
 
+### Předzpracování pro LLM odhad zbytků (`LEFTOVER_PREPROCESS=vision`)
+
+- Kolegův `estimate_leftovers` (`app/tray/leftovers.py`) umí před dotazem na LLM pustit náš pipeline (`app/vision/hints.py`).
+- Výchozí stav je vypnuto: bez proměnné (nebo s jinou hodnotou) se chová přesně jako dřív a `app.vision` vůbec neimportuje.
+- Se zapnutím dostane LLM do promptu naše měření po položkách („about N % left“ / „could not be measured“ + jistota), výslovně jen jako vodítko. Výsledek má navíc klíč `preprocess`.
+- Když pipeline selže (chybí torch, váhy, výjimka), běží odhad jako bez něj a ve `warnings` přibude „local vision preprocessing unavailable“.
+- Stroj, kde běží api, potřebuje `requirements-vision.txt` a váhy v `models/hf`. Na CPU to přidá zhruba 20 s na pár fotek.
+- V současném Railway image (`Dockerfile`) to běžet nemůže: chybí v něm torch i `app/vision`.
+- Fotky naše část nikam neposílá; do Gemini je posílá kolegův odhad stejně jako bez přepínače.
+
 ## 7. Kam s výsledkem
 
 - Návrh: FHIR `Observation` (nebo `NutritionIntake`, pokud ho IRIS umí) navázaná na `Patient` a obě `DocumentReference`.
