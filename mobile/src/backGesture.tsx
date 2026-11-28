@@ -11,7 +11,7 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-g
 type Handler = { current: () => void };
 const handlers: Handler[] = [];
 
-function runBack(): boolean {
+export function runBack(): boolean {
   const top = handlers[handlers.length - 1];
   if (!top) return false;
   Haptics.selectionAsync().catch(() => undefined);

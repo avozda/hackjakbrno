@@ -3,6 +3,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DevSettings, Dimensions, Pressable, Text, View } from 'react-native';
 import { captureScreen } from 'react-native-view-shot';
 
+import { resolvePatient } from '../api';
+import { runBack } from '../backGesture';
+import { saveRole } from '../storage';
+import { debugHooks } from './debug/hooks';
 import { FIXTURES } from './fixtures';
 
 // Development only: lets someone at the PC see the app running on this phone. The app polls the
@@ -12,8 +16,15 @@ import { FIXTURES } from './fixtures';
 //   {"action":"show","name":"04-…"}          keep one sample screen up (scrollable) until {"action":"hide"}
 //   {"action":"tour","only":[…]}           sample screens one by one, tap right = next, left third = back, loops until hide
 //   {"action":"reload"}                       reload the app (when Fast Refresh has disconnected)
+//   {"action":"role","name":"nurse"}          switch the view (nurse / patient) and remount
+//   {"action":"openPatient","name":"<code>"}   nurse view: open the patient with this wristband code
+//   {"action":"back"}                         what the edge swipe / Android back does (src/backGesture.tsx)
 // Nothing here runs in a production build (App.tsx only mounts it when __DEV__).
-type Command = { action?: 'shot' | 'gallery' | 'reload' | 'show' | 'hide' | 'tour'; name?: string; only?: string[] };
+type Command = {
+  action?: 'shot' | 'gallery' | 'reload' | 'show' | 'hide' | 'tour' | 'role' | 'openPatient' | 'back';
+  name?: string;
+  only?: string[];
+};
 
 export function devServer(): string | null {
   const host = Constants.expoConfig?.hostUri;
@@ -49,6 +60,13 @@ export function DevBridge({ children }: { children: ReactNode }) {
       } else if (command.action === 'hide') {
         setTour(null);
         setFixture(null);
+      } else if (command.action === 'role' && (command.name === 'nurse' || command.name === 'patient')) {
+        await saveRole(command.name);
+        debugHooks.restart?.();
+      } else if (command.action === 'openPatient' && command.name) {
+        debugHooks.openPatient?.(await resolvePatient(command.name));
+      } else if (command.action === 'back') {
+        runBack();
       } else if (command.action === 'reload') {
         DevSettings.reload();
       } else if (command.action === 'shot') {
