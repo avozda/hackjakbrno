@@ -1,56 +1,51 @@
+import './global.css';
+
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { HeroUINativeProvider, Spinner } from 'heroui-native';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import type { Patient } from './src/api';
-import { HubScreen, type Entry } from './src/HubScreen';
-import { PatientScreen, type TrayStage } from './src/PatientScreen';
-import { ScanScreen } from './src/ScanScreen';
-import type { Tab } from './src/ui';
+import { NurseApp } from './src/nurse/NurseApp';
+import { PatientApp } from './src/patient/PatientApp';
+import { RoleScreen } from './src/RoleScreen';
+import { loadRole, saveRole, type Role } from './src/storage';
 
-// Flow (docs/meal-flow-rules.md): Aktivní podnosy -> Nový (scan wristband) -> patient: photo
-// before -> back to the list -> patient again: photo after -> leftovers check -> confirm.
-type Screen = { name: 'hub' } | { name: 'scan' } | { name: 'patient'; patient: Patient };
-
-const now = () => new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
-
+// Two views of one app: the nurse (intake, warnings, review) and the patient (photos only).
+// The chosen view is remembered on the phone.
 export default function App() {
-  const [screen, setScreen] = useState<Screen>({ name: 'hub' });
-  const [tab, setTab] = useState<Tab>('active');
-  const [entries, setEntries] = useState<Entry[]>([]);
+  const [role, setRole] = useState<Role | null | undefined>(undefined);
 
-  function openPatient(patient: Patient) {
-    setEntries((all) =>
-      all.some((e) => e.patient.patient_id === patient.patient_id)
-        ? all
-        : [{ patient, stage: 'new', meal: null, time: now() }, ...all],
-    );
-    setScreen({ name: 'patient', patient });
-  }
+  useEffect(() => {
+    loadRole()
+      .then(setRole)
+      .catch(() => setRole(null));
+  }, []);
 
-  function setStage(patientId: string, stage: TrayStage, meal: string | null) {
-    setEntries((all) => all.map((e) => (e.patient.patient_id === patientId ? { ...e, stage, meal: meal ?? e.meal } : e)));
+  function choose(next: Role | null) {
+    setRole(next);
+    saveRole(next).catch((e) => console.warn('saving role failed', e));
   }
 
   return (
-    <>
-      {screen.name === 'scan' ? (
-        <ScanScreen onPatient={openPatient} onCancel={() => setScreen({ name: 'hub' })} />
-      ) : screen.name === 'patient' ? (
-        <PatientScreen
-          patient={screen.patient}
-          onDone={() => setScreen({ name: 'hub' })}
-          onStage={(stage, meal) => setStage(screen.patient.patient_id, stage, meal)}
-        />
-      ) : (
-        <HubScreen
-          tab={tab}
-          entries={entries}
-          onTab={setTab}
-          onNew={() => setScreen({ name: 'scan' })}
-          onOpen={(e) => setScreen({ name: 'patient', patient: e.patient })}
-        />
-      )}
-      <StatusBar style="light" />
-    </>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <HeroUINativeProvider>
+          {role === undefined ? (
+            <View className="flex-1 items-center justify-center bg-background">
+              <Spinner />
+            </View>
+          ) : role === 'nurse' ? (
+            <NurseApp onSwitchRole={() => choose(null)} />
+          ) : role === 'patient' ? (
+            <PatientApp onSwitchRole={() => choose(null)} />
+          ) : (
+            <RoleScreen onChoose={choose} />
+          )}
+          <StatusBar style="dark" />
+        </HeroUINativeProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

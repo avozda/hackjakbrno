@@ -1,0 +1,26 @@
+@import 'tailwindcss';
+@import 'uniwind';
+
+@import 'heroui-native/styles';
+
+/* porce. theme on top of HeroUI's defaults: FNUSA red as the accent, calm blush-tinted
+   neutrals (see the design canvas). Only colours HeroUI exposes as variables are changed. */
+@layer theme {
+  :root {
+    @variant light {
+      --background: #fbf9f9;
+      --accent: #e00034;
+      --accent-foreground: #ffffff;
+      --border: #eee4e6;
+      --warning: #e08a2e;
+      --warning-foreground: #3d1f00;
+      --focus: #e00034;
+    }
+    @variant dark {
+      --accent: #ff4d6d;
+      --accent-foreground: #1a0007;
+      --warning: #f0a14d;
+      --focus: #ff4d6d;
+    }
+  }
+}

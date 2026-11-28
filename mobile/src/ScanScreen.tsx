@@ -1,15 +1,25 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
+import { Alert, Button, Card, Spinner, Typography } from 'heroui-native';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isWristbandCode, resolvePatient, type Patient } from './api';
+import { Page, TopBar } from './layout';
 
-type Props = { onPatient: (patient: Patient) => void; onCancel?: () => void };
+type Props = {
+  title: string; // e.g. "Naskenujte náramek pacienta" (nurse) / "Propojte svůj náramek" (patient)
+  hint?: string;
+  onPatient: (patient: Patient) => void;
+  onCancel?: () => void;
+};
 
-export function ScanScreen({ onPatient, onCancel }: Props) {
+// Wristband QR scanner: resolves the code to a FHIR Patient (created on first scan).
+export function ScanScreen({ title, hint, onPatient, onCancel }: Props) {
   const [permission, requestPermission] = useCameraPermissions();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const insets = useSafeAreaInsets();
   // onBarcodeScanned fires many times per second while a code is in view.
   const handling = useRef(false);
 
@@ -17,7 +27,7 @@ export function ScanScreen({ onPatient, onCancel }: Props) {
     if (handling.current) return;
     const code = data.trim();
     if (!isWristbandCode(code)) {
-      setError('Tento QR kód není náramek pacienta. Nic se neuložilo, naskenujte náramek znovu.');
+      setError('Tohle není náramek pacienta.');
       return;
     }
     handling.current = true;
@@ -30,70 +40,63 @@ export function ScanScreen({ onPatient, onCancel }: Props) {
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       console.error('Patient lookup failed:', message);
-      setError(message);
+      setError('Nepodařilo se načíst. Zkuste znovu.');
       handling.current = false;
     } finally {
       setBusy(false);
     }
   }
 
-  const cancel = onCancel && (
-    <Pressable accessibilityRole="button" onPress={onCancel} style={styles.cancel}>
-      <Text style={styles.cancelText}>‹ Zpět</Text>
-    </Pressable>
-  );
-
-  if (!permission) return <View style={styles.center} />;
+  if (!permission) return <View className="flex-1 bg-background" />;
 
   if (!permission.granted) {
     return (
-      <View style={styles.center}>
-        <Text style={styles.text}>Ke skenování náramku pacienta je potřeba fotoaparát.</Text>
-        <Pressable style={styles.button} onPress={requestPermission}>
-          <Text style={styles.buttonText}>Povolit fotoaparát</Text>
-        </Pressable>
-        {cancel}
+      <View className="flex-1 bg-background">
+        <TopBar onBack={onCancel} title={onCancel ? title : undefined} />
+        <Page>
+          <Typography.Heading type="h3">{title}</Typography.Heading>
+          <Typography color="muted">Ke skenování je potřeba fotoaparát.</Typography>
+          <Button onPress={requestPermission}>Povolit fotoaparát</Button>
+        </Page>
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View className="flex-1 bg-black">
       <CameraView
-        style={StyleSheet.absoluteFill}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
         facing="back"
         barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
         onBarcodeScanned={busy ? undefined : onScanned}
       />
-      <View style={styles.overlay}>
-        <Text style={styles.hint}>Naskenujte náramek pacienta</Text>
-        {busy && <ActivityIndicator color="#fff" />}
-        {error && <Text style={styles.error}>{error}</Text>}
-        {cancel}
+      <View className="flex-1 items-center justify-center">
+        <View className="size-56 rounded-3xl border-2 border-white" />
+      </View>
+      <View className="px-4" style={{ paddingBottom: insets.bottom + 16 }}>
+        <Card>
+          <Card.Body className="gap-3">
+            <Card.Title>{title}</Card.Title>
+            {hint && <Card.Description>{hint}</Card.Description>}
+            {busy && <Spinner />}
+            {error && (
+              <Alert status="danger">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Title>{error}</Alert.Title>
+                </Alert.Content>
+              </Alert>
+            )}
+          </Card.Body>
+          {onCancel && (
+            <Card.Footer>
+              <Button variant="ghost" onPress={onCancel}>
+                Zpět
+              </Button>
+            </Card.Footer>
+          )}
+        </Card>
       </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#000' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 },
-  text: { textAlign: 'center', fontSize: 16 },
-  overlay: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    bottom: 64,
-    alignItems: 'center',
-    gap: 12,
-    padding: 16,
-    borderRadius: 12,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-  },
-  hint: { color: '#fff', fontSize: 17, fontWeight: '600' },
-  error: { color: '#ff8a80', textAlign: 'center' },
-  button: { backgroundColor: '#1f6feb', paddingVertical: 14, paddingHorizontal: 32, borderRadius: 999 },
-  buttonText: { color: '#fff', fontSize: 17, fontWeight: '600' },
-  cancel: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 },
-  cancelText: { color: '#83D8B6', fontSize: 16, fontWeight: '700' },
-});

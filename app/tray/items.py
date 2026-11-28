@@ -81,6 +81,28 @@ def planned_portion(name: str) -> str | None:
     return None
 
 
+def planned_portion_amount(name: str) -> dict | None:
+    """The normal portion as a number the nurse can correct in: {"amount": 90.0, "unit": "g"}.
+
+    Ranges take the midpoint ("85-95 g meat" -> 90 g), soups stay in ml, a piece count multiplies a
+    per-piece portion ("rohlík 1 ks" -> 40 g). None when the portion is unknown (e.g. fruit)."""
+    s = _plain(name)
+    m = re.search(r"(\d+)\s*g\b", s)
+    if m:
+        return {"amount": float(m.group(1)), "unit": "g"}
+    pieces = re.search(r"(\d+)\s*ks\b", s)
+    for keys, portion in _PORTIONS:
+        if any(k in s for k in keys):
+            nums = [float(x) for x in re.findall(r"\d+", portion)]
+            if not nums:
+                return None
+            amount = (nums[0] + nums[1]) / 2 if "-" in portion and len(nums) > 1 else nums[0]
+            if "per piece" in portion:
+                amount *= int(pieces.group(1)) if pieces else 1
+            return {"amount": amount, "unit": "ml" if "ml" in portion else "g"}
+    return None
+
+
 def display_name(name: str) -> str:
     """'*CHLEB_chléb 0,12' -> 'chléb 0,12', '*polévka květáková jemná N' -> 'polévka květáková jemná N'."""
     s = name.lstrip("* ").strip()

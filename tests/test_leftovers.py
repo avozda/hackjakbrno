@@ -7,7 +7,7 @@ from PIL import Image
 
 from app.api import leftovers as api_leftovers
 from app.tray import intake, leftovers
-from app.tray.items import BREAD, COUNTABLE, LOOSE, SOUP, display_name, item_kind, planned_portion
+from app.tray.items import BREAD, COUNTABLE, LOOSE, SOUP, display_name, item_kind, planned_portion, planned_portion_amount
 from app.tray.menu import Recipe
 
 RECIPES = [
@@ -145,3 +145,13 @@ def test_pick_open_tray_and_intake_summary():
     assert s["low_intake"] is True
     assert s["days"][1] == {"date": "2026-11-28", "meals": 2, "energy_kj": 1300.0, "protein_g": 0.0}
     assert api_leftovers.intake_summary([obs("2026-11-28", 90, 1)])["low_intake"] is False
+
+
+def test_planned_portion_amount():
+    assert planned_portion_amount("*vepřová pečeně selská N") == {"amount": 90.0, "unit": "g"}  # 85-95 g midpoint
+    assert planned_portion_amount("*brambory vařené N") == {"amount": 200.0, "unit": "g"}
+    assert planned_portion_amount("*polévka drůbeží s drobením N + D") == {"amount": 200.0, "unit": "ml"}
+    assert planned_portion_amount("*sýr žervé s pažitkou 50g") == {"amount": 50.0, "unit": "g"}
+    assert planned_portion_amount("*ROHLIK_rohlík 1 ks") == {"amount": 40.0, "unit": "g"}
+    assert planned_portion_amount("*CHLEB_chléb 0,12") == {"amount": 120.0, "unit": "g"}
+    assert planned_portion_amount("*mandarinka ks") is None

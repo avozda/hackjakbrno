@@ -1,4 +1,5 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { Alert } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 
 import type { PhotoFile } from './api';
@@ -12,8 +13,28 @@ export type CapturedPhoto = PhotoFile & { width: number; height: number; preview
 // for testing with the FNUSA kitchen photos instead of photographing a screen.
 export type PhotoSource = 'camera' | 'library';
 
-// Resolves to null if the user cancels.
-export async function capturePlatePhoto(source: PhotoSource = 'camera'): Promise<CapturedPhoto | null> {
+// Testing only: in development (Expo Go, __DEV__) the photo buttons first ask whether to take a
+// photo or pick a file. Production builds go straight to the camera.
+function askSource(): Promise<PhotoSource | null> {
+  if (!__DEV__) return Promise.resolve('camera');
+  return new Promise((resolve) => {
+    Alert.alert(
+      'Fotka podnosu',
+      undefined,
+      [
+        { text: 'Vyfotit', onPress: () => resolve('camera') },
+        { text: 'Nahrát ze souboru (test)', onPress: () => resolve('library') },
+        { text: 'Zrušit', style: 'cancel', onPress: () => resolve(null) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(null) },
+    );
+  });
+}
+
+// Resolves to null if the user cancels. Without `source`, asks first (development only).
+export async function capturePlatePhoto(source?: PhotoSource): Promise<CapturedPhoto | null> {
+  source = source ?? (await askSource()) ?? undefined;
+  if (!source) return null;
   let result: ImagePicker.ImagePickerResult;
   if (source === 'camera') {
     const permission = await ImagePicker.requestCameraPermissionsAsync();

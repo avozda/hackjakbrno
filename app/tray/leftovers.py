@@ -21,7 +21,7 @@ from PIL import Image
 from pydantic import BaseModel, Field
 
 from app.tray import intake
-from app.tray.items import BREAD, COUNTABLE, LOOSE, SOUP, display_name, item_kind, planned_portion
+from app.tray.items import BREAD, COUNTABLE, LOOSE, SOUP, display_name, item_kind, planned_portion, planned_portion_amount
 from app.tray.tag_reader import jpeg_bytes, load_image, resize_long
 
 # Samples disagreeing by more than this on an item -> ask the nurse.
@@ -165,6 +165,7 @@ def combine(recipes: list, replies: list[dict]) -> tuple[list[dict], list[str]]:
         note = next((e.get("note", "") for e in found if intake.clamp_fraction(e.get("fraction_left")) == frac),
                     found[0].get("note", "") if found else "")
         rows.append({"index": i, "name": name, "meal": meal, "kind": item_kind(name),
+                     "portion": planned_portion_amount(name),
                      "fraction_left": round(frac, 3), "confidence": conf, "spread": round(spread, 3),
                      "note": note, "estimated": bool(values)})
     return rows, warnings

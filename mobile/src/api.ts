@@ -125,6 +125,7 @@ export type LeftoverItem = {
   name: string;
   meal: string | null;
   kind: 'soup' | 'countable' | 'bread' | 'loose';
+  portion?: { amount: number; unit: 'g' | 'ml' } | null; // normal served portion; absent on older results
   fraction_left: number; // 0 = all eaten, 1 = untouched
   confidence: 'high' | 'medium' | 'low' | 'confirmed';
   note: string;
