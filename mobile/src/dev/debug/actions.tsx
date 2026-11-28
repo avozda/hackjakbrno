@@ -9,6 +9,7 @@ import { isWristbandCode, resolvePatient, uploadAfterPhoto, uploadPlatePhoto, wa
 import { API_URL } from '../../config';
 import { loadPairedPatient, saveIntroSeen, savePairedPatient, saveRole, shortCode, type Role } from '../../storage';
 import { devServer } from '../DevBridge';
+import { fakeAiHeaders, fakeAiProblem } from '../fakeAi';
 import { FakeMealForm } from './FakeMealForm';
 import { samplePair } from './samples';
 import { StayForm } from './StayForm';
@@ -47,10 +48,11 @@ async function sendTestMeal(fakeAi: boolean): Promise<string> {
   if (!base) return 'Neznám adresu dev serveru.';
   if (fakeAi) {
     // An api without fake-ai support would ignore the header and call Gemini: check first.
-    const health = (await (await fetch(`${API_URL}/health`)).json()) as { fake_ai?: boolean };
-    if (!health.fake_ai) return 'Server zatím neumí testovací jídla bez AI (není nasazený, nebo ALLOW_FAKE_AI=0).';
+    const health = (await (await fetch(`${API_URL}/health`)).json()) as { fake_ai?: boolean; fake_ai_key?: boolean };
+    const problem = fakeAiProblem(health);
+    if (problem) return problem;
   }
-  const headers: Record<string, string> = fakeAi ? { 'X-Fake-AI': '1' } : {};
+  const headers: Record<string, string> = fakeAi ? fakeAiHeaders() : {};
   const pair = await samplePair(base);
   const stored = await uploadPlatePhoto(patient.patient_id, { uri: pair.before.uri }, headers);
   const tray = await waitForTray(stored.document_reference_id, undefined, { intervalMs: fakeAi ? 700 : 2000 });

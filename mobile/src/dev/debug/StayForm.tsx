@@ -6,6 +6,7 @@ import { resolvePatient, uploadAfterPhoto, uploadPlatePhoto, waitForTray, type P
 import { API_URL } from '../../config';
 import { addRecentPatient, saveIntroSeen, savePairedPatient, saveRole } from '../../storage';
 import { devServer } from '../DevBridge';
+import { fakeAiHeaders, fakeAiProblem } from '../fakeAi';
 import { debugHooks } from './hooks';
 import { pick, samplePair } from './samples';
 
@@ -57,7 +58,7 @@ function plan(days: number, which: Plan, course: Course, last: Last): Meal[] {
 
 async function send(meal: Meal, patient: Patient, base: string): Promise<void> {
   const pair = await samplePair(base);
-  const fake = { 'X-Fake-AI': '1', 'X-Fake-Tag': `3/${meal.meal}/*` };
+  const fake = fakeAiHeaders({ 'X-Fake-Tag': `3/${meal.meal}/*` });
   const before = await uploadPlatePhoto(patient.patient_id, { uri: pair.before.uri }, fake);
   const tray = await waitForTray(before.document_reference_id, undefined, { intervalMs: 700 });
   if (!tray.result?.ok) throw new Error(`štítek ${meal.meal} nepřečten`);
@@ -83,8 +84,9 @@ export function StayForm({ role, close }: { role: 'nurse' | 'patient' | null; cl
     if (!base) return setStatus('Neznám adresu dev serveru.');
     setBusy(true);
     try {
-      const health = (await (await fetch(`${API_URL}/health`)).json()) as { fake_ai?: boolean; fake_stay?: boolean };
-      if (!health.fake_ai) throw new Error('Server neumí testovací jídla (ALLOW_FAKE_AI=0).');
+      const health = (await (await fetch(`${API_URL}/health`)).json()) as { fake_ai?: boolean; fake_ai_key?: boolean; fake_stay?: boolean };
+      const problem = fakeAiProblem(health);
+      if (problem) throw new Error(problem);
       if (!health.fake_stay) throw new Error('Server ještě neumí zpětné datum jídel (X-Fake-At): čeká na nasazení mainu na Railway.');
       const patient = await resolvePatient(Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join(''));
       const meals = plan(days, which, course, last);
