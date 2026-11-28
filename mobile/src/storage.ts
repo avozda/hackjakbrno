@@ -4,7 +4,7 @@ import type { Patient } from './api';
 
 // Kept on the phone: which view the app opens in, and (patient view) the paired wristband, so a
 // patient scans their wristband once a week and every meal in between goes straight to the photos.
-export type Role = 'nurse' | 'patient';
+export type Role = 'nurse' | 'patient' | 'ward'; // ward: QUARANTINE (ward-beta, src/ward/)
 
 const ROLE_KEY = 'porce.role';
 const PATIENT_KEY = 'porce.patient';
@@ -12,7 +12,7 @@ const INTRO_KEY = 'porce.intro';
 
 export async function loadRole(): Promise<Role | null> {
   const value = await AsyncStorage.getItem(ROLE_KEY);
-  return value === 'nurse' || value === 'patient' ? value : null;
+  return value === 'nurse' || value === 'patient' || value === 'ward' ? value : null;
 }
 
 export async function saveRole(role: Role | null): Promise<void> {

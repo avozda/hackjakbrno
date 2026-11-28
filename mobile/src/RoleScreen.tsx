@@ -37,6 +37,16 @@ export function RoleScreen({ onChoose }: { onChoose: (role: Role) => void }) {
             </ListGroup.ItemContent>
             <ListGroup.ItemSuffix />
           </ListGroup.Item>
+          <ListGroup.Item onPress={() => onChoose('ward')}>
+            <ListGroup.ItemPrefix>
+              <Icon name="home" />
+            </ListGroup.ItemPrefix>
+            <ListGroup.ItemContent>
+              <ListGroup.ItemTitle>Sestra · oddělení (beta)</ListGroup.ItemTitle>
+              <ListGroup.ItemDescription>Pokoje a lůžka, rozdávání a sběr podnosů</ListGroup.ItemDescription>
+            </ListGroup.ItemContent>
+            <ListGroup.ItemSuffix />
+          </ListGroup.Item>
         </ListGroup>
       </Page>
     </View>
