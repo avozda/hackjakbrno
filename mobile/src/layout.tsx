@@ -4,9 +4,10 @@ import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from './icons';
+import { MascotDot } from './Mascot';
 
 type TopBarProps = {
-  title?: string; // shown next to a back arrow; without it the bar shows the porce. wordmark
+  title?: string; // shown next to a back arrow; without it the bar shows the porce. wordmark (the dot is the mascot)
   onBack?: () => void;
   right?: ReactNode;
 };
@@ -20,9 +21,12 @@ export function TopBar({ title, onBack, right }: TopBarProps) {
           <Icon name="back" size={22} />
         </Button>
       ) : (
-        <Typography type="h5" weight="bold" className="px-2 py-2 text-accent">
-          porce.
-        </Typography>
+        <View className="flex-row items-baseline gap-0.5 px-2 py-2" accessible accessibilityLabel="porce">
+          <Typography type="h5" weight="bold" className="text-accent">
+            porce
+          </Typography>
+          <MascotDot />
+        </View>
       )}
       <View className="flex-1">
         {title && (

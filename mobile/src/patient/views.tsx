@@ -4,6 +4,7 @@ import { Image, View } from 'react-native';
 import type { IntakeMeal, Patient } from '../api';
 import { Icon } from '../icons';
 import { Notice, Page, TopBar } from '../layout';
+import { Mascot } from '../Mascot';
 import { formatDay, formatTime, isToday } from '../nurse/intake';
 import { MEALS } from '../nurse/TrayFlow';
 import { shortCode } from '../storage';
@@ -209,15 +210,12 @@ export function PatientResultView({ status, afterUri, message, onRetry, onRetake
       <Page scroll={false} footer={footer}>
         <View className="items-center justify-center gap-4 pt-20">
           {status === 'sending' && (
-            <View className="size-24 items-center justify-center rounded-full bg-surface-secondary">
-              <Spinner size="lg" />
-            </View>
+            <>
+              <Mascot mood="thinking" size={144} />
+              <Spinner size="sm" />
+            </>
           )}
-          {status === 'sent' && (
-            <View className="size-24 items-center justify-center rounded-full bg-muted/15">
-              <Icon name="check" size={48} tone="muted" />
-            </View>
-          )}
+          {status === 'sent' && <Mascot mood="happy" size={144} />}
           {status === 'failed' && (
             <View className="size-24 items-center justify-center rounded-full bg-danger/15">
               <Typography className="text-5xl font-bold text-danger">!</Typography>

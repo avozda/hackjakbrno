@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import { Icon } from './icons';
 import { Page, TopBar } from './layout';
+import { Mascot } from './Mascot';
 import type { Role } from './storage';
 
 // First launch: which view this phone uses. Remembered; switchable later from either view.
@@ -11,6 +12,9 @@ export function RoleScreen({ onChoose }: { onChoose: (role: Role) => void }) {
     <View className="flex-1 bg-background">
       <TopBar />
       <Page>
+        <View className="items-center pt-2">
+          <Mascot size={168} />
+        </View>
         <Typography.Heading type="h3">Kdo aplikaci používá?</Typography.Heading>
         <ListGroup>
           <ListGroup.Item onPress={() => onChoose('nurse')}>
