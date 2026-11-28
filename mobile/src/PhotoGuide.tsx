@@ -1,6 +1,7 @@
 import { Button, Chip, Typography, useThemeColor } from 'heroui-native';
-import { useState, type ReactNode } from 'react';
-import { Image, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -28,20 +29,24 @@ export function PhotoGuide({ onDone, onBack, doneLabel = t('guide.doneShoot') }:
       <TopBar onBack={onBack} title={t('guide.title')} />
       <ScrollView className="flex-1" contentContainerClassName="w-full max-w-[560px] self-center gap-4 px-5 pt-4 pb-4">
         <View className="items-center gap-3">
-          <Image
-            source={TRAYS[tray].image}
-            accessible
-            accessibilityLabel={t(TRAYS[tray].label)}
-            resizeMode="cover"
-            style={{ width: pictureWidth, height: Math.round(pictureWidth * 0.75), borderRadius: 24 }}
-          />
+          <View style={{ width: pictureWidth, height: Math.round(pictureWidth * 0.75) }}>
+            {(Object.keys(TRAYS) as (keyof typeof TRAYS)[]).map((k) => (
+              <TrayPicture key={k} tray={k} shown={k === tray} />
+            ))}
+          </View>
           <View className="flex-row gap-2">
             {(Object.keys(TRAYS) as (keyof typeof TRAYS)[]).map((k) => (
-              <Pressable key={k} onPress={() => setTray(k)} accessibilityRole="radio" accessibilityState={{ selected: k === tray }}>
-                <Chip size="md" variant={k === tray ? 'primary' : 'soft'} color={k === tray ? 'accent' : 'default'}>
-                  {t(TRAYS[k].title)}
-                </Chip>
-              </Pressable>
+              <Chip
+                key={k}
+                size="md"
+                variant={k === tray ? 'primary' : 'soft'}
+                color={k === tray ? 'accent' : 'default'}
+                onPress={() => setTray(k)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: k === tray }}
+              >
+                {t(TRAYS[k].title)}
+              </Chip>
             ))}
           </View>
         </View>
@@ -61,6 +66,25 @@ export function PhotoGuide({ onDone, onBack, doneLabel = t('guide.doneShoot') }:
         </Button>
       </View>
     </View>
+  );
+}
+
+// Both trays sit on top of each other; switching cross-fades them instead of swapping the picture.
+function TrayPicture({ tray, shown }: { tray: keyof typeof TRAYS; shown: boolean }) {
+  const opacity = useSharedValue(shown ? 1 : 0);
+  useEffect(() => {
+    opacity.value = withTiming(shown ? 1 : 0, { duration: 260 });
+  }, [shown, opacity]);
+  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  return (
+    <Animated.Image
+      source={TRAYS[tray].image}
+      accessible={shown}
+      accessibilityElementsHidden={!shown}
+      accessibilityLabel={t(TRAYS[tray].label)}
+      resizeMode="cover"
+      style={[{ position: 'absolute', width: '100%', height: '100%', borderRadius: 24 }, style]}
+    />
   );
 }
 
