@@ -5,6 +5,7 @@ import type { IntakeMeal } from '../api';
 import { t } from '../i18n';
 import { Notice, Page } from '../layout';
 import { Mascot, MascotLoading } from '../Mascot';
+import { Grow, useGrowOnce } from '../motion';
 import { formatTime, formatWeekday, isToday, KJ_PER_KCAL, LOW_PERCENT, lowRule, mealsNewestFirst, type PatientData } from './intake';
 
 const PLOT = 150; // px for 100 %
@@ -70,6 +71,7 @@ export function OverviewTab({ data }: { data: PatientData }) {
 // Bars = share of the served energy eaten per meal. Y axis in % (0 / 50 / 100, the dashed line is
 // the low-intake threshold), X axis = the meal and its day, oldest on the left.
 function MealChart({ meals }: { meals: IntakeMeal[] }) {
+  const grow = useGrowOnce(`chart:${meals.map((m) => m.at).join(',')}`);
   const summary = meals
     .map((m) => `${m.meal ?? formatTime(m.at)} ${formatWeekday(m.at)}: ${m.energy_percent == null ? t('overview.unknown') : `${Math.round(m.energy_percent)} %`}`)
     .join(', ');
@@ -96,7 +98,10 @@ function MealChart({ meals }: { meals: IntakeMeal[] }) {
                   <Typography type="body-xs" weight="semibold">
                     {pct == null ? '?' : Math.round(pct)}
                   </Typography>
-                  <View
+                  <Grow
+                    play={grow}
+                    delay={i * 30}
+                    axis="y"
                     className={`w-full max-w-8 rounded-t-md ${low ? 'bg-muted' : 'bg-accent'}`}
                     style={{ height: Math.max(2, (PLOT * Math.min(pct ?? 0, 100)) / 100) }}
                   />
