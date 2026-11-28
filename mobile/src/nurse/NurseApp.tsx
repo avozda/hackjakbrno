@@ -1,21 +1,23 @@
 import { Button, Spinner, Typography } from 'heroui-native';
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Alert as NativeAlert, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { IntakeMeal, Patient } from '../api';
+import { discardAfterPhoto, getTrayStatus, photoImageUrl, type IntakeMeal, type Patient } from '../api';
 import { useDebugHook } from '../dev/debug/hooks';
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import { TopBar } from '../layout';
+import { capturePlatePhoto } from '../photo';
 import { ScanScreen } from '../ScanScreen';
 import { addRecentPatient, loadNurseScanned, loadRecentPatients, saveNurseScanned, shortCode } from '../storage';
+import { friendlyError } from '../text';
 import { formatDay, usePatientData, type PatientData } from './intake';
 import { MealsTab } from './MealsTab';
 import { OverviewTab } from './OverviewTab';
 import { PatientInfo } from './PatientInfo';
 import { RecentPatients } from './RecentPatients';
-import { ReviewScreen, type ReviewTarget } from './ReviewScreen';
+import { ReviewScreen, type Retake, type ReviewTarget } from './ReviewScreen';
 import { captureForPatient, mealName, TrayFlow, type TrayStart } from './TrayFlow';
 
 // Nurse view, one patient at a time (scan their wristband): Přehled · ( + ) · Jídla.
@@ -34,6 +36,7 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   }, []);
   const [screen, setScreen] = useState<Screen>('overview');
   const [start, setStart] = useState<TrayStart | null>(null);
+  const [flow, setFlow] = useState(0); // bumped per new photo, so a TrayFlow already on screen starts over
   const [scannedBefore, setScannedBefore] = useState<boolean | null>(null); // null while loading
   useEffect(() => {
     loadNurseScanned()
@@ -55,12 +58,33 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       .catch(() => undefined);
   }
 
+  // Wrong tray in a review: photograph the wrong photo again first, then drop the old estimate.
+  const retake: Retake = async (which, beforeId, afterId) => {
+    try {
+      const tray = which === 'after' ? (await getTrayStatus(beforeId)).result : null;
+      if (which === 'after' && !tray) throw new Error(t('review.unavailable'));
+      const photo = await capturePlatePhoto(
+        which === 'after' ? { ghostUri: photoImageUrl(beforeId), title: t('common.photoAfter') } : { title: t('common.photoBefore') },
+      );
+      if (!photo) return;
+      await discardAfterPhoto(afterId, which);
+      setReview(null);
+      setStart(tray ? { kind: 'after', photo, beforeId, tray } : { kind: 'before', photo });
+      setFlow((n) => n + 1);
+    } catch (e) {
+      NativeAlert.alert(friendlyError(e));
+    }
+  };
+
   async function newPhoto(intent: 'ask' | 'after' = 'ask') {
     if (!patient || capturing) return;
     setCapturing(true);
     try {
       const next = await captureForPatient(patient.patient_id, intent);
-      if (next) setStart(next);
+      if (next) {
+        setStart(next);
+        setFlow((n) => n + 1);
+      }
     } catch (e) {
       console.warn('capture failed', e);
     } finally {
@@ -121,6 +145,7 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       <ReviewScreen
         patient={patient}
         target={review}
+        onRetake={retake}
         onClose={() => {
           setReview(null);
           data.reload();
@@ -132,8 +157,10 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   if (start) {
     return (
       <TrayFlow
+        key={flow}
         patient={patient}
         start={start}
+        onRetake={retake}
         onClose={() => {
           setStart(null);
           setScreen('meals');

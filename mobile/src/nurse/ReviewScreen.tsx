@@ -5,6 +5,7 @@ import { Image, Modal, Pressable, View } from 'react-native';
 
 import { confirmLeftovers, getLeftovers, getTrayStatus, photoImageUrl, type LeftoverResult, type Patient, type Recipe } from '../api';
 import { t } from '../i18n';
+import { Icon } from '../icons';
 import { Notice, Page, TopBar } from '../layout';
 import { MascotLoading } from '../Mascot';
 import { shortCode } from '../storage';
@@ -15,9 +16,13 @@ import { MacroCard } from './MacroCard';
 // `readOnly`: a confirmed meal opened as a detail (photos, grams, nutrients), nothing to confirm.
 export type ReviewTarget = { beforeId: string; afterId: string; readOnly?: boolean; title?: string };
 
+export type Retake = (which: 'before' | 'after', beforeId: string, afterId: string) => void;
+
 // Opens an existing estimate (e.g. photos the patient sent) so the nurse can confirm or
 // correct it in grams.
-export function ReviewScreen({ patient, target, onClose }: { patient: Patient; target: ReviewTarget; onClose: () => void }) {
+type Props = { patient: Patient; target: ReviewTarget; onClose: () => void; onRetake?: Retake };
+
+export function ReviewScreen({ patient, target, onClose, onRetake }: Props) {
   const [data, setData] = useState<{ result: LeftoverResult; recipes: Recipe[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -56,6 +61,9 @@ export function ReviewScreen({ patient, target, onClose }: { patient: Patient; t
         <PhotoPair before={photoImageUrl(target.beforeId)} after={photoImageUrl(target.afterId)} />
         {error && <Notice status="danger">{error}</Notice>}
         {!data && !error && <MascotLoading fill={false} />}
+        {data && data.result.same_tray === false && !saved && !target.readOnly && onRetake && (
+          <DifferentTray onRetake={(which) => onRetake(which, target.beforeId, target.afterId)} />
+        )}
         {data && (
           <LeftoversReview
             result={data.result}
@@ -67,6 +75,24 @@ export function ReviewScreen({ patient, target, onClose }: { patient: Patient; t
           />
         )}
       </Page>
+    </View>
+  );
+}
+
+// The model thinks the two photos show different trays (e.g. the wrong meal photographed):
+// retake whichever photo was wrong; the wrong estimate is dropped on the server.
+export function DifferentTray({ onRetake }: { onRetake: (which: 'before' | 'after') => void }) {
+  return (
+    <View className="gap-2">
+      <Notice status="warning">{t('review.differentTray')}</Notice>
+      <Button variant="secondary" onPress={() => onRetake('before')}>
+        <Icon name="camera" />
+        <Button.Label>{t('review.retakeBefore')}</Button.Label>
+      </Button>
+      <Button variant="secondary" onPress={() => onRetake('after')}>
+        <Icon name="camera" />
+        <Button.Label>{t('review.retakeAfter')}</Button.Label>
+      </Button>
     </View>
   );
 }

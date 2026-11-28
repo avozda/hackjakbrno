@@ -24,7 +24,7 @@ import { shortCode } from '../storage';
 import { dishName, friendlyError, shortDate, trayIssue } from '../text';
 import { KJ_PER_KCAL } from './intake';
 import { LeftoversReview } from './LeftoversReview';
-import { PhotoPair } from './ReviewScreen';
+import { DifferentTray, PhotoPair, type Retake } from './ReviewScreen';
 
 const MEAL_CODES = ['Sn', 'Př', 'Ob', 'Sv', 'Ve', 'V2'];
 
@@ -83,7 +83,9 @@ type State =
 
 const success = () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
 
-export function TrayFlow({ patient, start, onClose }: { patient: Patient; start: TrayStart; onClose: () => void }) {
+type TrayFlowProps = { patient: Patient; start: TrayStart; onClose: () => void; onRetake?: Retake };
+
+export function TrayFlow({ patient, start, onClose, onRetake }: TrayFlowProps) {
   const [current, setCurrent] = useState<TrayStart>(start);
   const [state, setState] = useState<State>({ name: 'working', label: '' });
   const [saving, setSaving] = useState(false);
@@ -208,6 +210,9 @@ export function TrayFlow({ patient, start, onClose }: { patient: Patient; start:
           <View className="items-center">
             <Mascot mood="happy" size={120} />
           </View>
+        )}
+        {state.name === 'review' && current.kind === 'after' && state.result.same_tray === false && onRetake && (
+          <DifferentTray onRetake={(which) => current.kind === 'after' && onRetake(which, current.beforeId, state.afterId)} />
         )}
         {(state.name === 'review' || state.name === 'saved') && (
           <LeftoversReview
