@@ -7,7 +7,7 @@ import { parse, url, type PhotoFile, type StoredPhoto } from '../api';
 export const WARD = 'INT2';
 
 export type BedTray = {
-  state: 'none' | 'reading' | 'failed' | 'served' | 'estimating' | 'collected';
+  state: 'none' | 'reading' | 'failed' | 'unmatched' | 'served' | 'estimating' | 'collected';
   before_document_reference_id?: string;
   after_document_reference_id?: string;
   meal?: string | null;

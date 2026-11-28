@@ -101,8 +101,23 @@ async def ensure_layout(http: httpx.AsyncClient, layout: dict) -> list[Resource]
     return made
 
 
+async def search_all(http: httpx.AsyncClient, rtype: str, params: dict) -> list[Resource]:
+    """Every page of a FHIR search (follows the bundle's next links)."""
+    out: list[Resource] = []
+    res = await http.get(rtype, params=params)
+    while True:
+        if res.status_code != 200:
+            raise fhir.FhirError(f"{rtype} search failed: HTTP {res.status_code} {res.text[:300]}")
+        bundle = res.json()
+        out += [e["resource"] for e in bundle.get("entry") or []]
+        nxt = next((link["url"] for link in bundle.get("link") or [] if link.get("relation") == "next"), None)
+        if not nxt:
+            return out
+        res = await http.get(nxt)
+
+
 async def all_locations(http: httpx.AsyncClient) -> list[Resource]:
-    return await fhir._search(http, "Location", {"_tag": QUARANTINE_SEARCH, "_count": 1000})
+    return await search_all(http, "Location", {"_tag": QUARANTINE_SEARCH, "_count": 500})
 
 
 async def get_bed(http: httpx.AsyncClient, code: str) -> Resource | None:
@@ -137,8 +152,10 @@ def encounter(patient_id: str, bed: Resource) -> Resource:
 
 
 async def active_encounters(http: httpx.AsyncClient, **params) -> list[Resource]:
-    return await fhir._search(http, "Encounter", {"_tag": QUARANTINE_SEARCH, "status": "in-progress",
-                                                  "_count": 1000, **params})
+    """In-progress stays, newest first (so every caller picks the same one if two ever overlap)."""
+    found = await search_all(http, "Encounter", {"_tag": QUARANTINE_SEARCH, "status": "in-progress",
+                                                 "_count": 500, **params})
+    return sorted(found, key=lambda e: (e.get("period") or {}).get("start") or "", reverse=True)
 
 
 def bed_of(enc: Resource) -> str | None:
@@ -158,8 +175,16 @@ async def _finish(http: httpx.AsyncClient, enc: Resource) -> None:
         raise fhir.FhirError(f"PUT Encounter/{enc['id']} failed: HTTP {res.status_code} {res.text[:300]}")
 
 
+_assign_lock = asyncio.Lock()  # one api process on Railway: two nurses scanning at once can't double-book a bed
+
+
 async def assign(http: httpx.AsyncClient, bed: Resource, patient_id: str) -> Resource:
     """Put the patient in the bed: ends their previous stay and whoever lay in this bed."""
+    async with _assign_lock:
+        return await _assign(http, bed, patient_id)
+
+
+async def _assign(http: httpx.AsyncClient, bed: Resource, patient_id: str) -> Resource:
     current = await active_encounters(http, location=f"Location/{bed['id']}")
     if any(e.get("subject", {}).get("reference") == f"Patient/{patient_id}" for e in current):
         return next(e for e in current if e["subject"]["reference"] == f"Patient/{patient_id}")
@@ -187,13 +212,20 @@ def tray_state(trays: list[Resource], lefts: list[Resource]) -> dict:
     view = tray.task_view(t)
     tag = (view.get("result") or {}).get("tag") or {}
     before = _ref_id(t.get("focus", {}).get("reference"))
-    after = next((lt for lt in lefts if any(i.get("value") == before for i in lt.get("identifier", [])
-                                            if i.get("system") == fhir.LEFTOVERS_OF_SYSTEM)), None)
+    afters = [lt for lt in lefts if any(i.get("value") == before for i in lt.get("identifier", [])
+                                        if i.get("system") == fhir.LEFTOVERS_OF_SYSTEM)]
+    after = next((lt for lt in afters if lt.get("status") != "failed"), afters[0] if afters else None)
     out: dict[str, Any] = {"before_document_reference_id": before, "tray_status": view["status"],
                            "meal": tag.get("meal"), "date": tag.get("date"), "diet": tag.get("diet"),
                            "at": t.get("authoredOn")}
+    if view["status"] == "failed":
+        out["state"] = "failed"
+        return out
+    if view["status"] == "completed" and not (view.get("result") or {}).get("recipes"):
+        out["state"] = "unmatched"  # tag read but not on the menu: the after photo would be refused
+        return out
     if after is None:
-        out["state"] = {"completed": "served", "failed": "failed"}.get(view["status"], "reading")
+        out["state"] = "served" if view["status"] == "completed" else "reading"
         return out
     lv = leftovers.task_view(after)
     out["after_document_reference_id"] = _ref_id(after.get("focus", {}).get("reference"))
@@ -201,7 +233,7 @@ def tray_state(trays: list[Resource], lefts: list[Resource]) -> dict:
     energy = (((lv.get("result") or {}).get("intake") or {}).get("percent_eaten") or {}).get("energy")
     if energy is not None:
         out["eaten_percent"] = energy
-    out["state"] = "collected" if lv["status"] == "completed" else "estimating"
+    out["state"] = {"completed": "collected", "failed": "served"}.get(lv["status"], "estimating")
     return out
 
 
@@ -378,7 +410,8 @@ async def photo_address(document_reference_id: str, request: Request):
     bed_id = _ref_id((task.get("location") or {}).get("reference"))
     source = "tray"
     if not bed_id:  # uploaded outside the ward view (patient app, nurse scan): the patient's bed now
-        current = await active_encounters(http, subject=task.get("for", {}).get("reference", ""))
+        patient_ref = (task.get("for") or {}).get("reference")
+        current = await active_encounters(http, subject=patient_ref) if patient_ref else []
         bed_id = bed_of(current[0]) if current else None
         source = "current-bed"
     if not bed_id:
