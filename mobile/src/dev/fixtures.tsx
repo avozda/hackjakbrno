@@ -35,7 +35,7 @@ const meals: IntakeMeal[] = [
 ];
 const today = new Date().toISOString().slice(0, 10);
 
-const base: PatientData = { intake: null, openTray: null, error: null, loading: false, refreshing: false, reload: noop };
+const base: PatientData = { intake: null, openTray: null, error: null, loading: false, refreshing: false, reload: noop, reloadQuietly: noop };
 const full: PatientData = {
   ...base,
   intake: { days: [{ date: today, meals: 2, energy_kj: 2858, protein_g: 27.6 }], recent_meals: meals.slice(0, 3), meals, low_intake: true, rule: '' },

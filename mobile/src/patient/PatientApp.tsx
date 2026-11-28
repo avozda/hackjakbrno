@@ -65,17 +65,18 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   );
   const meals = [...unsynced, ...serverMeals];
 
-  const syncing = unsynced.length > 0;
-  const { reload } = data;
+  // Debug-menu fake meals (no server id) never arrive from the server: don't wait for them.
+  const syncing = unsynced.some((m) => !m.before_document_reference_id?.startsWith('plonk-'));
+  const { reloadQuietly } = data;
   useEffect(() => {
     if (!syncing) return;
     const started = Date.now();
     const timer = setInterval(() => {
       if (Date.now() - started > SYNC_FOR_MS) clearInterval(timer);
-      else reload();
+      else reloadQuietly();
     }, SYNC_EVERY_MS);
     return () => clearInterval(timer);
-  }, [syncing, reload]);
+  }, [syncing, reloadQuietly]);
 
   async function paired(p: Patient) {
     await savePairedPatient(p);

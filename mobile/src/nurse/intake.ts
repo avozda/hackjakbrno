@@ -18,6 +18,9 @@ export type PatientData = {
   loading: boolean; // first load, nothing to show yet
   refreshing: boolean; // reloading while the old data stays on screen
   reload: () => void;
+  // Background check (e.g. waiting for a just-sent meal): no refresh indicator, and the screen
+  // only re-renders when the data actually changed.
+  reloadQuietly: () => void;
 };
 
 // One load shared by the nurse's tabs; the old data stays visible during a reload.
@@ -26,7 +29,7 @@ export function usePatientData(patientId: string | null): PatientData {
   const [openTray, setOpenTray] = useState<OpenTray | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [tick, setTick] = useState(0);
+  const [tick, setTick] = useState({ n: 0, quiet: false });
 
   useEffect(() => {
     setIntake(null);
@@ -37,24 +40,28 @@ export function usePatientData(patientId: string | null): PatientData {
   useEffect(() => {
     if (!patientId) return;
     let alive = true;
-    setPending(true);
+    const { quiet } = tick;
+    if (!quiet) setPending(true);
     Promise.all([getIntake(patientId), getOpenTray(patientId)])
       .then(([i, o]) => {
         if (!alive) return;
-        setIntake(i);
-        setOpenTray(o);
+        setIntake((old) => (quiet && same(old, i) ? old : i));
+        setOpenTray((old) => (quiet && same(old, o) ? old : o));
         setError(null);
       })
-      .catch((e) => alive && setError(friendlyError(e)))
-      .finally(() => alive && setPending(false));
+      .catch((e) => alive && !quiet && setError(friendlyError(e)))
+      .finally(() => alive && setPending(false)); // also ends a visible reload this one replaced
     return () => {
       alive = false;
     };
   }, [patientId, tick]);
 
-  const reload = useCallback(() => setTick((t) => t + 1), []);
-  return { intake, openTray, error, loading: pending && !intake, refreshing: pending && !!intake, reload };
+  const reload = useCallback(() => setTick((t) => ({ n: t.n + 1, quiet: false })), []);
+  const reloadQuietly = useCallback(() => setTick((t) => ({ n: t.n + 1, quiet: true })), []);
+  return { intake, openTray, error, loading: pending && !intake, refreshing: pending && !!intake, reload, reloadQuietly };
 }
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 const dayFormat = new Intl.DateTimeFormat('cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric' });
 const timeFormat = new Intl.DateTimeFormat('cs-CZ', { hour: '2-digit', minute: '2-digit' });
