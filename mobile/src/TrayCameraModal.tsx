@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from './icons';
 import { Page, TopBar } from './layout';
+import { Mascot, MascotDot } from './Mascot';
 import { registerTrayCameraHandler, type RawCameraAsset, type TrayCameraRequest } from './photo';
 
 // Full-screen in-app tray camera using expo-camera. Shows an overhead tray framing guide and,
@@ -73,6 +74,9 @@ function TrayCameraView({ request, onDone }: { request: TrayCameraRequest; onDon
             </Button>
           }
         >
+          <View className="items-center pt-2">
+            <Mascot mood="photo" size={120} />
+          </View>
           <Typography.Heading type="h3">Povolte fotoaparát</Typography.Heading>
           <Typography color="muted">K vyfocení podnosu potřebujeme přístup k fotoaparátu.</Typography>
           {permission.canAskAgain ? (
@@ -132,8 +136,9 @@ function TrayCameraView({ request, onDone }: { request: TrayCameraRequest; onDon
             </Chip>
           )}
         </View>
-        <View className="mt-3 self-center rounded-full bg-black/65 px-4 py-1.5">
-          <Typography type="body-sm" className="text-center text-white">
+        <View className="mt-3 flex-row items-center gap-2 self-center rounded-full bg-black/65 py-1 pl-1.5 pr-4">
+          <MascotDot size={28} />
+          <Typography type="body-sm" className="shrink text-white">
             {hint}
           </Typography>
         </View>
@@ -148,6 +153,10 @@ function TrayCameraView({ request, onDone }: { request: TrayCameraRequest; onDon
 
       {/* Bottom shutter bar */}
       <View className="mt-auto items-center justify-center pb-4 pt-6" style={{ paddingBottom: insets.bottom + 20 }}>
+        {/* Porcík beside the shutter: waits with a phone, thinks while the photo is taken, worried on an error */}
+        <View pointerEvents="none" className="absolute left-6" style={{ bottom: insets.bottom + 16 }}>
+          <Mascot mood={error ? 'worried' : taking ? 'thinking' : 'photo'} size={80} />
+        </View>
         <Pressable
           onPress={shoot}
           disabled={!ready || taking}
