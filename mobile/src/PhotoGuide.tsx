@@ -1,6 +1,6 @@
-import { Button, Typography, useThemeColor } from 'heroui-native';
-import type { ReactNode } from 'react';
-import { Image, ScrollView, View } from 'react-native';
+import { Button, Chip, Typography, useThemeColor } from 'heroui-native';
+import { useState, type ReactNode } from 'react';
+import { Image, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,14 +11,35 @@ import { Icon } from './icons';
 // The tag is the only way the server knows the menu, so a photo without it can't be used.
 export function PhotoGuide({ onDone, doneLabel = 'Rozumím, vyfotit' }: { onDone: () => void; doneLabel?: string }) {
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const [tray, setTray] = useState<keyof typeof TRAYS>('Sn');
+  // Content column up to 560 wide (tablets); the picture at most ~38 % of the screen height so
+  // the rules stay in view on short phones.
+  const column = Math.min(width, 560) - 40;
+  const pictureWidth = Math.round(Math.min(column, height * 0.38 * (4 / 3)));
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top + 8 }}>
-      <ScrollView className="flex-1" contentContainerClassName="gap-4 px-5 pb-4">
+      <ScrollView className="flex-1" contentContainerClassName="w-full max-w-[560px] self-center gap-4 px-5 pb-4">
         <Typography.Heading type="h3">Jak vyfotit tác</Typography.Heading>
-        <Illustration
-          source={require('../assets/guide/tray.jpg')}
-          label="Ilustrace: celý tác shora s talířem, polévkou, pečivem a lístečkem, v rámečku fotoaparátu"
-        />
+        <View className="items-center gap-3">
+          <Image
+            source={TRAYS[tray].image}
+            accessible
+            accessibilityLabel={TRAYS[tray].label}
+            resizeMode="cover"
+            className="rounded-3xl"
+            style={{ width: pictureWidth, aspectRatio: 4 / 3 }}
+          />
+          <View className="flex-row gap-2">
+            {(Object.keys(TRAYS) as (keyof typeof TRAYS)[]).map((k) => (
+              <Pressable key={k} onPress={() => setTray(k)} accessibilityRole="radio" accessibilityState={{ selected: k === tray }}>
+                <Chip size="md" variant={k === tray ? 'primary' : 'soft'} color={k === tray ? 'accent' : 'default'}>
+                  {TRAYS[k].title}
+                </Chip>
+              </Pressable>
+            ))}
+          </View>
+        </View>
         <Rule icon={<Icon name="qr" size={22} tone="accent" />} title="Celý tác v záběru">
           Všechny talíře, misky i okraje tácu.
         </Rule>
@@ -52,19 +73,20 @@ function Rule({ icon, title, children }: { icon: ReactNode; title: string; child
   );
 }
 
-// Higgsfield illustrations (assets/guide), 4:3, on a light card so they also sit well in dark mode.
-function Illustration({ source, label }: { source: number; label: string }) {
-  return (
-    <Image
-      source={source}
-      accessible
-      accessibilityLabel={label}
-      resizeMode="cover"
-      className="w-full rounded-3xl"
-      style={{ aspectRatio: 4 / 3 }}
-    />
-  );
-}
+// Higgsfield illustrations (assets/guide) drawn after the kitchen's real trays (hackathon photos):
+// slate compartment tray, white plate, the paper tag with the diet number. Synthetic, no patients.
+const TRAYS = {
+  Sn: {
+    title: 'Snídaně',
+    image: require('../assets/guide/tray-breakfast.jpg') as number,
+    label: 'Ilustrace: tác se snídaní shora, chléb, šunka, máslo, jablko a lísteček s dietou, v rámečku fotoaparátu',
+  },
+  Ob: {
+    title: 'Oběd',
+    image: require('../assets/guide/tray-lunch.jpg') as number,
+    label: 'Ilustrace: tác s obědem shora, talíř s rýží a masem, polévka a lísteček s dietou, v rámečku fotoaparátu',
+  },
+} as const;
 
 function TagIcon() {
   const accent = useThemeColor('accent');
