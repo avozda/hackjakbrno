@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import type { IntakeMeal } from '../api';
 import { Notice, Page } from '../layout';
-import { Mascot, MascotEmpty, MascotLoading } from '../Mascot';
+import { Mascot, MascotLoading } from '../Mascot';
 import { formatTime, isToday, KJ_PER_KCAL, LOW_PERCENT, LOW_RULE, mealsNewestFirst, type PatientData } from './intake';
 
 const PLOT = 150; // px for 100 %
@@ -48,7 +48,10 @@ export function OverviewTab({ data }: { data: PatientData }) {
             <Card.Description>Energie v % podané porce · posledních {meals.length || 8} jídel</Card.Description>
           </View>
           {meals.length === 0 ? (
-            <MascotEmpty text="Zatím nic. Začněte fotkou podnosu tlačítkem +." />
+            // no second mascot here: the card above already has one
+            <Typography color="muted" align="center" className="py-4">
+              Zatím nic. Začněte fotkou podnosu tlačítkem +.
+            </Typography>
           ) : (
             <>
               <MealChart meals={meals} />

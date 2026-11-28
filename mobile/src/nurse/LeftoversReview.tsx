@@ -6,10 +6,11 @@ import type { LeftoverItem, LeftoverResult, Recipe } from '../api';
 import { Icon } from '../icons';
 import { Notice } from '../layout';
 import { dishName } from '../text';
+import { AmountSlider } from './AmountSlider';
 import { KJ_PER_KCAL, LOW_PERCENT } from './intake';
 
-// Estimate per item as eaten / served grams (ml for soups). Tapping an item opens a number field
-// for the eaten amount; it is converted back to the fraction the server stores. Items without a
+// Estimate per item as eaten / served grams (ml for soups). Tapping an item opens its editor: a slider
+// (slow drag = gram by gram) and a number field for an exact value; it is converted back to the fraction the server stores. Items without a
 // known portion (fruit, older results) are corrected in % instead.
 type Props = {
   result: LeftoverResult;
@@ -151,11 +152,21 @@ export function LeftoversReview({ result, recipes, busy, onConfirm, initialOpen,
                   </Typography>
                 )}
                 </View>
-                <View className="h-1.5 overflow-hidden rounded-full bg-surface-secondary">
-                  <View className="h-1.5 bg-accent" style={{ width: `${round(eaten * 100)}%` }} />
-                </View>
+                {(confirmed || open !== i) && (
+                  <View className="h-1.5 overflow-hidden rounded-full bg-surface-secondary">
+                    <View className="h-1.5 bg-accent" style={{ width: `${round(eaten * 100)}%` }} />
+                  </View>
+                )}
               </Card.Body>
             </Pressable>
+            {open === i && !confirmed && (
+              <AmountSlider
+                value={eaten * max}
+                max={max}
+                onChange={(v) => setAmount(i, item, v)}
+                label={`${dishName(item.name)}, snědeno, ${unit}`}
+              />
+            )}
             {open === i && !confirmed && (
               <View className="gap-3 pt-4">
                 <View className="flex-row items-center gap-3">
