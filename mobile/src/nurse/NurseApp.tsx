@@ -1,5 +1,5 @@
 import { Button, Spinner, Typography } from 'heroui-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,7 +9,7 @@ import { Icon } from '../icons';
 import { TopBar } from '../layout';
 import { MascotDot } from '../Mascot';
 import { ScanScreen } from '../ScanScreen';
-import { shortCode } from '../storage';
+import { loadNurseScanned, saveNurseScanned, shortCode } from '../storage';
 import { formatDay, usePatientData, type PatientData } from './intake';
 import { MealsTab } from './MealsTab';
 import { OverviewTab } from './OverviewTab';
@@ -25,6 +25,12 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   const [patient, setPatient] = useState<Patient | null>(null);
   const [screen, setScreen] = useState<Screen>('overview');
   const [start, setStart] = useState<TrayStart | null>(null);
+  const [scannedBefore, setScannedBefore] = useState<boolean | null>(null); // null while loading
+  useEffect(() => {
+    loadNurseScanned()
+      .then(setScannedBefore)
+      .catch(() => setScannedBefore(true));
+  }, []);
   const [capturing, setCapturing] = useState(false);
   const [review, setReview] = useState<ReviewTarget | null>(null);
   // Loaded once for both tabs; reloaded after every flow and on pull to refresh.
@@ -51,7 +57,20 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
     return (
       <ScanScreen
         title="Naskenujte náramek pacienta"
+        intro={
+          scannedBefore === false
+            ? {
+                text: 'Náramek s QR kódem má pacient na ruce. Po naskenování se otevřou jeho jídla.',
+                image: require('../../assets/guide/wristband.jpg'),
+                imageLabel: 'Ilustrace: náramek s QR kódem na ruce pacienta, telefon ho skenuje',
+              }
+            : undefined
+        }
         onPatient={(p) => {
+          if (!scannedBefore) {
+            setScannedBefore(true);
+            saveNurseScanned().catch(() => undefined);
+          }
           setPatient(p);
           setScreen('overview');
         }}

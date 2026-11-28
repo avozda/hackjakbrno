@@ -10,6 +10,7 @@ const ROLE_KEY = 'porce.role';
 const PATIENT_KEY = 'porce.patient';
 const INTRO_KEY = 'porce.intro';
 const PHOTO_GUIDE_KEY = 'porce.photoGuide';
+const NURSE_SCANNED_KEY = 'porce.nurseScanned';
 
 export async function loadRole(): Promise<Role | null> {
   const value = await AsyncStorage.getItem(ROLE_KEY);
@@ -37,6 +38,15 @@ export async function loadPhotoGuideSeen(): Promise<boolean> {
 
 export async function savePhotoGuideSeen(): Promise<void> {
   await AsyncStorage.setItem(PHOTO_GUIDE_KEY, '1');
+}
+
+// Nurse view: the wristband note in the scan card stays until the first patient is scanned.
+export async function loadNurseScanned(): Promise<boolean> {
+  return (await AsyncStorage.getItem(NURSE_SCANNED_KEY)) === '1';
+}
+
+export async function saveNurseScanned(): Promise<void> {
+  await AsyncStorage.setItem(NURSE_SCANNED_KEY, '1');
 }
 
 // The pairing lasts a week (about one hospital stay); after that the patient scans again, so a
