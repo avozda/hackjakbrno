@@ -1,13 +1,14 @@
 import { Button, Typography, useThemeColor } from 'heroui-native';
 import type { ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
-import Svg, { Circle, Ellipse, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
+import { Image, ScrollView, View } from 'react-native';
+import Svg, { Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from './icons';
 
-// Shown over the camera before the very first tray photo: what has to be in the picture
-// (the whole tray, the paper tag) and from where (straight above). The tag is the only way
+// Shown over the camera before the very first tray photo (and from the "?" buttons): what has
+// to be in the picture (the whole tray, the paper tag), from where (straight above), and that
+// the patient is identified by the wristband on their hand, not by anything on the tray. The tag is the only way
 // the server knows the menu, so a photo without it can't be used.
 export function PhotoGuide({ onDone, doneLabel = 'Rozumím, vyfotit' }: { onDone: () => void; doneLabel?: string }) {
   const insets = useSafeAreaInsets();
@@ -15,7 +16,10 @@ export function PhotoGuide({ onDone, doneLabel = 'Rozumím, vyfotit' }: { onDone
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top + 8 }}>
       <ScrollView className="flex-1" contentContainerClassName="gap-4 px-5 pb-4">
         <Typography.Heading type="h3">Jak vyfotit tác</Typography.Heading>
-        <TrayFromAbove />
+        <Illustration
+          source={require('../assets/guide/tray.jpg')}
+          label="Ilustrace: celý tác shora s talířem, polévkou, pečivem a lístečkem, v rámečku fotoaparátu"
+        />
         <Rule icon={<Icon name="qr" size={22} tone="accent" />} title="Celý tác v záběru">
           Všechny talíře, misky i okraje tácu.
         </Rule>
@@ -24,6 +28,13 @@ export function PhotoGuide({ onDone, doneLabel = 'Rozumím, vyfotit' }: { onDone
         </Rule>
         <Rule icon={<FromAboveIcon />} title="Foťte přímo shora">
           Telefon držte rovně nad tácem, jako ptačí pohled.
+        </Rule>
+        <Illustration
+          source={require('../assets/guide/wristband.jpg')}
+          label="Ilustrace: náramek s QR kódem na ruce pacienta, telefon ho skenuje"
+        />
+        <Rule icon={<Icon name="user" size={22} tone="accent" />} title="Náramek máte na ruce">
+          Podle něj appka pozná, že je jídlo vaše. Na tác ho nedávejte, fotí se jen jídlo s lístečkem.
         </Rule>
       </ScrollView>
       <View className="border-t border-border px-4 pt-3" style={{ paddingBottom: insets.bottom + 12 }}>
@@ -49,54 +60,17 @@ function Rule({ icon, title, children }: { icon: ReactNode; title: string; child
   );
 }
 
-// A served tray seen from above inside the camera frame: plate, soup, bread and the paper tag.
-function TrayFromAbove() {
-  const [accent, tray, plate, line, food, muted] = useThemeColor([
-    'accent',
-    'surface-secondary',
-    'background',
-    'border',
-    'warning',
-    'muted',
-  ]);
-  const corner = { stroke: accent, strokeWidth: 4, strokeLinecap: 'round' as const, fill: 'none' };
+// Higgsfield illustrations (assets/guide), 4:3, on a light card so they also sit well in dark mode.
+function Illustration({ source, label }: { source: number; label: string }) {
   return (
-    <View
+    <Image
+      source={source}
       accessible
-      accessibilityLabel="Ilustrace: celý tác shora s talířem, polévkou, pečivem a papírovým lístečkem"
-      className="items-center rounded-3xl bg-surface p-2"
-    >
-      <Svg width="100%" height={230} viewBox="0 0 300 230">
-        {/* camera frame */}
-        <Path d="M10 34V14h20M270 14h20v20M290 196v20h-20M30 216H10v-20" {...corner} />
-        {/* tray */}
-        <Rect x={24} y={28} width={252} height={174} rx={16} fill={tray} stroke={line} strokeWidth={2} />
-        {/* main plate */}
-        <Circle cx={100} cy={108} r={58} fill={plate} stroke={line} strokeWidth={2} />
-        <Circle cx={100} cy={108} r={46} fill="none" stroke={line} strokeWidth={1} />
-        <Ellipse cx={84} cy={98} rx={24} ry={16} fill={food} opacity={0.85} />
-        <Circle cx={118} cy={118} r={10} fill={food} opacity={0.55} />
-        <Circle cx={104} cy={132} r={9} fill={food} opacity={0.55} />
-        <Circle cx={124} cy={94} r={8} fill={food} opacity={0.55} />
-        {/* soup */}
-        <Circle cx={214} cy={72} r={30} fill={plate} stroke={line} strokeWidth={2} />
-        <Circle cx={214} cy={72} r={21} fill={food} opacity={0.4} />
-        {/* bread */}
-        <Rect x={182} y={112} width={60} height={30} rx={10} fill={food} opacity={0.7} />
-        {/* paper tag */}
-        <Rect x={170} y={152} width={92} height={38} rx={4} fill="#ffffff" stroke={accent} strokeWidth={3} />
-        <SvgText x={180} y={168} fontSize={12} fontWeight="bold" fill="#1f1f1f">
-          3 / Ob
-        </SvgText>
-        <Line x1={180} y1={179} x2={250} y2={179} stroke="#9a9a9a" strokeWidth={2} />
-        <SvgText x={216} y={224} fontSize={12} fontWeight="bold" fill={accent} textAnchor="middle">
-          lísteček
-        </SvgText>
-        <SvgText x={150} y={12} fontSize={11} fill={muted} textAnchor="middle">
-          celý tác v záběru
-        </SvgText>
-      </Svg>
-    </View>
+      accessibilityLabel={label}
+      resizeMode="cover"
+      className="w-full rounded-3xl"
+      style={{ aspectRatio: 4 / 3 }}
+    />
   );
 }
 
