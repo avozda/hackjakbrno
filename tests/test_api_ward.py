@@ -204,3 +204,16 @@ def test_address_without_patient_reference_is_empty(fake):
         fake.add({"resourceType": "Task", "identifier": [{"system": fhir.TASK_ID_SYSTEM, "value": "d9"}],
                   "focus": {"reference": "DocumentReference/d9"}, "status": "completed"})
         assert c.get("/v1/ward/photos/d9/address").json()["bed_code"] is None
+
+
+def test_patients_list_in_order_with_state(fake):
+    fake.add({"resourceType": "Flag", "status": "active",
+              "identifier": [{"system": ward.FLAG_ID_SYSTEM, "value": "p2"}]})
+    with TestClient(main.app) as c:
+        c.post("/v1/patients/p1/photos", files={"file": ("t.jpg", JPEG)})
+        r = c.get("/v1/ward/patients", params={"ids": "p2,p1,nope,p2"}).json()["patients"]
+        assert c.get("/v1/ward/patients", params={"ids": "a b"}).status_code == 422
+        assert c.get("/v1/ward/patients", params={"ids": ""}).status_code == 422
+    assert [(p["patient_id"], p["code"], p["found"], p["low_intake"]) for p in r] == [
+        ("p2", "bb22", True, True), ("p1", "aa11", True, False), ("nope", None, False, False)]
+    assert r[1]["tray"]["state"] == "reading" and r[0]["tray"]["state"] == "none"

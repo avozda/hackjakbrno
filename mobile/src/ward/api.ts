@@ -1,10 +1,6 @@
-import { File } from 'expo-file-system';
-
-import { parse, url, type PhotoFile, type StoredPhoto } from '../api';
+import { parse, url } from '../api';
 
 // QUARANTINE (ward-beta): client for /v1/ward/* (app/api/ward.py). Delete src/ward/ to remove it.
-
-export const WARD = 'INT2';
 
 export type BedTray = {
   state: 'none' | 'reading' | 'failed' | 'unmatched' | 'served' | 'estimating' | 'collected';
@@ -17,55 +13,19 @@ export type BedTray = {
   at?: string;
 };
 
-export type Occupant = { patient_id: string; code: string | null; tray: BedTray };
-
-export type Bed = {
-  bed_code: string;
-  location_id: string;
-  label: string;
-  short: string; // "12A"
-  encounter_id: string | null;
-  occupant: Occupant | null;
+export type PatientState = {
+  patient_id: string;
+  code: string | null;
+  found: boolean;
+  low_intake: boolean;
+  tray: BedTray;
 };
 
-export type Board = { ward: string; name: string; rooms: { code: string; name: string; beds: Bed[] }[] };
-
-export type BedAddress = { bed_code: string | null; label: string | null; short?: string };
-
-const JSON_HEADERS = { 'Content-Type': 'application/json', Accept: 'application/json' };
-
-// null = the ward does not exist yet (create the demo one).
-export async function getBoard(ward = WARD): Promise<Board | null> {
-  const res = await fetch(url(`/v1/ward/wards/${encodeURIComponent(ward)}/board`), { headers: { Accept: 'application/json' } });
-  if (res.status === 404) return null;
-  return parse<Board>(res, 'Ward board');
-}
-
-export async function createDemoWard(): Promise<void> {
-  await parse(await fetch(url('/v1/ward/demo'), { method: 'POST', headers: JSON_HEADERS }), 'Demo ward');
-}
-
-export async function assignBed(bedCode: string, patientId: string): Promise<void> {
-  const res = await fetch(url(`/v1/ward/beds/${encodeURIComponent(bedCode)}/patient`), {
-    method: 'PUT',
-    headers: JSON_HEADERS,
-    body: JSON.stringify({ patient_id: patientId }),
-  });
-  await parse(res, 'Bed assignment');
-}
-
-export async function freeBed(bedCode: string): Promise<void> {
-  await parse(await fetch(url(`/v1/ward/beds/${encodeURIComponent(bedCode)}/patient`), { method: 'DELETE' }), 'Free bed');
-}
-
-// Before photo for whoever lies in the bed; the server puts the bed on the tray.
-export async function uploadBedPhoto(bedCode: string, photo: PhotoFile): Promise<StoredPhoto & { address: BedAddress }> {
-  const form = new FormData();
-  form.append('file', new File(photo.uri));
-  const res = await fetch(url(`/v1/ward/beds/${encodeURIComponent(bedCode)}/photos`), {
-    method: 'POST',
+// State of the nurse's recent patients in one call, in the order asked for.
+export async function getPatients(ids: string[]): Promise<PatientState[]> {
+  if (!ids.length) return [];
+  const res = await fetch(url(`/v1/ward/patients?ids=${ids.map(encodeURIComponent).join(',')}`), {
     headers: { Accept: 'application/json' },
-    body: form,
   });
-  return parse(res, 'Photo upload');
+  return (await parse<{ patients: PatientState[] }>(res, 'Patients')).patients;
 }

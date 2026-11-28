@@ -13,8 +13,6 @@ import {
   waitForTray,
   type LeftoverResult,
   type Patient,
-  type PhotoFile,
-  type StoredPhoto,
   type TrayMatch,
 } from '../api';
 import { Icon } from '../icons';
@@ -80,14 +78,7 @@ type State =
 
 const success = () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
 
-type TrayFlowProps = {
-  patient: Patient;
-  start: TrayStart;
-  onClose: () => void;
-  uploadBefore?: (photo: PhotoFile) => Promise<StoredPhoto>; // default: the patient's photo upload
-};
-
-export function TrayFlow({ patient, start, onClose, uploadBefore }: TrayFlowProps) {
+export function TrayFlow({ patient, start, onClose }: { patient: Patient; start: TrayStart; onClose: () => void }) {
   const [current, setCurrent] = useState<TrayStart>(start);
   const [state, setState] = useState<State>({ name: 'working', label: '' });
   const [saving, setSaving] = useState(false);
@@ -98,7 +89,7 @@ export function TrayFlow({ patient, start, onClose, uploadBefore }: TrayFlowProp
       try {
         if (s.kind === 'before') {
           setState({ name: 'working', label: 'Čtu štítek… první fotka může trvat až minutu' });
-          const stored = await (uploadBefore ? uploadBefore(s.photo) : uploadPlatePhoto(patient.patient_id, s.photo));
+          const stored = await uploadPlatePhoto(patient.patient_id, s.photo);
           const result = await waitForTray(stored.document_reference_id);
           if (result.status === 'failed' || !result.result) throw new Error('Štítek se nepodařilo přečíst.');
           setState({ name: 'tray', tray: result.result });
@@ -114,7 +105,7 @@ export function TrayFlow({ patient, start, onClose, uploadBefore }: TrayFlowProp
         setState({ name: 'error', message: friendlyError(e) });
       }
     },
-    [patient.patient_id, uploadBefore],
+    [patient.patient_id],
   );
 
   useEffect(() => {

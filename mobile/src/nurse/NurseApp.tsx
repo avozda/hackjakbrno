@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { IntakeMeal, Patient, PhotoFile, StoredPhoto } from '../api';
+import type { IntakeMeal, Patient } from '../api';
 import { useDebugHook } from '../dev/debug/hooks';
 import { Icon } from '../icons';
 import { TopBar } from '../layout';
@@ -23,14 +23,12 @@ export type Screen = 'overview' | 'meals' | 'patient';
 
 type NurseAppProps = {
   onSwitchRole: () => void;
-  // Opened for one patient from another view (ward board): onExit goes back there instead of scanning.
+  // Opened for one patient from another view (recent patients): onExit goes back there instead of scanning.
   initialPatient?: Patient;
   onExit?: () => void;
-  title?: string;
-  uploadBefore?: (photo: PhotoFile) => Promise<StoredPhoto>;
 };
 
-export function NurseApp({ onSwitchRole, initialPatient, onExit, title, uploadBefore }: NurseAppProps) {
+export function NurseApp({ onSwitchRole, initialPatient, onExit }: NurseAppProps) {
   const [patient, setPatient] = useState<Patient | null>(initialPatient ?? null);
   const [screen, setScreen] = useState<Screen>('overview');
   const [start, setStart] = useState<TrayStart | null>(null);
@@ -94,7 +92,7 @@ export function NurseApp({ onSwitchRole, initialPatient, onExit, title, uploadBe
         patient={patient}
         onBack={() => setScreen('overview')}
         onScanAnother={onExit ?? (() => setPatient(null))}
-        scanAnotherLabel={onExit ? 'Zpět na oddělení' : undefined}
+        scanAnotherLabel={onExit ? 'Zpět na seznam' : undefined}
         onSwitchRole={onSwitchRole}
       />
     );
@@ -118,7 +116,6 @@ export function NurseApp({ onSwitchRole, initialPatient, onExit, title, uploadBe
       <TrayFlow
         patient={patient}
         start={start}
-        uploadBefore={uploadBefore}
         onClose={() => {
           setStart(null);
           setScreen('meals');
@@ -133,7 +130,6 @@ export function NurseApp({ onSwitchRole, initialPatient, onExit, title, uploadBe
       patient={patient}
       data={data}
       screen={screen}
-      title={title}
       onBack={onExit}
       capturing={capturing}
       onScreen={setScreen}
@@ -162,13 +158,12 @@ type NurseTabsProps = {
   onNew: () => void;
   onAfterPhoto: () => void;
   onReview: (meal: IntakeMeal) => void;
-  title?: string;
   onBack?: () => void;
 };
 
 // The tabbed home (top bar, Přehled / Jídla, bottom bar) as a display component; also rendered
 // by the dev gallery with sample data.
-export function NurseTabs({ patient, data, screen, capturing, onScreen, onNew, onAfterPhoto, onReview, title, onBack }: NurseTabsProps) {
+export function NurseTabs({ patient, data, screen, capturing, onScreen, onNew, onAfterPhoto, onReview, onBack }: NurseTabsProps) {
   const patientButton = (
     <Button variant="secondary" size="md" onPress={() => onScreen('patient')} accessibilityLabel={`Pacient ${shortCode(patient.code)}, detail`}>
       <MascotDot size={22} />
@@ -179,7 +174,7 @@ export function NurseTabs({ patient, data, screen, capturing, onScreen, onNew, o
 
   return (
     <View className="flex-1 bg-background">
-      <TopBar right={patientButton} title={title} onBack={onBack} />
+      <TopBar right={patientButton} onBack={onBack} />
       <View className="flex-1">
         {screen === 'meals' ? <MealsTab data={data} onAfterPhoto={onAfterPhoto} onReview={onReview} /> : <OverviewTab data={data} />}
       </View>

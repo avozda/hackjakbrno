@@ -26,6 +26,7 @@ from fastapi import APIRouter, BackgroundTasks, File, HTTPException, Request, Up
 from pydantic import BaseModel
 
 from app.api import fhir, leftovers, tray
+from app.tray.fhir_store import FLAG_ID_SYSTEM
 
 log = logging.getLogger("api.ward")
 
@@ -238,12 +239,14 @@ def tray_state(trays: list[Resource], lefts: list[Resource]) -> dict:
 
 
 async def _occupant(http: httpx.AsyncClient, patient_id: str) -> dict:
-    patient, trays, lefts = await asyncio.gather(
+    patient, trays, lefts, flags = await asyncio.gather(
         fhir.get_patient(http, patient_id),
         fhir.patient_tasks(http, patient_id, fhir.TASK_CODE),
-        fhir.patient_tasks(http, patient_id, fhir.LEFTOVERS_CODE))
+        fhir.patient_tasks(http, patient_id, fhir.LEFTOVERS_CODE),
+        fhir._search(http, "Flag", {"identifier": f"{FLAG_ID_SYSTEM}|{patient_id}"}))
     return {"patient_id": patient_id, "code": fhir.wristband_code(patient) if patient else None,
-            "tray": tray_state(trays, lefts)}
+            "found": patient is not None, "tray": tray_state(trays, lefts),
+            "low_intake": any(f.get("status") == "active" for f in flags)}
 
 
 async def board(http: httpx.AsyncClient, ward_code: str) -> dict | None:
@@ -350,6 +353,19 @@ async def delete_bed_patient(bed_code: str, request: Request):
     """Bed is free (discharge or transfer)."""
     http = _http(request)
     return {"finished": await discharge(http, await _bed_or_404(http, bed_code))}
+
+
+MAX_PATIENTS = 50
+
+
+@router.get("/patients")
+async def get_patients(ids: str, request: Request):
+    """State of several patients at once (the nurse's recent list): ?ids=1,2,3, in that order."""
+    wanted = list(dict.fromkeys(i.strip() for i in ids.split(",") if i.strip()))
+    if not wanted or len(wanted) > MAX_PATIENTS or not all(re.fullmatch(r"[A-Za-z0-9.-]{1,64}", i) for i in wanted):
+        raise HTTPException(422, f"ids: 1-{MAX_PATIENTS} comma-separated Patient ids")
+    http = _http(request)
+    return {"patients": await asyncio.gather(*(_occupant(http, pid) for pid in wanted))}
 
 
 @router.get("/patients/{patient_id}/bed")
