@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DEBUG_ACTIONS, type DebugAction } from './actions';
 
-// Development-only debug menu: a small tab on the left edge opens a sheet with the actions in
+// Development-only debug menu: a thin orange strip on the left edge (above the footer) opens a sheet with the actions in
 // actions.ts. Long-press the tab to hide it until the next reload.
 // Remove: delete src/dev/debug/ and the <DebugMenu /> line in App.tsx.
 export function DebugMenu() {
@@ -52,12 +52,10 @@ export function DebugMenu() {
         onPress={() => setOpen(true)}
         onLongPress={() => setHidden(true)}
         accessibilityLabel="Debug menu"
-        className="absolute left-0 rounded-r-lg bg-warning px-1.5 py-3 opacity-60"
-        style={{ top: insets.top + 120 }}
+        hitSlop={12}
+        className="absolute left-0 h-10 w-1.5 rounded-r-full bg-warning opacity-70"
+        style={{ bottom: insets.bottom + 120 }}
       >
-        <Typography type="body-xs" weight="bold" className="text-warning-foreground">
-          DBG
-        </Typography>
       </Pressable>
       <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
         <View className="flex-1 bg-background">

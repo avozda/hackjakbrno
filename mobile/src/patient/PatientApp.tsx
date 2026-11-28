@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
 
-import { photoImageUrl, uploadAfterPhoto, uploadPlatePhoto, waitForTray, type Patient } from '../api';
+import { photoImageUrl, uploadAfterPhoto, uploadPlatePhoto, waitForTray, type IntakeMeal, type Patient } from '../api';
 import { MascotLoading } from '../Mascot';
 import { mealsNewestFirst, usePatientData } from '../nurse/intake';
 import { capturePlatePhoto, type CapturedPhoto } from '../photo';
@@ -19,9 +19,14 @@ type Step =
   | { name: 'pair' }
   | { name: 'home' }
   | { name: 'profile' }
-  | { name: 'result'; beforeId: string; photo: CapturedPhoto; status: 'sending' | 'sent' | 'failed'; message?: string };
+  | { name: 'result'; beforeId: string; meal: string | null; photo: CapturedPhoto; status: 'sending' | 'sent' | 'failed'; message?: string };
 
 type Waiting = { beforeId: string; meal: string | null };
+
+// The server writes the meal's intake a few seconds after the after photo (background estimate),
+// so a finished meal is shown at once from here and the list reloads until the server has it.
+const SYNC_EVERY_MS = 3000;
+const SYNC_FOR_MS = 90_000;
 
 const success = () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
 
@@ -33,6 +38,7 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   // What this session knows before the next reload: a before photo just sent / a meal just finished.
   const [justSent, setJustSent] = useState<Waiting | null>(null);
   const [finishedId, setFinishedId] = useState<string | null>(null);
+  const [sentMeals, setSentMeals] = useState<IntakeMeal[]>([]);
   const data = usePatientData(patient?.patient_id ?? null);
 
   useEffect(() => {
@@ -51,10 +57,29 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   const candidate = justSent ?? fromServer;
   const waiting = candidate && candidate.beforeId !== finishedId ? candidate : null;
 
+  const serverMeals = mealsNewestFirst(data.intake);
+  const unsynced = sentMeals.filter(
+    (m) => !serverMeals.some((s) => s.before_document_reference_id === m.before_document_reference_id),
+  );
+  const meals = [...unsynced, ...serverMeals];
+
+  const syncing = unsynced.length > 0;
+  const { reload } = data;
+  useEffect(() => {
+    if (!syncing) return;
+    const started = Date.now();
+    const timer = setInterval(() => {
+      if (Date.now() - started > SYNC_FOR_MS) clearInterval(timer);
+      else reload();
+    }, SYNC_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [syncing, reload]);
+
   async function paired(p: Patient) {
     await savePairedPatient(p);
     setJustSent(null);
     setFinishedId(null);
+    setSentMeals([]);
     setPatient(p);
     setStep({ name: 'home' });
   }
@@ -85,23 +110,33 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
     }
   }
 
-  async function sendAfter(beforeId: string, photo: CapturedPhoto) {
-    setStep({ name: 'result', beforeId, photo, status: 'sending' });
+  async function sendAfter(beforeId: string, meal: string | null, photo: CapturedPhoto) {
+    setStep({ name: 'result', beforeId, meal, photo, status: 'sending' });
     try {
-      await uploadAfterPhoto(beforeId, photo);
+      const after = await uploadAfterPhoto(beforeId, photo);
       success();
+      const sent: IntakeMeal = {
+        at: new Date().toISOString(),
+        energy_percent: null,
+        protein_percent: null,
+        status: 'preliminary',
+        meal,
+        before_document_reference_id: beforeId,
+        after_document_reference_id: after.document_reference_id,
+      };
+      setSentMeals((list) => [sent, ...list.filter((m) => m.before_document_reference_id !== beforeId)]);
       setFinishedId(beforeId);
       setJustSent(null);
-      setStep({ name: 'result', beforeId, photo, status: 'sent' });
+      setStep({ name: 'result', beforeId, meal, photo, status: 'sent' });
     } catch (e) {
-      setStep({ name: 'result', beforeId, photo, status: 'failed', message: friendlyError(e) });
+      setStep({ name: 'result', beforeId, meal, photo, status: 'failed', message: friendlyError(e) });
     }
   }
 
-  async function takeAfter(beforeId: string) {
+  async function takeAfter(beforeId: string, meal: string | null) {
     setError(null);
     const photo = await capturePlatePhoto({ ghostUri: photoImageUrl(beforeId), title: 'Foto po jídle' }).catch(() => null);
-    if (photo) await sendAfter(beforeId, photo);
+    if (photo) await sendAfter(beforeId, meal, photo);
   }
 
   function home() {
@@ -141,8 +176,8 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
         status={step.status}
         afterUri={step.photo.previewUri}
         message={step.message}
-        onRetry={() => sendAfter(step.beforeId, step.photo)}
-        onRetake={() => takeAfter(step.beforeId)}
+        onRetry={() => sendAfter(step.beforeId, step.meal, step.photo)}
+        onRetake={() => takeAfter(step.beforeId, step.meal)}
         onHome={home}
       />
     );
@@ -152,12 +187,12 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
     <PatientHomeView
       patient={patient}
       waiting={waiting}
-      meals={mealsNewestFirst(data.intake)}
+      meals={meals}
       busy={busy}
       error={error ?? data.error}
       refreshing={data.refreshing}
       onRefresh={data.reload}
-      onPhoto={waiting ? () => takeAfter(waiting.beforeId) : takeBefore}
+      onPhoto={waiting ? () => takeAfter(waiting.beforeId, waiting.meal) : takeBefore}
       onProfile={() => setStep({ name: 'profile' })}
     />
   );
