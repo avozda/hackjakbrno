@@ -168,7 +168,13 @@ def test_tray_state_after_leftovers():
              "output": [{"type": {"text": "leftovers"},
                          "valueString": json.dumps({"intake": {"percent_eaten": {"energy": 40}}})}]}
     assert ward.tray_state([], []) == {"state": "none"}
+    assert ward.tray_state([before], [])["state"] == "unmatched"  # tag read, no recipes: after photo would be 409
+    before["output"][0]["valueString"] = json.dumps({"tag": {"meal": "Ob", "date": "2026-11-28", "diet": 3},
+                                                      "recipes": [{"name": "polévka"}]})
     assert ward.tray_state([before], [])["state"] == "served"
+    failed = {**after, "id": "t3", "status": "failed", "output": []}
+    assert ward.tray_state([before], [failed])["state"] == "served"  # estimate failed: collect again
+    assert ward.tray_state([before], [after, failed])["state"] == "collected"
     s = ward.tray_state([before], [after])
     assert (s["state"], s["meal"], s["eaten_percent"], s["after_document_reference_id"]) == ("collected", "Ob", 40, "d2")
 
@@ -177,3 +183,24 @@ def test_rejects_bad_codes(fake):
     with TestClient(main.app) as c:
         assert c.put("/v1/ward/layout", json={"ward": "X Y", "rooms": []}).status_code == 422
         assert c.get("/v1/ward/beds/..%2Fetc").status_code == 404
+
+
+def test_search_follows_next_links(fake):
+    pages = {"Location": Res(200, {"entry": [{"resource": {"id": "1"}}], "link": [{"relation": "next", "url": "page2"}]}),
+             "page2": Res(200, {"entry": [{"resource": {"id": "2"}}]})}
+
+    class Paged:
+        async def get(self, path, params=None):
+            return pages[path]
+
+    import asyncio
+    assert [r["id"] for r in asyncio.run(ward.search_all(Paged(), "Location", {}))] == ["1", "2"]
+
+
+def test_address_without_patient_reference_is_empty(fake):
+    with TestClient(main.app) as c:
+        c.post("/v1/ward/demo")
+        c.put("/v1/ward/beds/INT2-12-A/patient", json={"patient_id": "p2"})
+        fake.add({"resourceType": "Task", "identifier": [{"system": fhir.TASK_ID_SYSTEM, "value": "d9"}],
+                  "focus": {"reference": "DocumentReference/d9"}, "status": "completed"})
+        assert c.get("/v1/ward/photos/d9/address").json()["bed_code"] is None

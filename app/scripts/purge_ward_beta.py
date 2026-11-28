@@ -15,12 +15,21 @@ from app.tray import fhir_store as fs
 KIND_ORDER = {"bd": 0, "ro": 1, "wa": 2}
 
 
+def search_all(s, rtype: str, params: dict) -> list[dict]:
+    bundle = fs._check(s.get(fs._url(rtype), params=params))
+    out = [e["resource"] for e in bundle.get("entry") or []]
+    while nxt := next((link["url"] for link in bundle.get("link") or [] if link.get("relation") == "next"), None):
+        bundle = fs._check(s.get(nxt))
+        out += [e["resource"] for e in bundle.get("entry") or []]
+    return out
+
+
 def main(apply: bool) -> None:
     s = fs._session()
-    encounters = fs._search(s, "Encounter", {"_tag": QUARANTINE_SEARCH, "_count": 1000})
-    locations = fs._search(s, "Location", {"_tag": QUARANTINE_SEARCH, "_count": 1000})
+    encounters = search_all(s, "Encounter", {"_tag": QUARANTINE_SEARCH, "_count": 500})
+    locations = search_all(s, "Location", {"_tag": QUARANTINE_SEARCH, "_count": 500})
     tasks = {t["id"]: t for e in encounters
-             for t in fs._search(s, "Task", {"encounter": f"Encounter/{e['id']}", "_count": 1000})}
+             for t in search_all(s, "Task", {"encounter": f"Encounter/{e['id']}", "_count": 500})}
     print(f"{len(encounters)} Encounter, {len(locations)} Location, {len(tasks)} Task to unlink"
           f"{'' if apply else ' (dry run, pass --yes)'}")
     if not apply:

@@ -1,11 +1,12 @@
 import * as Haptics from 'expo-haptics';
-import { Button, Card, Chip, ListGroup, Spinner, Typography } from 'heroui-native';
+import { Avatar, Button, Card, Chip, ListGroup, Spinner, Typography } from 'heroui-native';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert as NativeAlert, View } from 'react-native';
 
 import { photoImageUrl, uploadAfterPhoto, type Patient } from '../api';
 import { Icon } from '../icons';
 import { Notice, Page, TopBar } from '../layout';
+import { LOW_PERCENT } from '../nurse/intake';
 import { NurseApp } from '../nurse/NurseApp';
 import { MEALS } from '../nurse/TrayFlow';
 import { capturePlatePhoto } from '../photo';
@@ -21,7 +22,7 @@ import { assignBed, createDemoWard, freeBed, getBoard, uploadBedPhoto, type Bed,
 
 type View_ = { name: 'board' } | { name: 'scan'; bed: Bed } | { name: 'patient'; bed: Bed; patient: Patient };
 
-const LOW_PERCENT = 50;
+const POLL_MS = 3000;
 
 export function WardApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   const [board, setBoard] = useState<Board | null | undefined>(undefined); // undefined = loading, null = no ward yet
@@ -30,10 +31,10 @@ export function WardApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   const [view, setView] = useState<View_>({ name: 'board' });
   const [round, setRound] = useState<string | null>(null); // progress line while a walk is running
 
+  // Errors stay until the nurse starts something new or pulls to refresh; a reload never hides one.
   const reload = useCallback(async () => {
     try {
       setBoard(await getBoard());
-      setError(null);
     } catch (e) {
       setError(friendlyError(e));
     }
@@ -45,12 +46,22 @@ export function WardApp({ onSwitchRole }: { onSwitchRole: () => void }) {
 
   const beds = (board?.rooms ?? []).flatMap((r) => r.beds);
   const occupied = beds.filter((b) => b.occupant);
-  const toServe = occupied.filter((b) => ['none', 'collected', 'failed'].includes(b.occupant!.tray.state));
+  const pending = occupied.some((b) => ['reading', 'estimating'].includes(b.occupant!.tray.state));
+
+  // Tags and leftovers are read in the background: keep the board fresh until they are done.
+  useEffect(() => {
+    if (!pending || round || view.name !== 'board') return;
+    const timer = setTimeout(reload, POLL_MS);
+    return () => clearTimeout(timer);
+  }, [pending, round, view.name, board, reload]);
+
+  const toServe = occupied.filter((b) => ['none', 'collected', 'failed', 'unmatched'].includes(b.occupant!.tray.state));
   const toCollect = occupied.filter((b) => b.occupant!.tray.state === 'served' && b.occupant!.tray.before_document_reference_id);
 
   // One walk along the beds: the camera opens for each in turn, uploads run in the background.
   async function walk(kind: 'serve' | 'collect') {
     const list = kind === 'serve' ? toServe : toCollect;
+    setError(null);
     const uploads: Promise<unknown>[] = [];
     for (let i = 0; i < list.length; i++) {
       const bed = list[i];
@@ -71,8 +82,8 @@ export function WardApp({ onSwitchRole }: { onSwitchRole: () => void }) {
     setRound(uploads.length ? 'Nahrávám fotky…' : null);
     const failed = (await Promise.allSettled(uploads)).filter((r) => r.status === 'rejected').length;
     setRound(null);
-    if (failed) setError(`${failed} ${failed === 1 ? 'fotku' : 'fotek'} se nepodařilo nahrát.`);
     await reload();
+    if (failed) setError(`${failed} ${failed === 1 ? 'fotku' : 'fotek'} se nepodařilo nahrát.`);
   }
 
   if (view.name === 'scan') {
@@ -83,13 +94,16 @@ export function WardApp({ onSwitchRole }: { onSwitchRole: () => void }) {
         hint="Naskenujte náramek jednou, při příjmu nebo přeložení. U jídel už stačí lůžko."
         onCancel={() => setView({ name: 'board' })}
         onPatient={async (p) => {
+          setError(null);
+          let failed: string | null = null;
           try {
             await assignBed(bed.bed_code, p.patient_id);
           } catch (e) {
-            setError(friendlyError(e));
+            failed = friendlyError(e);
           }
           setView({ name: 'board' });
-          reload();
+          await reload();
+          if (failed) setError(failed);
         }}
       />
     );
@@ -162,6 +176,7 @@ export function WardApp({ onSwitchRole }: { onSwitchRole: () => void }) {
         refreshing={refreshing}
         onRefresh={async () => {
           setRefreshing(true);
+          setError(null);
           await reload();
           setRefreshing(false);
         }}
@@ -217,6 +232,8 @@ function trayText(tray: BedTray): string {
       return 'Čtu štítek…';
     case 'failed':
       return 'Štítek se nepřečetl, vyfoťte znovu';
+    case 'unmatched':
+      return 'Jídlo se nenašlo v jídelníčku, vyfoťte znovu';
     case 'served':
       return `${meal} · rozdáno${tray.diet ? ` · dieta ${tray.diet}` : ''}`;
     case 'estimating':
@@ -233,9 +250,9 @@ function BedRow({ bed, onPress, onLongPress }: { bed: Bed; onPress: () => void; 
   return (
     <ListGroup.Item onPress={onPress} onLongPress={onLongPress} accessibilityLabel={`Lůžko ${bed.short}${o ? '' : ', volné'}`}>
       <ListGroup.ItemPrefix>
-        <View className="size-11 items-center justify-center rounded-xl bg-surface-secondary">
-          <Typography weight="bold">{bed.short}</Typography>
-        </View>
+        <Avatar alt={`Lůžko ${bed.short}`} variant="soft" color={o ? 'accent' : 'default'}>
+          <Avatar.Fallback>{bed.short}</Avatar.Fallback>
+        </Avatar>
       </ListGroup.ItemPrefix>
       <ListGroup.ItemContent>
         <ListGroup.ItemTitle>{o ? `Pacient ${shortCode(o.code ?? o.patient_id)}` : 'Volné lůžko'}</ListGroup.ItemTitle>
