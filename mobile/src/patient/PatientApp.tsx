@@ -5,6 +5,7 @@ import { photoImageUrl, uploadAfterPhoto, uploadPlatePhoto, waitForTray, type In
 import { useDebugHook } from '../dev/debug/hooks';
 import { t } from '../i18n';
 import { MascotLoading } from '../Mascot';
+import { ScreenMotion } from '../motion';
 import { mealsNewestFirst, usePatientData } from '../nurse/intake';
 import { capturePlatePhoto, type CapturedPhoto } from '../photo';
 import { ScanScreen } from '../ScanScreen';
@@ -21,7 +22,14 @@ type Step =
   | { name: 'pair' }
   | { name: 'home' }
   | { name: 'profile' }
-  | { name: 'result'; beforeId: string; meal: string | null; photo: CapturedPhoto; status: 'sending' | 'sent' | 'failed'; message?: string };
+  | {
+      name: 'result';
+      beforeId: string;
+      meal: string | null;
+      photo: CapturedPhoto;
+      status: 'sending' | 'sent' | 'failed';
+      message?: string;
+    };
 
 type Waiting = { beforeId: string; meal: string | null };
 
@@ -59,7 +67,10 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
 
   const open = data.openTray;
   const fromServer: Waiting | null = open?.before_document_reference_id
-    ? { beforeId: open.before_document_reference_id, meal: open.tray?.result?.tag.meal ?? null }
+    ? {
+        beforeId: open.before_document_reference_id,
+        meal: open.tray?.result?.tag.meal ?? null,
+      }
     : null;
   const candidate = justSent ?? fromServer;
   const waiting = candidate && candidate.beforeId !== finishedId ? candidate : null;
@@ -97,7 +108,10 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
     setError(null);
     try {
       // busy from the moment the photo is taken: preparing it takes a second before the upload starts
-      const photo = await capturePlatePhoto({ title: t('common.photoBefore'), onTaken: () => setBusy(t('patient.sending')) });
+      const photo = await capturePlatePhoto({
+        title: t('common.photoBefore'),
+        onTaken: () => setBusy(t('patient.sending')),
+      });
       if (!photo) return;
       const stored = await uploadPlatePhoto(patient.patient_id, photo);
       // Check now that the tray tag is readable: otherwise the after photo could never be
@@ -111,7 +125,10 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       }
       success();
       setFails(0);
-      setJustSent({ beforeId: stored.document_reference_id, meal: tray.result.tag.meal ?? null });
+      setJustSent({
+        beforeId: stored.document_reference_id,
+        meal: tray.result.tag.meal ?? null,
+      });
       data.reload();
     } catch (e) {
       setError(friendlyError(e));
@@ -141,7 +158,14 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       setJustSent(null);
       setStep({ name: 'result', beforeId, meal, photo, status: 'sent' });
     } catch (e) {
-      setStep({ name: 'result', beforeId, meal, photo, status: 'failed', message: friendlyError(e) });
+      setStep({
+        name: 'result',
+        beforeId,
+        meal,
+        photo,
+        status: 'failed',
+        message: friendlyError(e),
+      });
       failed();
     }
   }
@@ -168,59 +192,67 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
 
   if (step.name === 'pair' || !patient) {
     return (
-      <ScanScreen
-        title={t('scan.patientTitle')}
-        hint={t('scan.patientHint')}
-        intro={{
-          text: t('scan.patientIntro'),
-          image: require('../../assets/guide/wristband.jpg'),
-          imageLabel: t('common.wristbandImage'),
-        }}
-        onPatient={paired}
-        onCancel={patient ? () => setStep({ name: 'home' }) : undefined}
-        exit={patient ? undefined : { label: t('common.switchView'), onPress: onSwitchRole }}
-      />
+      <ScreenMotion id="pair" depth={1}>
+        <ScanScreen
+          title={t('scan.patientTitle')}
+          hint={t('scan.patientHint')}
+          intro={{
+            text: t('scan.patientIntro'),
+            image: require('../../assets/guide/wristband.jpg'),
+            imageLabel: t('common.wristbandImage'),
+          }}
+          onPatient={paired}
+          onCancel={patient ? () => setStep({ name: 'home' }) : undefined}
+          exit={patient ? undefined : { label: t('common.switchView'), onPress: onSwitchRole }}
+        />
+      </ScreenMotion>
     );
   }
 
   if (step.name === 'profile') {
     return (
-      <PatientProfileView
-        patient={patient}
-        onBack={() => setStep({ name: 'home' })}
-        onScanAnother={() => setStep({ name: 'pair' })}
-        onSwitchRole={onSwitchRole}
-      />
+      <ScreenMotion id="profile" depth={1}>
+        <PatientProfileView
+          patient={patient}
+          onBack={() => setStep({ name: 'home' })}
+          onScanAnother={() => setStep({ name: 'pair' })}
+          onSwitchRole={onSwitchRole}
+        />
+      </ScreenMotion>
     );
   }
 
   if (step.name === 'result') {
     return (
-      <PatientResultView
-        status={step.status}
-        afterUri={step.photo.previewUri}
-        message={step.message}
-        onRetry={() => sendAfter(step.beforeId, step.meal, step.photo)}
-        onRetake={() => takeAfter(step.beforeId, step.meal)}
-        onHome={home}
-      />
+      <ScreenMotion id="result" depth={1}>
+        <PatientResultView
+          status={step.status}
+          afterUri={step.photo.previewUri}
+          message={step.message}
+          onRetry={() => sendAfter(step.beforeId, step.meal, step.photo)}
+          onRetake={() => takeAfter(step.beforeId, step.meal)}
+          onHome={home}
+        />
+      </ScreenMotion>
     );
   }
 
   return (
-    <PatientHomeView
-      patient={patient}
-      waiting={waiting}
-      meals={meals}
-      busy={busy}
-      error={error ?? data.error}
-      refreshing={data.refreshing}
-      onRefresh={data.reload}
-      onPhoto={waiting ? () => takeAfter(waiting.beforeId, waiting.meal) : takeBefore}
-      onProfile={() => setStep({ name: 'profile' })}
-      needsHelp={fails >= 2}
-      openHelp={fails >= 2 && helpShownAt !== fails}
-      onHelpOpened={() => setHelpShownAt(fails)}
-    />
+    <ScreenMotion id="home" depth={0}>
+      <PatientHomeView
+        patient={patient}
+        waiting={waiting}
+        meals={meals}
+        busy={busy}
+        error={error ?? data.error}
+        refreshing={data.refreshing}
+        onRefresh={data.reload}
+        onPhoto={waiting ? () => takeAfter(waiting.beforeId, waiting.meal) : takeBefore}
+        onProfile={() => setStep({ name: 'profile' })}
+        needsHelp={fails >= 2}
+        openHelp={fails >= 2 && helpShownAt !== fails}
+        onHelpOpened={() => setHelpShownAt(fails)}
+      />
+    </ScreenMotion>
   );
 }

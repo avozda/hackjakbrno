@@ -1,0 +1,45 @@
+import { useRef, type ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
+import Animated, { Easing, FadeIn, FadeInLeft, FadeInRight } from 'react-native-reanimated';
+
+// Screens are switched with state, so nothing animates by itself. ScreenMotion gives each screen a
+// short entrance: deeper screens slide in from the right, going back slides in from the left, same
+// depth just fades. Only the new screen moves (no second copy of the old one stays mounted), and
+// the system "Reduce motion" setting turns it off (Reanimated's default).
+
+const DURATION = 240;
+const EASE = Easing.out(Easing.cubic);
+
+type Props = { id: string; depth: number; children: ReactNode };
+
+export function ScreenMotion({ id, depth, children }: Props) {
+  const last = useRef<{ id: string; depth: number } | null>(null);
+  const prev = last.current;
+  if (!prev || prev.id !== id) last.current = { id, depth };
+  const entering = !prev
+    ? undefined // first screen after launch: no animation
+    : depth > prev.depth
+      ? FadeInRight.duration(DURATION).easing(EASE)
+      : depth < prev.depth
+        ? FadeInLeft.duration(DURATION).easing(EASE)
+        : FadeIn.duration(DURATION).easing(EASE);
+  return (
+    <Animated.View key={id} entering={entering} style={styles.fill}>
+      {children}
+    </Animated.View>
+  );
+}
+
+// A quick crossfade for content that swaps in place (tabs).
+export function FadeSwap({ id, children }: { id: string; children: ReactNode }) {
+  const first = useRef(true);
+  const entering = first.current ? undefined : FadeIn.duration(180);
+  first.current = false;
+  return (
+    <Animated.View key={id} entering={entering} style={styles.fill}>
+      {children}
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });

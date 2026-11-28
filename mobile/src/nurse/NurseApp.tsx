@@ -8,6 +8,7 @@ import { useDebugHook } from '../dev/debug/hooks';
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import { TopBar } from '../layout';
+import { FadeSwap, ScreenMotion } from '../motion';
 import { capturePlatePhoto } from '../photo';
 import { ScanScreen } from '../ScanScreen';
 import { addRecentPatient, loadNurseScanned, loadRecentPatients, saveNurseScanned, shortCode, type RecentPatient } from '../storage';
@@ -110,101 +111,113 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
 
   if (!patient && recent?.length && !scanning) {
     return (
-      <RecentPatients recent={recent} onOpen={open} onScan={() => setScanning(true)} onRecentChange={setRecent} onSwitchRole={onSwitchRole} />
+      <ScreenMotion id="recent" depth={0}>
+        <RecentPatients recent={recent} onOpen={open} onScan={() => setScanning(true)} onRecentChange={setRecent} onSwitchRole={onSwitchRole} />
+      </ScreenMotion>
     );
   }
 
   if (!patient) {
     return (
-      <ScanScreen
-        title={t('scan.nurseTitle')}
-        intro={
-          scannedBefore === false
-            ? {
-                text: t('scan.nurseIntro'),
-                image: require('../../assets/guide/wristband.jpg'),
-                imageLabel: t('common.wristbandImage'),
-              }
-            : undefined
-        }
-        onPatient={(p) => {
-          if (!scannedBefore) {
-            setScannedBefore(true);
-            saveNurseScanned().catch(() => undefined);
+      <ScreenMotion id="scan" depth={1}>
+        <ScanScreen
+          title={t('scan.nurseTitle')}
+          intro={
+            scannedBefore === false
+              ? {
+                  text: t('scan.nurseIntro'),
+                  image: require('../../assets/guide/wristband.jpg'),
+                  imageLabel: t('common.wristbandImage'),
+                }
+              : undefined
           }
-          open(p);
-        }}
-        onCancel={recent?.length ? () => setScanning(false) : undefined}
-        exit={recent?.length ? undefined : { label: t('common.switchView'), onPress: onSwitchRole }}
-      />
+          onPatient={(p) => {
+            if (!scannedBefore) {
+              setScannedBefore(true);
+              saveNurseScanned().catch(() => undefined);
+            }
+            open(p);
+          }}
+          onCancel={recent?.length ? () => setScanning(false) : undefined}
+          exit={recent?.length ? undefined : { label: t('common.switchView'), onPress: onSwitchRole }}
+        />
+      </ScreenMotion>
     );
   }
 
   if (screen === 'patient') {
     return (
-      <PatientInfo
-        patient={patient}
-        onBack={() => setScreen('overview')}
-        onScanAnother={() => {
-          setPatient(null);
-          setScanning(true);
-        }}
-        onSwitchRole={onSwitchRole}
-      />
+      <ScreenMotion id="info" depth={2}>
+        <PatientInfo
+          patient={patient}
+          onBack={() => setScreen('overview')}
+          onScanAnother={() => {
+            setPatient(null);
+            setScanning(true);
+          }}
+          onSwitchRole={onSwitchRole}
+        />
+      </ScreenMotion>
     );
   }
 
   if (review) {
     return (
-      <ReviewScreen
-        patient={patient}
-        target={review}
-        onRetake={retake}
-        onClose={() => {
-          setReview(null);
-          data.reload();
-        }}
-      />
+      <ScreenMotion id="review" depth={2}>
+        <ReviewScreen
+          patient={patient}
+          target={review}
+          onRetake={retake}
+          onClose={() => {
+            setReview(null);
+            data.reload();
+          }}
+        />
+      </ScreenMotion>
     );
   }
 
   if (start) {
     return (
-      <TrayFlow
-        key={flow}
-        patient={patient}
-        start={start}
-        onRetake={retake}
-        onClose={() => {
-          setStart(null);
-          setScreen('meals');
-          data.reload();
-        }}
-      />
+      <ScreenMotion id={`flow-${flow}`} depth={2}>
+        <TrayFlow
+          key={flow}
+          patient={patient}
+          start={start}
+          onRetake={retake}
+          onClose={() => {
+            setStart(null);
+            setScreen('meals');
+            data.reload();
+          }}
+        />
+      </ScreenMotion>
     );
   }
 
   return (
-    <NurseTabs
-      patient={patient}
-      data={data}
-      screen={screen}
-      onBack={() => setPatient(null)}
-      capturing={capturing}
-      onScreen={setScreen}
-      onNew={() => newPhoto('ask')}
-      onAfterPhoto={() => newPhoto('after')}
-      onReview={(m) =>
-        m.before_document_reference_id &&
-        m.after_document_reference_id &&
-        setReview({
-          beforeId: m.before_document_reference_id,
-          afterId: m.after_document_reference_id,
-          readOnly: m.status === 'final',
-          title: m.meal ? `${mealName(m.meal) ?? m.meal} · ${formatDay(m.at)}` : undefined,
-        })
-      }
-    />
+    <ScreenMotion id="tabs" depth={1}>
+      <NurseTabs
+        patient={patient}
+        data={data}
+        screen={screen}
+        onBack={() => setPatient(null)}
+        capturing={capturing}
+        onScreen={setScreen}
+        onNew={() => newPhoto('ask')}
+        onAfterPhoto={() => newPhoto('after')}
+        onReview={(m) =>
+          m.before_document_reference_id &&
+          m.after_document_reference_id &&
+          setReview({
+            beforeId: m.before_document_reference_id,
+            afterId: m.after_document_reference_id,
+            readOnly: m.status === 'final',
+            title: m.meal ? `${mealName(m.meal) ?? m.meal} · ${formatDay(m.at)}` : undefined,
+          })
+        }
+      />
+    </ScreenMotion>
   );
 }
 
@@ -235,7 +248,9 @@ export function NurseTabs({ patient, data, screen, capturing, onScreen, onNew, o
     <View className="flex-1 bg-background">
       <TopBar right={patientButton} onBack={onBack} />
       <View className="flex-1">
-        {screen === 'meals' ? <MealsTab data={data} onAfterPhoto={onAfterPhoto} onReview={onReview} /> : <OverviewTab data={data} />}
+        <FadeSwap id={screen}>
+          {screen === 'meals' ? <MealsTab data={data} onAfterPhoto={onAfterPhoto} onReview={onReview} /> : <OverviewTab data={data} />}
+        </FadeSwap>
       </View>
       <BottomBar screen={screen} onScreen={onScreen} onNew={onNew} capturing={capturing} waiting={waiting} />
     </View>

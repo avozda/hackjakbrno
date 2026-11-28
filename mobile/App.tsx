@@ -16,6 +16,7 @@ import { loadLang, useLang } from './src/i18n';
 import { IntroScreen } from './src/IntroScreen';
 import { LanguageScreen } from './src/LanguagePicker';
 import { MascotLoading } from './src/Mascot';
+import { ScreenMotion } from './src/motion';
 import { RoleScreen } from './src/RoleScreen';
 import { loadIntroSeen, loadRole, saveIntroSeen, saveRole, type Role } from './src/storage';
 import { TrayCameraHost } from './src/TrayCameraModal';
@@ -62,15 +63,25 @@ export default function App() {
               {role === undefined || introSeen === undefined || langChosen === undefined ? (
                 <MascotLoading />
               ) : !langChosen ? (
-                <LanguageScreen onDone={() => setLangChosen(true)} />
+                <ScreenMotion id="lang" depth={0}>
+                  <LanguageScreen onDone={() => setLangChosen(true)} />
+                </ScreenMotion>
               ) : role === 'nurse' ? (
-                <NurseApp onSwitchRole={() => choose(null)} />
+                <ScreenMotion id="nurse" depth={3}>
+                  <NurseApp onSwitchRole={() => choose(null)} />
+                </ScreenMotion>
               ) : role === 'patient' ? (
-                <PatientApp onSwitchRole={() => choose(null)} />
+                <ScreenMotion id="patient" depth={3}>
+                  <PatientApp onSwitchRole={() => choose(null)} />
+                </ScreenMotion>
               ) : !introSeen ? (
-                <IntroScreen onDone={finishIntro} />
+                <ScreenMotion id="intro" depth={1}>
+                  <IntroScreen onDone={finishIntro} />
+                </ScreenMotion>
               ) : (
-                <RoleScreen onChoose={choose} />
+                <ScreenMotion id="role" depth={2}>
+                  <RoleScreen onChoose={choose} />
+                </ScreenMotion>
               )}
             </Shell>
           </EdgeSwipeBack>
