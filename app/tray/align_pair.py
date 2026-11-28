@@ -110,10 +110,13 @@ def _detect_tray_box(bgr: np.ndarray) -> tuple[int, int, int, int] | None:
     hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV)
     # FNUSA insulated trays are cool slate-blue-grey (OpenCV Hue ~90..135) and soup bowls are dark navy.
     b_ch, r_ch = small[..., 0].astype(np.int16), small[..., 2].astype(np.int16)
+    value_ok = (hsv[..., 2] >= 35) & (hsv[..., 2] <= 215)
     slate = ((b_ch - r_ch >= 6) & (hsv[..., 0] >= 90) & (hsv[..., 0] <= 135)
-             & (hsv[..., 1] >= 18) & (hsv[..., 1] <= 185)
-             & (hsv[..., 2] >= 35) & (hsv[..., 2] <= 215))
-    mask = slate.astype(np.uint8) * 255
+             & (hsv[..., 1] >= 18) & (hsv[..., 1] <= 185) & value_ok)
+    # Some phones render the same tray as neutral grey (saturation under 18, hue meaningless). Counters,
+    # floor tiles and food are warm (red over blue), so "grey and not warm" is still the tray.
+    grey = (hsv[..., 1] < 40) & (b_ch - r_ch >= 0) & value_ok
+    mask = (slate | grey).astype(np.uint8) * 255
     k = max(11, int(min(sh, sw) * 0.035) | 1)
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((k, k), np.uint8))
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((7, 7), np.uint8))
@@ -133,6 +136,11 @@ def _detect_tray_box(bgr: np.ndarray) -> tuple[int, int, int, int] | None:
     frac = ((x2 - x1) * (y2 - y1)) / float(sw * sh)
     # Only crop when the tray is genuinely smaller than the frame (worth cropping) and not a tiny fragment.
     if not (0.25 <= frac <= 0.84):
+        return None
+    # The tray is about 1.4 : 1. A box far from that shape found only a part of it: cropping to it
+    # would cut food out of the picture (seen on a grey-looking tray), so leave the photo whole.
+    aspect = max(x2 - x1, y2 - y1) / max(1, min(x2 - x1, y2 - y1))
+    if not (1.1 <= aspect <= 1.9):
         return None
     return (
         max(0, int(round(x1 / scale))),

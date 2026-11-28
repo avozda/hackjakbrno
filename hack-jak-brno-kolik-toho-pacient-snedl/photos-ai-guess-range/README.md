@@ -10,7 +10,7 @@
 | Tray | Tag read | Energy eaten (kcal) | Variance | Result |
 |---|---|---|---|---|
 | `bambor-kapusta-vepr` | 10/10 | 331–376 of 695 | 3.6 % | matches the photo |
-| `chleba-sunka` | 10/10 | 316–350 of 508 | 3.5 % | 2 of 4 items wrong |
+| `chleba-sunka` | 10/10 | 316–350 of 508 | 3.5 % | 2 of 4 items wrong (crop bug, fixed below) |
 | `loupa-tvarohac` | 10/10 | 488–518 of 680 | 1.5 % | matches the photo |
 | `rohliky-chleba` | 10/10 | 514–520 of 611 | 0.6 % | matches the photo |
 
@@ -19,7 +19,7 @@
 - Largest swing of a single item: 10 % of its portion.
 - Time per estimate: 2–11 s, median 8 s.
 
-## Crop bug on `chleba-sunka`
+## Crop bug on `chleba-sunka` (fixed, see below)
 
 The pipeline crops both photos before the model sees them (`align_pair.tight_crop_pair`, called in
 `app/tray/leftovers.py`). For this tray the crop keeps only the lower half:
@@ -42,6 +42,30 @@ Crop per tray:
 | `chleba-sunka` | yes | 44 % | apple and half of the ham pack lost |
 | `loupa-tvarohac` | no | 100 % | none |
 | `rohliky-chleba` | yes | 76 % | only the counter trimmed, all food kept |
+
+## Fix
+
+`app/tray/align_pair.py`: grey trays are now recognised, and a crop box that is not tray-shaped (about 1.4 : 1)
+is rejected, so the photo goes to the model whole. Test: `tests/test_tight_crop.py`.
+
+- `chleba-sunka` is no longer cropped. Apple and ham are now estimated in 10/10 runs.
+- Checked on 18 before photos (these 4 + the 14 in `fotky/`): no crop cuts into a tray.
+- The tables in the `chleba-sunka` section below are from before the fix.
+
+`chleba-sunka`, 10 runs before and after:
+
+| Row | Eaten before | Variance before | Eaten after | Variance after |
+|---|---|---|---|---|
+| Jablko | 99 g | 0.0 % | 35–45 g | 9.1 % |
+| Máslo flora | 10–12 g | 6.4 % | 10–13 g | 6.3 % |
+| Chléb | 78–90 g | 5.3 % | 66–72 g | 3.6 % |
+| Šunka mini 50g | 0 g | 0.0 % | 18–30 g | 15.2 % |
+| Energy (kcal) | 316–350 | 3.5 % | 264–291 | 3.1 % |
+| Protein (g) | 7.8–8.9 | 5.1 % | 8.9–11.2 | 6.4 % |
+| Carbohydrates (g) | 54.1–60.3 | 4.0 % | 39.5–44.0 | 3.6 % |
+| Fat (g) | 7.5–8.2 | 2.8 % | 7.3–8.2 | 3.4 % |
+
+In the photo: apple about half eaten, about half the ham gone.
 
 ## `bambor-kapusta-vepr`
 
@@ -129,4 +153,5 @@ Diet 9, breakfast, 2026-11-25. Answers match the photo.
 
 - `results/runs.csv`: every answer, one row per item per run (160 rows).
 - `results/summary.json`: the statistics.
+- `results/runs-after-fix.csv`, `results/summary-after-fix.json`: `chleba-sunka` after the fix.
 - `results/run_pairs.py`, `results/analyse.py`: the scripts.
