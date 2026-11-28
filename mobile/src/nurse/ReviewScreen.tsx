@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { Button, Typography } from 'heroui-native';
+import { Alert, Button, Typography } from 'heroui-native';
 import { useEffect, useRef, useState } from 'react';
 import { Image, Modal, Pressable, View, type ScrollViewInstance } from 'react-native';
 
@@ -32,6 +32,7 @@ export function ReviewScreen({ patient, target, onClose, onRetake }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [unsure, setUnsure] = useState(0);
+  const [sameTray, setSameTray] = useState(false); // the nurse says it is the same tray after all
   const review = useRef<ReviewHandle>(null);
   const scroll = useRef<ScrollViewInstance>(null);
 
@@ -64,16 +65,17 @@ export function ReviewScreen({ patient, target, onClose, onRetake }: Props) {
   }
 
   const editable = !!data && !target.readOnly;
+  const trayQuestion = editable && data.result.same_tray === false && !sameTray && !!onRetake;
 
   return (
     <View className="flex-1 bg-background">
       <TopBar onBack={() => onClose()} title={target.title ?? `${target.readOnly ? t('review.detail') : t('tray.review')} · ${shortCode(patient.code)}`} />
-      <Page scrollRef={scroll} footer={editable ? <ConfirmFooter unsure={unsure} busy={saving} onCheck={checkNext} onConfirm={confirm} /> : undefined}>
+      <Page scrollRef={scroll} footer={editable && !trayQuestion ? <ConfirmFooter unsure={unsure} busy={saving} onCheck={checkNext} onConfirm={confirm} /> : undefined}>
         <PhotoPair before={photoImageUrl(target.beforeId)} after={photoImageUrl(target.afterId)} />
         {error && <Notice status="danger">{error}</Notice>}
         {!data && !error && <MascotLoading fill={false} />}
-        {data && data.result.same_tray === false && editable && onRetake && (
-          <DifferentTray onRetake={(which) => onRetake(which, target.beforeId, target.afterId)} />
+        {trayQuestion && onRetake && (
+          <DifferentTray onRetake={(which) => onRetake(which, target.beforeId, target.afterId)} onSame={() => setSameTray(true)} />
         )}
         {data && (
           <LeftoversReview
@@ -91,15 +93,25 @@ export function ReviewScreen({ patient, target, onClose, onRetake }: Props) {
   );
 }
 
-// The model thinks the two photos show different trays (e.g. the wrong meal photographed):
-// retake the after photo, or drop the meal when the before photo was the wrong one.
-export function DifferentTray({ onRetake }: { onRetake: (which: 'discard' | 'after') => void }) {
+// The model thinks the two photos show different trays (e.g. the wrong meal photographed). The
+// nurse has to pick what's true before the estimate can be confirmed: retake the after photo, keep
+// it (the model can be wrong), or drop the meal when the before photo was the wrong one.
+export function DifferentTray({ onRetake, onSame }: { onRetake: (which: 'discard' | 'after') => void; onSame: () => void }) {
   return (
     <View className="gap-2">
-      <Notice status="warning">{t('review.differentTray')}</Notice>
-      <Button variant="secondary" onPress={() => onRetake('after')}>
-        <Icon name="camera" />
+      <Alert status="warning" className="border border-warning/40 bg-warning/20">
+        <Alert.Indicator />
+        <Alert.Content>
+          <Alert.Title>{t('review.differentTray')}</Alert.Title>
+          <Alert.Description>{t('review.differentTrayHint')}</Alert.Description>
+        </Alert.Content>
+      </Alert>
+      <Button onPress={() => onRetake('after')}>
+        <Icon name="camera" tone="accent-foreground" />
         <Button.Label>{t('review.retakeAfter')}</Button.Label>
+      </Button>
+      <Button variant="secondary" onPress={onSame}>
+        {t('review.sameTray')}
       </Button>
       <Button variant="ghost" onPress={() => onRetake('discard')}>
         {t('review.discardMeal')}

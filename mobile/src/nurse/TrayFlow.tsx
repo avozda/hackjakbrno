@@ -91,6 +91,7 @@ export function TrayFlow({ patient, start, onClose, onRetake }: TrayFlowProps) {
   const [saving, setSaving] = useState(false);
   const [zoom, setZoom] = useState(false);
   const [unsure, setUnsure] = useState(0);
+  const [sameTray, setSameTray] = useState(false); // the nurse says it is the same tray after all
   const review = useRef<ReviewHandle>(null);
   const scroll = useRef<ScrollViewInstance>(null);
 
@@ -160,7 +161,8 @@ export function TrayFlow({ patient, start, onClose, onRetake }: TrayFlowProps) {
   );
 
   let footer: React.ReactNode = null;
-  if (state.name === 'review') {
+  const trayQuestion = state.name === 'review' && current.kind === 'after' && state.result.same_tray === false && !sameTray && !!onRetake;
+  if (state.name === 'review' && !trayQuestion) {
     const { afterId, tray } = state;
     footer = <ConfirmFooter unsure={unsure} busy={saving} onCheck={checkNext} onConfirm={() => confirm(afterId, tray)} />;
   } else if (state.name === 'tray' && !issue) {
@@ -217,8 +219,8 @@ export function TrayFlow({ patient, start, onClose, onRetake }: TrayFlowProps) {
         {state.name === 'tray' && state.tray.recipes.length > 0 && <TrayCard tray={state.tray} />}
         {state.name === 'tray' && !issue && <Notice status="success">{t('tray.saved')}</Notice>}
 
-        {state.name === 'review' && current.kind === 'after' && state.result.same_tray === false && onRetake && (
-          <DifferentTray onRetake={(which) => current.kind === 'after' && onRetake(which, current.beforeId, state.afterId)} />
+        {trayQuestion && state.name === 'review' && current.kind === 'after' && onRetake && (
+          <DifferentTray onRetake={(which) => onRetake(which, current.beforeId, state.afterId)} onSame={() => setSameTray(true)} />
         )}
         {state.name === 'review' && (
           <LeftoversReview result={state.result} recipes={state.tray.recipes} editable handle={review} onUnsureChange={setUnsure} />
