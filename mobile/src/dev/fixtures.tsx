@@ -27,6 +27,7 @@ const meal = (daysAgo: number, hour: number, code: string, energy: number, prote
 const meals: IntakeMeal[] = [
   meal(0, 12, 'Ob', 49, 43, 'preliminary'), meal(0, 7, 'Sn', 70, 66), meal(1, 18, 'Ve', 28, 31), meal(1, 12, 'Ob', 49, 40),
   meal(1, 7, 'Sn', 50, 52), meal(2, 18, 'Ve', 85, 80), meal(2, 12, 'Ob', 92, 88), meal(2, 7, 'Sn', 78, 75),
+  meal(3, 18, 'Ve', 64, 58), meal(3, 12, 'Ob', 100, 100), meal(3, 7, 'Sn', 81, 77), meal(4, 18, 'Ve', 73, 70), meal(4, 12, 'Ob', 88, 91),
 ];
 const today = new Date().toISOString().slice(0, 10);
 

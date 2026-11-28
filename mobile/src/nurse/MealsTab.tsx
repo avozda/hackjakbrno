@@ -6,7 +6,7 @@ import type { IntakeMeal } from '../api';
 import { Icon } from '../icons';
 import { Notice, Page } from '../layout';
 import { shortDate } from '../text';
-import { formatDay, formatTime, LOW_PERCENT, mealsNewestFirst, type PatientData } from './intake';
+import { formatDay, formatTime, isToday, LOW_PERCENT, mealsNewestFirst, type PatientData } from './intake';
 import { MEALS } from './TrayFlow';
 
 type Props = { data: PatientData; onAfterPhoto: () => void; onReview: (meal: IntakeMeal) => void };
@@ -69,17 +69,39 @@ export function MealsTab({ data, onAfterPhoto, onReview }: Props) {
         </Section>
       )}
 
-      {confirmed.length > 0 && (
-        <Section title="Potvrzeno" count={confirmed.length}>
+      {/* Confirmed meals: one section and one card per day, newest day first. */}
+      {groupByDay(confirmed).map((day) => (
+        <Section key={day.key} title={dayTitle(day.meals[0].at)}>
           <ListGroup>
-            {confirmed.map((m, i) => (
-              <MealRow key={m.at + i} meal={m} />
+            {day.meals.map((m, i) => (
+              <MealRow key={m.at + i} meal={m} showDay={false} />
             ))}
           </ListGroup>
         </Section>
-      )}
+      ))}
     </Page>
   );
+}
+
+// Meals (newest first) split into runs of the same calendar day.
+function groupByDay(meals: IntakeMeal[]): { key: string; meals: IntakeMeal[] }[] {
+  const days: { key: string; meals: IntakeMeal[] }[] = [];
+  for (const m of meals) {
+    const key = new Date(m.at).toDateString();
+    const last = days[days.length - 1];
+    if (last && last.key === key) last.meals.push(m);
+    else days.push({ key, meals: [m] });
+  }
+  return days;
+}
+
+// "Dnes · so 28. 11." / "Včera · pá 27. 11." / "čt 26. 11."
+function dayTitle(iso: string): string {
+  const day = new Date(iso);
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const prefix = isToday(iso) ? 'Dnes · ' : day.toDateString() === yesterday.toDateString() ? 'Včera · ' : '';
+  return prefix + formatDay(iso);
 }
 
 function Section({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
@@ -95,13 +117,14 @@ function Section({ title, count, children }: { title: string; count?: number; ch
 }
 
 // The section says the status; the row says how much was eaten: one pill for energy, one for protein.
-function MealRow({ meal, onPress }: { meal: IntakeMeal; onPress?: () => void }) {
+function MealRow({ meal, onPress, showDay = true }: { meal: IntakeMeal; onPress?: () => void; showDay?: boolean }) {
   return (
     <ListGroup.Item disabled={!onPress} onPress={onPress}>
       <ListGroup.ItemContent className="gap-2">
         <ListGroup.ItemTitle>
           {meal.meal ? `${MEALS[meal.meal] ?? meal.meal} · ` : ''}
-          {formatDay(meal.at)} · {formatTime(meal.at)}
+          {showDay ? `${formatDay(meal.at)} · ` : ''}
+          {formatTime(meal.at)}
         </ListGroup.ItemTitle>
         <View className="flex-row flex-wrap gap-2">
           <EatenPill label="energie" value={meal.energy_percent} />
