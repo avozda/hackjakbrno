@@ -1,4 +1,4 @@
-# Aktuální pravidla flow: Porce
+# Aktuální pravidla flow: porce.
 
 Tento dokument nahrazuje původní zjednodušený flow návrh. Referenční UI je [Portrait Blackbar demo](portrait-blackbar/index.html).
 

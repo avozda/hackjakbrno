@@ -10,8 +10,8 @@ import type { MascotMood } from './mascotSvg';
 // The mascot is decorative, so the heading and sentence carry the meaning.
 const STEPS: { mood: MascotMood; title: string; text: string }[] = [
   { mood: 'default', title: 'Vítejte v aplikaci porce.', text: 'Pomáhá v nemocnici sledovat, kolik toho sníte.' },
-  { mood: 'photo', title: 'Vyfoťte tác před jídlem', text: 'Celý tác shora, i s papírovou cedulkou.' },
-  { mood: 'thinking', title: 'Po jídle vyfoťte tác znovu', text: 'Aplikace z fotek odhadne, kolik jste snědli.' },
+  { mood: 'photo', title: 'Vyfoťte podnos před jídlem', text: 'Celý podnos shora, i s papírovým štítkem.' },
+  { mood: 'thinking', title: 'Po jídle vyfoťte podnos znovu', text: 'Aplikace z fotek odhadne, kolik jste snědli.' },
   { mood: 'happy', title: 'Sestra odhad zkontroluje', text: 'Potvrdí ho a uvidí, kolik toho za den sníte.' },
 ];
 

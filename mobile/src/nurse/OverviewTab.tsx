@@ -37,7 +37,8 @@ export function OverviewTab({ data }: { data: PatientData }) {
               Bílkoviny {today ? Math.round(today.protein_g) : 0} g · jídel: {today?.meals ?? 0}
             </Typography>
           </View>
-          <Mascot mood={intake?.low_intake ? 'worried' : today?.meals ? 'happy' : 'default'} size={84} />
+          {/* Low intake is said by the warning above, not by a sad mascot. */}
+          <Mascot mood={today?.meals && !intake?.low_intake ? 'happy' : 'default'} size={84} />
         </Card.Body>
       </Card>
 
