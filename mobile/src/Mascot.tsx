@@ -30,10 +30,13 @@ function useMascotColors(): MascotColors {
 }
 
 const SMOOTH = Easing.inOut(Easing.sin);
-// Below this size (alert icons, list rows) only the entrance plays, no idle loop.
+// Entrance spring: quick and nearly without overshoot, so the figure is at rest in about a third of a second.
+const SETTLE = { damping: 20, stiffness: 320 };
+// Only the waiting mood keeps moving (it stands in for a spinner), and only from this size up.
 const LOOP_FROM = 56;
 
-// Whole-figure motion per mood: a short entrance, then a slow idle loop. Off with reduced motion.
+// Whole-figure motion per mood: a short entrance, then still. Only 'thinking' (loading) keeps swaying.
+// Off with reduced motion.
 function useMascotMotion(mood: MascotMood, size: number, animated: boolean) {
   const reduced = useReducedMotion();
   const y = useSharedValue(0);
@@ -51,7 +54,7 @@ function useMascotMotion(mood: MascotMood, size: number, animated: boolean) {
     if (!animated || reduced) return;
 
     const lift = Math.max(2, size * 0.035);
-    const loop = size >= LOOP_FROM;
+    const loop = mood === 'thinking' && size >= LOOP_FROM;
     const bob = (amount: number, ms: number) =>
       withRepeat(withSequence(withTiming(-amount, { duration: ms, easing: SMOOTH }), withTiming(0, { duration: ms, easing: SMOOTH })), -1);
     const sway = (deg: number, ms: number) =>
@@ -59,38 +62,38 @@ function useMascotMotion(mood: MascotMood, size: number, animated: boolean) {
 
     // entrance: fade and settle in
     opacity.value = 0;
-    opacity.value = withTiming(1, { duration: 220 });
+    opacity.value = withTiming(1, { duration: 150 });
     scale.value = 0.9;
 
     switch (mood) {
       case 'happy':
         // a little jump for joy, then a light bounce
-        scale.value = withSequence(withTiming(1.06, { duration: 200 }), withSpring(1, { damping: 8, stiffness: 180 }));
+        scale.value = withSequence(withTiming(1.06, { duration: 200 }), withSpring(1, { damping: 13, stiffness: 300 }));
         y.value = withSequence(
           withTiming(-lift * 4, { duration: 200, easing: Easing.out(Easing.quad) }),
-          withSpring(0, { damping: 7, stiffness: 200 }),
+          withSpring(0, { damping: 12, stiffness: 300 }),
           ...(loop ? [withDelay(400, bob(lift, 700))] : []),
         );
         break;
       case 'worried':
         // a short shake, then a slow, heavy breath
-        scale.value = withSpring(1, { damping: 14 });
+        scale.value = withSpring(1, SETTLE);
         turn.value = withSequence(withTiming(-5, { duration: 70 }), withRepeat(withTiming(5, { duration: 140 }), 4, true), withTiming(0, { duration: 70 }));
         if (loop) y.value = withDelay(800, bob(lift * 0.6, 1800));
         break;
       case 'thinking':
-        scale.value = withSpring(1, { damping: 14 });
+        scale.value = withSpring(1, SETTLE);
         if (loop) turn.value = sway(4, 1100);
         break;
       case 'photo':
-        scale.value = withSpring(1, { damping: 14 });
+        scale.value = withSpring(1, SETTLE);
         if (loop) {
           turn.value = sway(3, 1300);
           y.value = bob(lift * 0.6, 1300);
         }
         break;
       default:
-        scale.value = withSpring(1, { damping: 14 });
+        scale.value = withSpring(1, SETTLE);
         if (loop) y.value = bob(lift, 1300);
     }
     return () => values.forEach((v) => cancelAnimation(v));
