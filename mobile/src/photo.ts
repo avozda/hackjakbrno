@@ -18,6 +18,9 @@ export type CaptureOptions = {
   // Optional BEFORE tray photo URI shown as a translucent alignment ghost in the live camera.
   ghostUri?: string | null;
   title?: string;
+  // Called as soon as a photo is chosen, before it is resized (resizing a full camera photo takes
+  // a moment): the place to show "working" right away.
+  onTaken?: () => void;
 };
 
 export type RawCameraAsset = { uri: string; width: number; height: number };
@@ -75,6 +78,7 @@ export async function capturePlatePhoto(sourceOrOptions?: PhotoSource | CaptureO
     }
   }
   if (!asset) return null;
+  opts.onTaken?.();
 
   const landscape = asset.width >= asset.height;
   const image = await ImageManipulator.manipulate(asset.uri)
