@@ -1,56 +1,62 @@
 import * as Haptics from 'expo-haptics';
 import { Spinner } from 'heroui-native';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { getOpenTray, uploadAfterPhoto, uploadPlatePhoto, waitForTray, type Patient } from '../api';
-import { capturePlatePhoto } from '../photo';
+import { uploadAfterPhoto, uploadPlatePhoto, waitForTray, type Patient } from '../api';
+import { mealsNewestFirst, usePatientData } from '../nurse/intake';
+import { capturePlatePhoto, type CapturedPhoto } from '../photo';
 import { ScanScreen } from '../ScanScreen';
-import { loadPairedPatient, savePairedPatient, shortCode } from '../storage';
+import { loadPairedPatient, savePairedPatient } from '../storage';
 import { friendlyError } from '../text';
-import { PatientAfterView, PatientDoneView, PatientHomeView } from './views';
+import { PatientHomeView, PatientResultView } from './views';
 
-// Patient view: pair the wristband once (kept on the phone), then per meal:
-// Domů -> photo before -> photo after -> "Fotky odeslány ke kontrole". No numbers or warnings;
-// the nurse reviews the estimate.
+// Patient view: pair the wristband once (kept on the phone), then everything happens on the
+// home page: photo before the meal -> step 1 ticked -> photo after the meal -> result screen.
+// The served tray waiting for its after photo comes from the server, so closing the app in
+// between (or a failed upload) always leads back to the after photo on the home page.
 type Step =
   | { name: 'loading' }
   | { name: 'pair' }
   | { name: 'home' }
-  | { name: 'after'; beforeId: string; beforeUri: string | null }
-  | { name: 'done'; beforeUri: string | null; afterUri: string };
+  | { name: 'result'; beforeId: string; photo: CapturedPhoto; status: 'sending' | 'sent' | 'failed'; message?: string };
+
+type Waiting = { beforeId: string; meal: string | null };
+
+const success = () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
 
 export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   const [patient, setPatient] = useState<Patient | null>(null);
   const [step, setStep] = useState<Step>({ name: 'loading' });
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  // A meal whose before photo was sent earlier (app closed in between) resumes at the after photo.
-  const goHome = useCallback(async (p: Patient) => {
-    setStep({ name: 'home' });
-    try {
-      const open = await getOpenTray(p.patient_id);
-      if (open.before_document_reference_id) setStep({ name: 'after', beforeId: open.before_document_reference_id, beforeUri: null });
-    } catch (e) {
-      console.warn('open tray lookup failed', e);
-    }
-  }, []);
+  // What this session knows before the next reload: a before photo just sent / a meal just finished.
+  const [justSent, setJustSent] = useState<Waiting | null>(null);
+  const [finishedId, setFinishedId] = useState<string | null>(null);
+  const data = usePatientData(patient?.patient_id ?? null);
 
   useEffect(() => {
     loadPairedPatient()
       .then((p) => {
         setPatient(p);
-        if (p) goHome(p);
-        else setStep({ name: 'pair' });
+        setStep(p ? { name: 'home' } : { name: 'pair' });
       })
       .catch(() => setStep({ name: 'pair' }));
-  }, [goHome]);
+  }, []);
+
+  const open = data.openTray;
+  const fromServer: Waiting | null = open?.before_document_reference_id
+    ? { beforeId: open.before_document_reference_id, meal: open.tray?.result?.tag.meal ?? null }
+    : null;
+  const candidate = justSent ?? fromServer;
+  const waiting = candidate && candidate.beforeId !== finishedId ? candidate : null;
 
   async function paired(p: Patient) {
     await savePairedPatient(p);
+    setJustSent(null);
+    setFinishedId(null);
     setPatient(p);
-    goHome(p);
+    setStep({ name: 'home' });
   }
 
   async function takeBefore() {
@@ -69,8 +75,9 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
         setError('Na fotce není čitelný štítek. Vyfoťte celý podnos i se štítkem.');
         return;
       }
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
-      setStep({ name: 'after', beforeId: stored.document_reference_id, beforeUri: photo.previewUri });
+      success();
+      setJustSent({ beforeId: stored.document_reference_id, meal: tray.result.tag.meal ?? null });
+      data.reload();
     } catch (e) {
       setError(friendlyError(e));
     } finally {
@@ -78,20 +85,29 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
     }
   }
 
-  async function takeAfter(beforeId: string, beforeUri: string | null) {
-    setError(null);
+  async function sendAfter(beforeId: string, photo: CapturedPhoto) {
+    setStep({ name: 'result', beforeId, photo, status: 'sending' });
     try {
-      const photo = await capturePlatePhoto();
-      if (!photo) return;
-      setBusy('Odesílám…');
       await uploadAfterPhoto(beforeId, photo);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
-      setStep({ name: 'done', beforeUri, afterUri: photo.previewUri });
+      success();
+      setFinishedId(beforeId);
+      setJustSent(null);
+      setStep({ name: 'result', beforeId, photo, status: 'sent' });
     } catch (e) {
-      setError(friendlyError(e));
-    } finally {
-      setBusy(null);
+      setStep({ name: 'result', beforeId, photo, status: 'failed', message: friendlyError(e) });
     }
+  }
+
+  async function takeAfter(beforeId: string) {
+    setError(null);
+    const photo = await capturePlatePhoto().catch(() => null);
+    if (photo) await sendAfter(beforeId, photo);
+  }
+
+  function home() {
+    setError(null);
+    setStep({ name: 'home' });
+    data.reload();
   }
 
   if (step.name === 'loading') {
@@ -108,38 +124,35 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
         title="Propojte svůj náramek"
         hint="Jen poprvé. Kód se uloží v telefonu."
         onPatient={paired}
-        onCancel={patient ? () => goHome(patient) : undefined}
+        onCancel={patient ? () => setStep({ name: 'home' }) : undefined}
         exit={patient ? undefined : { label: 'Přepnout zobrazení', onPress: onSwitchRole }}
       />
     );
   }
 
-  if (step.name === 'after') {
+  if (step.name === 'result') {
     return (
-      <PatientAfterView
-        patient={patient}
-        beforeUri={step.beforeUri}
-        busy={busy}
-        error={error}
-        onPhoto={() => takeAfter(step.beforeId, step.beforeUri)}
-        onBack={() => {
-          setError(null);
-          setStep({ name: 'home' });
-        }}
+      <PatientResultView
+        status={step.status}
+        afterUri={step.photo.previewUri}
+        message={step.message}
+        onRetry={() => sendAfter(step.beforeId, step.photo)}
+        onRetake={() => takeAfter(step.beforeId)}
+        onHome={home}
       />
     );
-  }
-
-  if (step.name === 'done') {
-    return <PatientDoneView beforeUri={step.beforeUri} afterUri={step.afterUri} onDone={() => goHome(patient)} />;
   }
 
   return (
     <PatientHomeView
       patient={patient}
+      waiting={waiting}
+      meals={mealsNewestFirst(data.intake)}
       busy={busy}
-      error={error}
-      onPhoto={takeBefore}
+      error={error ?? data.error}
+      refreshing={data.refreshing}
+      onRefresh={data.reload}
+      onPhoto={waiting ? () => takeAfter(waiting.beforeId) : takeBefore}
       onChangeWristband={() => setStep({ name: 'pair' })}
       onSwitchRole={onSwitchRole}
     />

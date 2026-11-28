@@ -75,7 +75,7 @@ export function Page({ children, footer, scroll = true, refreshing = false, onRe
 // One-line status message (errors, heads-ups). Keep the text short.
 export function Notice({ status, children }: { status: 'danger' | 'warning' | 'success' | 'default'; children: string }) {
   return (
-    <Alert status={status}>
+    <Alert status={status} className={status === 'warning' ? 'border border-warning/40 bg-warning/20' : undefined}>
       <Alert.Indicator />
       <Alert.Content>
         <Alert.Title>{children}</Alert.Title>

@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { DevSettings, View } from 'react-native';
+import { DevSettings, Dimensions, Pressable, Text, View } from 'react-native';
 import { captureScreen } from 'react-native-view-shot';
 
 import { FIXTURES } from './fixtures';
@@ -10,9 +10,10 @@ import { FIXTURES } from './fixtures';
 //   {"action":"shot","name":"x"}             screenshot of whatever is on screen
 //   {"action":"gallery","only":["02-…"]}     show each sample screen (fixtures.tsx) and shoot it
 //   {"action":"show","name":"04-…"}          keep one sample screen up (scrollable) until {"action":"hide"}
+//   {"action":"tour","only":[…]}           sample screens one by one, tap right = next, left third = back, loops until hide
 //   {"action":"reload"}                       reload the app (when Fast Refresh has disconnected)
 // Nothing here runs in a production build (App.tsx only mounts it when __DEV__).
-type Command = { action?: 'shot' | 'gallery' | 'reload' | 'show' | 'hide'; name?: string; only?: string[] };
+type Command = { action?: 'shot' | 'gallery' | 'reload' | 'show' | 'hide' | 'tour'; name?: string; only?: string[] };
 
 function devServer(): string | null {
   const host = Constants.expoConfig?.hostUri;
@@ -29,6 +30,7 @@ async function shoot(base: string, name: string) {
 
 export function DevBridge({ children }: { children: ReactNode }) {
   const [fixture, setFixture] = useState<ReactNode>(null);
+  const [tour, setTour] = useState<{ names: string[]; at: number } | null>(null);
   const running = useRef(false);
 
   useEffect(() => {
@@ -37,9 +39,15 @@ export function DevBridge({ children }: { children: ReactNode }) {
     let alive = true;
 
     async function run(command: Command) {
-      if (command.action === 'show') {
+      if (command.action === 'tour') {
+        const names = FIXTURES.map((f) => f.name).filter((n) => !command.only || command.only.includes(n));
+        setFixture(null);
+        setTour(names.length ? { names, at: 0 } : null);
+      } else if (command.action === 'show') {
+        setTour(null);
         setFixture(FIXTURES.find((f) => f.name === command.name)?.element ?? null);
       } else if (command.action === 'hide') {
+        setTour(null);
         setFixture(null);
       } else if (command.action === 'reload') {
         DevSettings.reload();
@@ -77,9 +85,25 @@ export function DevBridge({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const cover = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
+  const tourName = tour?.names[tour.at];
   return (
     <View style={{ flex: 1 }}>
       {children}
+      {tour && (
+        <Pressable style={cover} onPress={(e) => {
+            // left third goes back, the rest goes forward; both wrap around
+            const step = e.nativeEvent.pageX < Dimensions.get('window').width / 3 ? -1 : 1;
+            setTour({ names: tour.names, at: (tour.at + step + tour.names.length) % tour.names.length });
+          }}>
+          <View style={cover} pointerEvents="none">
+            {FIXTURES.find((f) => f.name === tourName)?.element}
+          </View>
+          <Text style={{ position: 'absolute', top: 58, alignSelf: 'center', fontSize: 11, color: '#8a8a8a' }}>
+            {tour.at + 1} / {tour.names.length} · {tourName}
+          </Text>
+        </Pressable>
+      )}
       {fixture && <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>{fixture}</View>}
     </View>
   );
