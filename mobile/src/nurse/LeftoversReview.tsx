@@ -99,6 +99,7 @@ export function LeftoversReview({ result, recipes, busy, onConfirm }: Props) {
                     </Chip>
                   )}
                 </View>
+                <View className="flex-row items-baseline justify-between gap-2">
                 <Typography>
                   {portion ? (
                     <>
@@ -114,6 +115,12 @@ export function LeftoversReview({ result, recipes, busy, onConfirm }: Props) {
                     <Typography weight="bold">{round(eaten * 100)} % snědeno</Typography>
                   )}
                 </Typography>
+                {!confirmed && (
+                  <Typography type="body-sm" weight="semibold" className="text-accent">
+                    {open === i ? 'Zavřít' : 'Upravit'}
+                  </Typography>
+                )}
+                </View>
                 <View className="h-1.5 overflow-hidden rounded-full bg-surface-secondary">
                   <View className={`h-1.5 ${low ? 'bg-warning' : 'bg-muted'}`} style={{ width: `${round(eaten * 100)}%` }} />
                 </View>

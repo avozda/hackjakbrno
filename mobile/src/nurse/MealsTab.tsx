@@ -63,21 +63,18 @@ export function MealsTab({ data, onAfterPhoto, onReview }: Props) {
                     {formatDay(m.at)} · {formatTime(m.at)}
                   </ListGroup.ItemTitle>
                   <ListGroup.ItemDescription>
-                    Energie {pct == null ? '?' : `${Math.round(pct)} %`} · bílkoviny{' '}
+                    {reviewable ? 'Odhad · zkontrolujte' : m.status === 'final' ? 'Potvrzeno' : 'Odhad'} · bílkoviny{' '}
                     {m.protein_percent == null ? '?' : `${Math.round(m.protein_percent)} %`}
-                    {low ? ` · pod ${LOW_PERCENT} %` : ''}
                   </ListGroup.ItemDescription>
                 </ListGroup.ItemContent>
+                {/* Energy eaten is the number that matters: amber at or under the threshold. */}
                 <ListGroup.ItemSuffix>
-                  {reviewable ? (
-                    <Chip size="sm" color="accent" variant="soft">
-                      Zkontrolovat
+                  <View className="flex-row items-center gap-2">
+                    <Chip size="md" color={low ? 'warning' : 'default'} variant="soft" accessibilityLabel={`Energie ${pct == null ? 'neznámá' : `${Math.round(pct)} procent`}`}>
+                      {pct == null ? '?' : `${Math.round(pct)} %`}
                     </Chip>
-                  ) : (
-                    <Chip size="sm" color={low ? 'warning' : m.status === 'final' ? 'success' : 'default'} variant="soft">
-                      {m.status === 'final' ? 'Potvrzeno' : 'Odhad'}
-                    </Chip>
-                  )}
+                    {reviewable && <Icon name="chevron" tone="muted" size={18} />}
+                  </View>
                 </ListGroup.ItemSuffix>
               </ListGroup.Item>
             );

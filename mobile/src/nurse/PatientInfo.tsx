@@ -34,20 +34,14 @@ export function PatientInfo({ patient, onBack, onScanAnother, onSwitchRole }: Pr
             <Typography type="h4" weight="bold">
               Pacient {shortCode(patient.code)}
             </Typography>
-            <Typography type="code">{patient.code}</Typography>
+            <Typography type="code" className="self-center">{patient.code}</Typography>
           </Card.Body>
         </Card>
         <ListGroup>
           <ListGroup.Item disabled>
             <ListGroup.ItemContent>
-              <ListGroup.ItemTitle>Upozornění</ListGroup.ItemTitle>
+              <ListGroup.ItemTitle>Kdy upozorníme</ListGroup.ItemTitle>
               <ListGroup.ItemDescription>{LOW_RULE}</ListGroup.ItemDescription>
-            </ListGroup.ItemContent>
-          </ListGroup.Item>
-          <ListGroup.Item disabled>
-            <ListGroup.ItemContent>
-              <ListGroup.ItemTitle>Záznam</ListGroup.ItemTitle>
-              <ListGroup.ItemDescription>Patient/{patient.patient_id}</ListGroup.ItemDescription>
             </ListGroup.ItemContent>
           </ListGroup.Item>
         </ListGroup>

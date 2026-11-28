@@ -1,15 +1,14 @@
 import * as Haptics from 'expo-haptics';
-import { Avatar, Button, Card, Chip, Spinner, Typography } from 'heroui-native';
+import { Spinner } from 'heroui-native';
 import { useCallback, useEffect, useState } from 'react';
-import { Image, View } from 'react-native';
+import { View } from 'react-native';
 
 import { getOpenTray, uploadAfterPhoto, uploadPlatePhoto, waitForTray, type Patient } from '../api';
-import { Icon } from '../icons';
-import { Notice, Page, TopBar } from '../layout';
 import { capturePlatePhoto } from '../photo';
 import { ScanScreen } from '../ScanScreen';
 import { loadPairedPatient, savePairedPatient, shortCode } from '../storage';
 import { friendlyError } from '../text';
+import { PatientAfterView, PatientDoneView, PatientHomeView } from './views';
 
 // Patient view: pair the wristband once (kept on the phone), then per meal:
 // Domů -> photo before -> photo after -> "Fotky odeslány ke kontrole". No numbers or warnings;
@@ -115,98 +114,34 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
     );
   }
 
-  const errorAlert = error && <Notice status="danger">{error}</Notice>;
-
   if (step.name === 'after') {
     return (
-      <View className="flex-1 bg-background">
-        <TopBar onBack={() => { setError(null); setStep({ name: 'home' }); }} title={`Pacient ${shortCode(patient.code)}`} right={<Chip size="sm" variant="soft">2 / 2</Chip>} />
-        <Page
-          footer={
-            <Button size="lg" isDisabled={!!busy} onPress={() => takeAfter(step.beforeId, step.beforeUri)}>
-              {busy ? <Spinner color="#ffffff" /> : <Icon name="camera" tone="accent-foreground" />}
-              <Button.Label>{busy ?? 'Vyfotit po jídle'}</Button.Label>
-            </Button>
-          }
-        >
-          <Typography.Heading type="h3">Foto po jídle</Typography.Heading>
-          <Card>
-            <Card.Body className="flex-row items-center gap-3">
-              {step.beforeUri ? (
-                <Image source={{ uri: step.beforeUri }} className="size-14 rounded-xl" />
-              ) : (
-                <Icon name="check" tone="success" />
-              )}
-              <View className="flex-1">
-                <Card.Title>Foto před jídlem odesláno</Card.Title>
-                <Card.Description>Po jídle vyfoťte stejný podnos i se zbytky.</Card.Description>
-              </View>
-            </Card.Body>
-          </Card>
-          {errorAlert}
-        </Page>
-      </View>
+      <PatientAfterView
+        patient={patient}
+        beforeUri={step.beforeUri}
+        busy={busy}
+        error={error}
+        onPhoto={() => takeAfter(step.beforeId, step.beforeUri)}
+        onBack={() => {
+          setError(null);
+          setStep({ name: 'home' });
+        }}
+      />
     );
   }
 
   if (step.name === 'done') {
-    return (
-      <View className="flex-1 bg-background">
-        <TopBar />
-        <Page scroll={false} footer={<Button size="lg" onPress={() => goHome(patient)}>Hotovo</Button>}>
-          <View className="flex-1 items-center justify-center gap-4 pt-24">
-            <View className="size-24 items-center justify-center rounded-full bg-success/15">
-              <Icon name="check" size={48} tone="success" />
-            </View>
-            <Typography.Heading type="h3" align="center" accessibilityRole="alert">
-              Fotky odeslány ke kontrole
-            </Typography.Heading>
-            <View className="flex-row gap-2">
-              {step.beforeUri && <Image source={{ uri: step.beforeUri }} className="size-16 rounded-xl" accessibilityLabel="Foto před jídlem" />}
-              <Image source={{ uri: step.afterUri }} className="size-16 rounded-xl" accessibilityLabel="Foto po jídle" />
-            </View>
-          </View>
-        </Page>
-      </View>
-    );
+    return <PatientDoneView beforeUri={step.beforeUri} afterUri={step.afterUri} onDone={() => goHome(patient)} />;
   }
 
   return (
-    <View className="flex-1 bg-background">
-      <TopBar />
-      <Page
-        footer={
-          <>
-            <Button size="lg" isDisabled={!!busy} onPress={takeBefore}>
-              {busy ? <Spinner color="#ffffff" /> : <Icon name="camera" tone="accent-foreground" />}
-              <Button.Label>{busy ?? 'Vyfotit jídlo'}</Button.Label>
-            </Button>
-            <Typography type="body-sm" color="muted" align="center">
-              Před jídlem a po jídle
-            </Typography>
-          </>
-        }
-      >
-        <Typography.Heading type="h3">Dobrý den</Typography.Heading>
-        <Card>
-          <Card.Body className="flex-row items-center gap-3">
-            <Avatar alt="Pacient">
-              <Avatar.Fallback />
-            </Avatar>
-            <View className="flex-1">
-              <Card.Title>Pacient {shortCode(patient.code)}</Card.Title>
-              <Card.Description>Uloženo v telefonu</Card.Description>
-            </View>
-            <Button variant="ghost" size="sm" onPress={() => setStep({ name: 'pair' })}>
-              Změnit
-            </Button>
-          </Card.Body>
-        </Card>
-        {errorAlert}
-        <Button variant="ghost" size="sm" onPress={onSwitchRole} className="self-start">
-          Přepnout zobrazení
-        </Button>
-      </Page>
-    </View>
+    <PatientHomeView
+      patient={patient}
+      busy={busy}
+      error={error}
+      onPhoto={takeBefore}
+      onChangeWristband={() => setStep({ name: 'pair' })}
+      onSwitchRole={onSwitchRole}
+    />
   );
 }

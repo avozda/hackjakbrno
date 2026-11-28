@@ -1,0 +1,84 @@
+import type { ReactNode } from 'react';
+import { View } from 'react-native';
+
+import type { IntakeMeal, LeftoverResult, Patient, Recipe } from '../api';
+import { Page, TopBar } from '../layout';
+import type { PatientData } from '../nurse/intake';
+import { LeftoversReview } from '../nurse/LeftoversReview';
+import { NurseTabs } from '../nurse/NurseApp';
+import { PatientInfo } from '../nurse/PatientInfo';
+import { PatientAfterView, PatientDoneView, PatientHomeView } from '../patient/views';
+import { RoleScreen } from '../RoleScreen';
+
+// Sample data for the dev gallery: the real FNUSA diet-3 Monday lunch and a week of intake.
+const patient: Patient = { patient_id: '6', code: 'c71a02b80e60ac9be215834f435f984e' };
+const noop = () => undefined;
+
+const at = (daysAgo: number, hour: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  d.setHours(hour, 5, 0, 0);
+  return d.toISOString();
+};
+const meal = (daysAgo: number, hour: number, code: string, energy: number, protein: number, status = 'final'): IntakeMeal => ({
+  at: at(daysAgo, hour), energy_percent: energy, protein_percent: protein, status, meal: code,
+  before_document_reference_id: '10', after_document_reference_id: '12',
+});
+const meals: IntakeMeal[] = [
+  meal(0, 12, 'Ob', 49, 43, 'preliminary'), meal(0, 7, 'Sn', 70, 66), meal(1, 18, 'Ve', 28, 31), meal(1, 12, 'Ob', 49, 40),
+  meal(1, 7, 'Sn', 50, 52), meal(2, 18, 'Ve', 85, 80), meal(2, 12, 'Ob', 92, 88), meal(2, 7, 'Sn', 78, 75),
+];
+const today = new Date().toISOString().slice(0, 10);
+
+const base: PatientData = { intake: null, openTray: null, error: null, loading: false, refreshing: false, reload: noop };
+const full: PatientData = {
+  ...base,
+  intake: { days: [{ date: today, meals: 2, energy_kj: 2858, protein_g: 27.6 }], recent_meals: meals.slice(0, 3), meals, low_intake: true, rule: '' },
+};
+const recipes: Recipe[] = [
+  { meal: 'Ob', name: '*vepřová pečeně selská N', energy_kj: 1633.4, protein_g: 27.99, carbs_g: 7.74, fat_g: 27.15 },
+  { meal: 'Ob', name: '*brambory vařené N', energy_kj: 510, protein_g: 3.8, carbs_g: 26.2, fat_g: 0.2 },
+  { meal: 'Ob', name: '*kapusta - N', energy_kj: 492.42, protein_g: 2.2, carbs_g: 7.06, fat_g: 9.25 },
+  { meal: 'Ob', name: '*polévka drůbeží s drobením N + D', energy_kj: 271.57, protein_g: 4.66, carbs_g: 9.06, fat_g: 0.75 },
+];
+const waiting: PatientData = {
+  ...full,
+  openTray: {
+    before_document_reference_id: '10',
+    tray: {
+      status: 'completed', task_id: '1', updated_at: null, error: null,
+      result: { ok: true, needs_confirmation: false, tag: { diet: 3, meal: 'Ob', date: today, seconds: 2 }, recipes, totals: {}, fhir: { patient: '6', nutrition_order: null }, warnings: [] },
+    },
+  },
+};
+const item = (index: number, left: number, confidence: 'high' | 'medium' | 'low', amount: number, unit: 'g' | 'ml') => ({
+  index, name: recipes[index - 1].name, meal: 'Ob', kind: 'loose' as const, fraction_left: left, confidence, note: '',
+  portion: { amount, unit }, energy_kj: 0, protein_g: 0, carbs_g: 0, fat_g: 0,
+});
+const nutrients = { energy_kj: 0, energy_kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 };
+const estimate: LeftoverResult = {
+  items: [item(1, 0.75, 'low', 90, 'g'), item(2, 0, 'high', 200, 'g'), item(3, 0.5, 'medium', 150, 'g'), item(4, 0, 'high', 200, 'ml')],
+  intake: { eaten: nutrients, served: nutrients, percent_eaten: { energy: 49, protein: 43 } },
+  needs_confirmation: true, warnings: [], model: 'sample',
+};
+
+const framed = (title: string, children: ReactNode) => (
+  <View className="flex-1 bg-background">
+    <TopBar onBack={noop} title={title} />
+    <Page>{children}</Page>
+  </View>
+);
+
+export const FIXTURES: { name: string; element: ReactNode }[] = [
+  { name: '01-role', element: <RoleScreen onChoose={noop} /> },
+  { name: '02-nurse-prehled', element: <NurseTabs patient={patient} data={full} screen="overview" capturing={false} onScreen={noop} onNew={noop} onAfterPhoto={noop} onReview={noop} /> },
+  { name: '03-nurse-prehled-empty', element: <NurseTabs patient={patient} data={{ ...base, intake: { days: [], recent_meals: [], meals: [], low_intake: false, rule: '' } }} screen="overview" capturing={false} onScreen={noop} onNew={noop} onAfterPhoto={noop} onReview={noop} /> },
+  { name: '04-nurse-jidla', element: <NurseTabs patient={patient} data={waiting} screen="meals" capturing={false} onScreen={noop} onNew={noop} onAfterPhoto={noop} onReview={noop} /> },
+  { name: '05-nurse-kontrola', element: framed('Kontrola · …984e', <LeftoversReview result={estimate} recipes={recipes} busy={false} onConfirm={noop} />) },
+  { name: '06-nurse-kontrola-saved', element: framed('Kontrola · …984e', <LeftoversReview result={{ ...estimate, confirmed: true }} recipes={recipes} busy={false} />) },
+  { name: '07-nurse-pacient', element: <PatientInfo patient={patient} onBack={noop} onScanAnother={noop} onSwitchRole={noop} /> },
+  { name: '08-patient-home', element: <PatientHomeView patient={patient} busy={null} error={null} onPhoto={noop} onChangeWristband={noop} onSwitchRole={noop} /> },
+  { name: '09-patient-home-error', element: <PatientHomeView patient={patient} busy={null} error="Na fotce není čitelný štítek. Vyfoťte celý podnos i se štítkem." onPhoto={noop} onChangeWristband={noop} onSwitchRole={noop} /> },
+  { name: '10-patient-after', element: <PatientAfterView patient={patient} beforeUri={null} busy={null} error={null} onPhoto={noop} onBack={noop} /> },
+  { name: '11-patient-done', element: <PatientDoneView beforeUri={null} afterUri={null} onDone={noop} /> },
+];

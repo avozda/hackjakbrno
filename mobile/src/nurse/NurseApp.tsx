@@ -3,12 +3,12 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { Patient } from '../api';
+import type { IntakeMeal, Patient } from '../api';
 import { Icon } from '../icons';
 import { TopBar } from '../layout';
 import { ScanScreen } from '../ScanScreen';
 import { shortCode } from '../storage';
-import { usePatientData } from './intake';
+import { usePatientData, type PatientData } from './intake';
 import { MealsTab } from './MealsTab';
 import { OverviewTab } from './OverviewTab';
 import { PatientInfo } from './PatientInfo';
@@ -17,7 +17,7 @@ import { captureForPatient, TrayFlow, type TrayStart } from './TrayFlow';
 
 // Nurse view, one patient at a time (scan their wristband): Přehled · ( + ) · Jídla.
 // + takes a tray photo; the header button opens the patient page.
-type Screen = 'overview' | 'meals' | 'patient';
+export type Screen = 'overview' | 'meals' | 'patient';
 
 export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   const [patient, setPatient] = useState<Patient | null>(null);
@@ -92,8 +92,40 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
     );
   }
 
+  return (
+    <NurseTabs
+      patient={patient}
+      data={data}
+      screen={screen}
+      capturing={capturing}
+      onScreen={setScreen}
+      onNew={() => newPhoto('ask')}
+      onAfterPhoto={() => newPhoto('after')}
+      onReview={(m) =>
+        m.before_document_reference_id &&
+        m.after_document_reference_id &&
+        setReview({ beforeId: m.before_document_reference_id, afterId: m.after_document_reference_id })
+      }
+    />
+  );
+}
+
+type NurseTabsProps = {
+  patient: Patient;
+  data: PatientData;
+  screen: Screen;
+  capturing: boolean;
+  onScreen: (s: Screen) => void;
+  onNew: () => void;
+  onAfterPhoto: () => void;
+  onReview: (meal: IntakeMeal) => void;
+};
+
+// The tabbed home (top bar, Přehled / Jídla, bottom bar) as a display component; also rendered
+// by the dev gallery with sample data.
+export function NurseTabs({ patient, data, screen, capturing, onScreen, onNew, onAfterPhoto, onReview }: NurseTabsProps) {
   const patientButton = (
-    <Button variant="secondary" size="md" onPress={() => setScreen('patient')} accessibilityLabel={`Pacient ${shortCode(patient.code)}, detail`}>
+    <Button variant="secondary" size="md" onPress={() => onScreen('patient')} accessibilityLabel={`Pacient ${shortCode(patient.code)}, detail`}>
       <Avatar size="sm" alt="">
         <Avatar.Fallback />
       </Avatar>
@@ -106,21 +138,9 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
     <View className="flex-1 bg-background">
       <TopBar right={patientButton} />
       <View className="flex-1">
-        {screen === 'overview' ? (
-          <OverviewTab data={data} />
-        ) : (
-          <MealsTab
-            data={data}
-            onAfterPhoto={() => newPhoto('after')}
-            onReview={(m) =>
-              m.before_document_reference_id &&
-              m.after_document_reference_id &&
-              setReview({ beforeId: m.before_document_reference_id, afterId: m.after_document_reference_id })
-            }
-          />
-        )}
+        {screen === 'meals' ? <MealsTab data={data} onAfterPhoto={onAfterPhoto} onReview={onReview} /> : <OverviewTab data={data} />}
       </View>
-      <BottomBar screen={screen} onScreen={setScreen} onNew={() => newPhoto('ask')} capturing={capturing} waiting={waiting} />
+      <BottomBar screen={screen} onScreen={onScreen} onNew={onNew} capturing={capturing} waiting={waiting} />
     </View>
   );
 }
@@ -132,7 +152,7 @@ function BottomBar({ screen, onScreen, onNew, capturing, waiting }: BottomBarPro
   // The label says what + will do, so the nurse is not surprised by which photo it takes.
   const label = waiting ? 'Foto po jídle' : 'Foto podnosu';
   return (
-    <View className="flex-row items-start border-t border-border bg-surface" style={{ paddingBottom: insets.bottom }} accessibilityRole="tablist">
+    <View className="flex-row items-end border-t border-border bg-surface" style={{ paddingBottom: insets.bottom }} accessibilityRole="tablist">
       <Tab label="Přehled" icon="home" active={screen === 'overview'} onPress={() => onScreen('overview')} />
       <View className="flex-1 items-center">
         <Button isIconOnly size="lg" className="-mt-5 size-14 rounded-full" onPress={onNew} isDisabled={capturing} accessibilityLabel={label}>
@@ -153,7 +173,7 @@ function Tab({ label, icon, active, onPress }: { label: string; icon: 'home' | '
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
       onPress={onPress}
-      className="min-h-16 flex-1 items-center justify-center gap-1"
+      className="min-h-16 flex-1 items-center justify-end gap-1 pb-2"
     >
       <Icon name={icon} tone={active ? 'accent' : 'muted'} />
       <Typography type="body-xs" weight="semibold" className={active ? 'text-accent' : 'text-muted'}>

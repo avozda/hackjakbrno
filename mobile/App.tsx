@@ -2,11 +2,12 @@ import './global.css';
 
 import { StatusBar } from 'expo-status-bar';
 import { HeroUINativeProvider, Spinner } from 'heroui-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { DevBridge } from './src/dev/DevBridge';
 import { NurseApp } from './src/nurse/NurseApp';
 import { PatientApp } from './src/patient/PatientApp';
 import { RoleScreen } from './src/RoleScreen';
@@ -32,20 +33,27 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <HeroUINativeProvider>
-          {role === undefined ? (
-            <View className="flex-1 items-center justify-center bg-background">
-              <Spinner />
-            </View>
-          ) : role === 'nurse' ? (
-            <NurseApp onSwitchRole={() => choose(null)} />
-          ) : role === 'patient' ? (
-            <PatientApp onSwitchRole={() => choose(null)} />
-          ) : (
-            <RoleScreen onChoose={choose} />
-          )}
+          {/* DevBridge: development-only screenshot bridge to the PC (src/dev). */}
+          <Shell>
+            {role === undefined ? (
+              <View className="flex-1 items-center justify-center bg-background">
+                <Spinner />
+              </View>
+            ) : role === 'nurse' ? (
+              <NurseApp onSwitchRole={() => choose(null)} />
+            ) : role === 'patient' ? (
+              <PatientApp onSwitchRole={() => choose(null)} />
+            ) : (
+              <RoleScreen onChoose={choose} />
+            )}
+          </Shell>
           <StatusBar style="auto" />
         </HeroUINativeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
+}
+
+function Shell({ children }: { children: ReactNode }) {
+  return __DEV__ ? <DevBridge>{children}</DevBridge> : <>{children}</>;
 }

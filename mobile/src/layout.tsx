@@ -31,7 +31,7 @@ export function TopBar({ title, onBack, right }: TopBarProps) {
           </Typography>
         )}
       </View>
-      {right}
+      {right && <View className="justify-center self-center pr-2">{right}</View>}
     </View>
   );
 }
