@@ -59,9 +59,15 @@ export function ReviewScreen({ patient, target, onClose }: { patient: Patient; t
           </View>
         )}
         {data && (
-          <LeftoversReview result={data.result} recipes={data.recipes} busy={saving} onConfirm={saved || target.readOnly ? undefined : confirm} hideTotals={saved || target.readOnly} />
+          <LeftoversReview
+            result={data.result}
+            recipes={data.recipes}
+            busy={saving}
+            onConfirm={saved || target.readOnly ? undefined : confirm}
+            hideTotals={saved || target.readOnly}
+            summary={saved || target.readOnly ? <MacroCard intake={data.result.intake} /> : undefined}
+          />
         )}
-        {data && (saved || target.readOnly) && <MacroCard intake={data.result.intake} />}
       </Page>
     </View>
   );

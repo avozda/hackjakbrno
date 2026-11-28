@@ -1,5 +1,5 @@
 import { Button, Card, Chip, Input, TextField, Typography } from 'heroui-native';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import type { LeftoverItem, LeftoverResult, Recipe } from '../api';
@@ -18,11 +18,12 @@ type Props = {
   onConfirm?: (fractionsLeft: number[]) => void; // undefined once saved
   initialOpen?: number; // item whose editor starts open (dev gallery)
   hideTotals?: boolean; // the caller shows the full nutrient card instead
+  summary?: ReactNode; // shown between the status chip and the items (e.g. the nutrient card)
 };
 
 const round = (n: number) => Math.round(n);
 
-export function LeftoversReview({ result, recipes, busy, onConfirm, initialOpen, hideTotals }: Props) {
+export function LeftoversReview({ result, recipes, busy, onConfirm, initialOpen, hideTotals, summary }: Props) {
   const [left, setLeft] = useState<number[]>(() => result.items.map((i) => i.fraction_left));
   const [edited, setEdited] = useState<boolean[]>(() => result.items.map(() => false));
   const [open, setOpen] = useState<number | null>(initialOpen ?? null);
@@ -93,6 +94,8 @@ export function LeftoversReview({ result, recipes, busy, onConfirm, initialOpen,
       <Chip variant="soft" color={confirmed ? 'success' : 'accent'} className="self-start">
         {confirmed ? 'Potvrzeno' : 'Odhad · potvrďte'}
       </Chip>
+
+      {summary}
 
       {!confirmed && unsure > 0 && (
         <Notice status="warning">{unsure === 1 ? '1 položka k ověření' : `Položek k ověření: ${unsure}`}</Notice>
