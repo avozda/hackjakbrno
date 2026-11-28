@@ -19,7 +19,7 @@ import iris
 
 from app import config
 
-SRC_DIR = config.ROOT / "deploy" / "iris" / "src" / "Stoptusin"
+SRC_DIR = config.ROOT / "app" / "scripts" / "iris_src" / "Stoptusin"
 CLASS_FILES = [
     ("Stoptusin.LowIntakeAlert", SRC_DIR / "LowIntakeAlert.cls"),
     ("Stoptusin.AlertLog", SRC_DIR / "AlertLog.cls"),
