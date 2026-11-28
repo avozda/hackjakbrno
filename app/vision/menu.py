@@ -286,6 +286,11 @@ def _context_rows() -> list[dict[str, str]]:
         return list(csv.DictReader(fh))
 
 
+def context_size() -> int:
+    """Rows of the meal context table this process can read; 0 when the csv is missing (GET /health)."""
+    return len(_context_rows())
+
+
 def meal_now(now: datetime | None = None) -> str:
     hour = (now or datetime.now()).hour
     return next(meal for limit, meal in MEAL_BY_HOUR if hour < limit)

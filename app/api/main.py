@@ -9,7 +9,9 @@ Run: `make api` locally, or the Dockerfile on Railway (see docs/deploy.md).
 """
 
 import asyncio
+import importlib
 import logging
+import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
@@ -120,9 +122,20 @@ async def fhir_error(_: Request, exc: fhir.FhirError):
     return JSONResponse(status_code=exc.status_code, content={"detail": str(exc)})
 
 
+def _meal_context_rows() -> int:
+    """Rows of the kitchen meal context the leftover prompt can use (app/vision/menu.py + its csv).
+    0 = this image lacks them and app/tray/leftovers.py silently uses the prompt without context."""
+    try:
+        return int(importlib.import_module("app.vision.menu").context_size())
+    except Exception:
+        return 0
+
+
 @app.get("/health")
 async def health():
-    return {"status": "ok"}
+    # commit: set by Railway on deploys from GitHub (absent locally and after `railway up`).
+    commit = os.getenv("RAILWAY_GIT_COMMIT_SHA", "").strip()[:7] or None
+    return {"status": "ok", "commit": commit, "meal_context_rows": _meal_context_rows()}
 
 
 @app.post("/v1/patients/resolve", response_model=PatientOut)
