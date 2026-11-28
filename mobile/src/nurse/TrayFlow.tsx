@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Button, Card, Spinner, Typography } from 'heroui-native';
-import { useCallback, useEffect, useState } from 'react';
-import { Alert as NativeAlert, Image, Modal, Pressable, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert as NativeAlert, Image, Modal, Pressable, View, type ScrollViewInstance } from 'react-native';
 
 import {
   confirmLeftovers,
@@ -23,8 +23,8 @@ import { capturePlatePhoto, type CapturedPhoto } from '../photo';
 import { shortCode } from '../storage';
 import { dishName, friendlyError, shortDate, trayIssue } from '../text';
 import { KJ_PER_KCAL } from './intake';
-import { LeftoversReview } from './LeftoversReview';
-import { DifferentTray, PhotoPair, type Retake } from './ReviewScreen';
+import { ConfirmFooter, LeftoversReview, type ReviewHandle } from './LeftoversReview';
+import { DifferentTray, PhotoPair, type Retake, type Saved } from './ReviewScreen';
 
 const MEAL_CODES = ['Sn', 'Př', 'Ob', 'Sv', 'Ve', 'V2'];
 
@@ -78,18 +78,21 @@ type State =
   | { name: 'working'; label: string }
   | { name: 'tray'; tray: TrayMatch }
   | { name: 'review'; afterId: string; result: LeftoverResult; tray: TrayMatch }
-  | { name: 'saved'; result: LeftoverResult; tray: TrayMatch }
   | { name: 'error'; message: string };
 
 const success = () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
 
-type TrayFlowProps = { patient: Patient; start: TrayStart; onClose: () => void; onRetake?: Retake };
+// Confirming the estimate closes the flow; onClose gets what was saved (for the toast).
+type TrayFlowProps = { patient: Patient; start: TrayStart; onClose: (saved?: Saved) => void; onRetake?: Retake };
 
 export function TrayFlow({ patient, start, onClose, onRetake }: TrayFlowProps) {
   const [current, setCurrent] = useState<TrayStart>(start);
   const [state, setState] = useState<State>({ name: 'working', label: '' });
   const [saving, setSaving] = useState(false);
   const [zoom, setZoom] = useState(false);
+  const [unsure, setUnsure] = useState(0);
+  const review = useRef<ReviewHandle>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
 
   const process = useCallback(
     async (s: TrayStart) => {
@@ -126,22 +129,27 @@ export function TrayFlow({ patient, start, onClose, onRetake }: TrayFlowProps) {
     if (next) setCurrent(next);
   }
 
-  async function confirm(afterId: string, tray: TrayMatch, fractionsLeft: number[]) {
+  async function confirm(afterId: string, tray: TrayMatch) {
+    if (!review.current || current.kind !== 'after') return;
     setSaving(true);
     try {
-      const saved = await confirmLeftovers(afterId, fractionsLeft);
+      const saved = await confirmLeftovers(afterId, review.current.values());
       if (!saved.result) throw new Error(t('error.saveFailed'));
-      setState({ name: 'saved', result: saved.result, tray });
       success();
+      onClose({ beforeId: current.beforeId, afterId, title: mealName(tray.tag.meal) ?? undefined, percent: saved.result.intake.percent_eaten?.energy ?? null });
     } catch (e) {
       setState({ name: 'error', message: friendlyError(e) });
-    } finally {
       setSaving(false);
     }
   }
 
+  function checkNext() {
+    const y = review.current?.checkNext();
+    if (y != null) scroll.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
+  }
+
   const isAfter = current.kind === 'after';
-  const title = state.name === 'review' || state.name === 'saved' ? t('tray.review') : isAfter ? t('common.photoAfter') : t('common.photoBefore');
+  const title = state.name === 'review' ? t('tray.review') : isAfter ? t('common.photoAfter') : t('common.photoBefore');
   const issue = state.name === 'tray' ? trayIssue(state.tray) : null;
 
   const retakeButton = (primary: boolean) => (
@@ -152,9 +160,12 @@ export function TrayFlow({ patient, start, onClose, onRetake }: TrayFlowProps) {
   );
 
   let footer: React.ReactNode = null;
-  if (state.name === 'saved' || (state.name === 'tray' && !issue)) {
+  if (state.name === 'review') {
+    const { afterId, tray } = state;
+    footer = <ConfirmFooter unsure={unsure} busy={saving} onCheck={checkNext} onConfirm={() => confirm(afterId, tray)} />;
+  } else if (state.name === 'tray' && !issue) {
     footer = (
-      <Button size="lg" onPress={onClose}>
+      <Button size="lg" onPress={() => onClose()}>
         {t('common.done')}
       </Button>
     );
@@ -162,7 +173,7 @@ export function TrayFlow({ patient, start, onClose, onRetake }: TrayFlowProps) {
     footer = (
       <>
         {issue.retake && retakeButton(true)}
-        <Button variant={issue.retake ? 'ghost' : 'primary'} size={issue.retake ? 'md' : 'lg'} onPress={onClose}>
+        <Button variant={issue.retake ? 'ghost' : 'primary'} size={issue.retake ? 'md' : 'lg'} onPress={() => onClose()}>
           {t('common.close')}
         </Button>
       </>
@@ -180,12 +191,12 @@ export function TrayFlow({ patient, start, onClose, onRetake }: TrayFlowProps) {
 
   return (
     <View className="flex-1 bg-background">
-      <TopBar onBack={onClose} title={`${title} · ${shortCode(patient.code)}`} />
-      <Page footer={footer}>
-        {(state.name === 'review' || state.name === 'saved') && current.kind === 'after' && (
+      <TopBar onBack={() => onClose()} title={`${title} · ${shortCode(patient.code)}`} />
+      <Page footer={footer} scrollRef={scroll}>
+        {state.name === 'review' && current.kind === 'after' && (
           <PhotoPair before={photoImageUrl(current.beforeId)} after={current.photo.previewUri} />
         )}
-        {state.name !== 'review' && state.name !== 'saved' && (
+        {state.name !== 'review' && (
           <Pressable onPress={() => setZoom(true)} accessibilityRole="imagebutton" accessibilityLabel={t('tray.showPhoto')}>
             <Image source={{ uri: current.photo.previewUri }} className="h-64 w-full rounded-2xl bg-surface-secondary" />
           </Pressable>
@@ -206,21 +217,11 @@ export function TrayFlow({ patient, start, onClose, onRetake }: TrayFlowProps) {
         {state.name === 'tray' && state.tray.recipes.length > 0 && <TrayCard tray={state.tray} />}
         {state.name === 'tray' && !issue && <Notice status="success">{t('tray.saved')}</Notice>}
 
-        {state.name === 'saved' && (
-          <View className="items-center">
-            <Mascot mood="happy" size={120} />
-          </View>
-        )}
         {state.name === 'review' && current.kind === 'after' && state.result.same_tray === false && onRetake && (
           <DifferentTray onRetake={(which) => current.kind === 'after' && onRetake(which, current.beforeId, state.afterId)} />
         )}
-        {(state.name === 'review' || state.name === 'saved') && (
-          <LeftoversReview
-            result={state.result}
-            recipes={state.tray.recipes}
-            busy={saving}
-            onConfirm={state.name === 'review' ? (left) => confirm(state.afterId, state.tray, left) : undefined}
-          />
+        {state.name === 'review' && (
+          <LeftoversReview result={state.result} recipes={state.tray.recipes} editable handle={review} onUnsureChange={setUnsure} />
         )}
       </Page>
       <Modal visible={zoom} animationType="fade" onRequestClose={() => setZoom(false)} transparent>

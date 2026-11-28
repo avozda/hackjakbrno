@@ -1,11 +1,10 @@
 import { Button, Card, Chip, Input, TextField, Typography } from 'heroui-native';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Pressable, View } from 'react-native';
 
 import type { LeftoverItem, LeftoverResult, Recipe } from '../api';
 import { t } from '../i18n';
 import { Icon } from '../icons';
-import { Notice } from '../layout';
 import { dishName } from '../text';
 import { AmountSlider } from './AmountSlider';
 import { KJ_PER_KCAL, LOW_PERCENT } from './intake';
@@ -13,28 +12,39 @@ import { KJ_PER_KCAL, LOW_PERCENT } from './intake';
 // Estimate per item as eaten / served grams (ml for soups). Tapping an item opens its editor: a slider
 // (slow drag = gram by gram) and a number field for an exact value; it is converted back to the fraction the server stores. Items without a
 // known portion (fruit, older results) are corrected in % instead.
+// The confirm button lives in the screen's pinned footer (ConfirmFooter); the screen reaches the
+// list through `handle`: the current values, and "open the next item to check".
+export type ReviewHandle = {
+  values: () => number[];
+  checkNext: () => number | null; // opens the next unsure item, returns its y in the page (to scroll to)
+};
+
 type Props = {
   result: LeftoverResult;
   recipes: Recipe[];
-  busy: boolean;
-  onConfirm?: (fractionsLeft: number[]) => void; // undefined once saved
+  editable?: boolean; // false: a confirmed meal, read only
   initialOpen?: number; // item whose editor starts open (dev gallery)
   hideTotals?: boolean; // the caller shows the full nutrient card instead
   summary?: ReactNode; // shown between the status chip and the items (e.g. the nutrient card)
+  handle?: Ref<ReviewHandle>;
+  onUnsureChange?: (n: number) => void; // low-confidence items the nurse hasn't looked at yet
 };
 
 const round = (n: number) => Math.round(n);
 
-export function LeftoversReview({ result, recipes, busy, onConfirm, initialOpen, hideTotals, summary }: Props) {
+export function LeftoversReview({ result, recipes, editable = false, initialOpen, hideTotals, summary, handle, onUnsureChange }: Props) {
   const [left, setLeft] = useState<number[]>(() => result.items.map((i) => i.fraction_left));
   const [edited, setEdited] = useState<boolean[]>(() => result.items.map(() => false));
+  const [seen, setSeen] = useState<boolean[]>(() => result.items.map((_, i) => i === initialOpen)); // opened = checked
+  const top = useRef(0); // this list's y in the page
+  const rows = useRef<number[]>([]); // each card's y in this list
   const [open, setOpen] = useState<number | null>(initialOpen ?? null);
   const [draft, setDraft] = useState(() => {
     const item = initialOpen != null ? result.items[initialOpen] : undefined;
     return item ? String(Math.round((1 - item.fraction_left) * (item.portion?.amount ?? 100))) : '';
   });
   const [draftError, setDraftError] = useState<string | null>(null);
-  const confirmed = !onConfirm || !!result.confirmed;
+  const confirmed = !editable; // the caller decides (a saved meal can be reopened to correct it)
 
   const totals = useMemo(() => {
     let kj = 0;
@@ -49,10 +59,25 @@ export function LeftoversReview({ result, recipes, busy, onConfirm, initialOpen,
     return { kcal: round(kj / KJ_PER_KCAL), protein: Math.round(protein * 10) / 10, pct: servedKj ? round((100 * kj) / servedKj) : null };
   }, [left, recipes]);
 
-  const unsure = result.items.filter((item, i) => item.confidence === 'low' && !edited[i]).length;
+  const isUnsure = (i: number) => result.items[i].confidence === 'low' && !edited[i] && !seen[i];
+  const unsure = confirmed ? 0 : result.items.filter((_, i) => isUnsure(i)).length;
+  useEffect(() => {
+    onUnsureChange?.(unsure);
+  }, [unsure, onUnsureChange]);
+
+  useImperativeHandle(handle, () => ({
+    values: () => left,
+    checkNext: () => {
+      const i = result.items.findIndex((_, j) => isUnsure(j));
+      if (i < 0) return null;
+      startEdit(i, result.items[i]);
+      return top.current + (rows.current[i] ?? 0);
+    },
+  }));
 
   function startEdit(i: number, item: LeftoverItem) {
     if (open === i) return setOpen(null);
+    setSeen((prev) => prev.map((v, j) => v || j === i));
     const eaten = 1 - (left[i] ?? 1);
     setDraft(String(item.portion ? round(eaten * item.portion.amount) : round(eaten * 100)));
     setDraftError(null);
@@ -92,25 +117,22 @@ export function LeftoversReview({ result, recipes, busy, onConfirm, initialOpen,
   }
 
   return (
-    <View className="gap-3">
+    <View className="gap-3" onLayout={(e) => (top.current = e.nativeEvent.layout.y)}>
       <Chip variant="soft" color={confirmed ? 'success' : 'accent'} className="self-start">
         {confirmed ? t('common.confirmed') : t('leftovers.estimate')}
       </Chip>
 
       {summary}
 
-      {!confirmed && unsure > 0 && (
-        <Notice status="warning">{unsure === 1 ? t('leftovers.toCheckOne') : t('leftovers.toCheckMany', { n: unsure })}</Notice>
-      )}
-
       {result.items.map((item, i) => {
         const eaten = 1 - (left[i] ?? 1);
-        const low = item.confidence === 'low' && !edited[i] && !confirmed;
+        const low = !confirmed && isUnsure(i);
         const portion = item.portion ?? null;
         const max = portion ? portion.amount : 100;
         const unit = portion ? portion.unit : '%';
         return (
-          <Card key={item.index} className={low ? 'border border-warning' : undefined}>
+          <View key={item.index} onLayout={(e) => (rows.current[i] = e.nativeEvent.layout.y)}>
+          <Card className={low ? 'border border-warning' : undefined}>
             <Pressable
               disabled={confirmed}
               onPress={() => startEdit(i, item)}
@@ -140,18 +162,21 @@ export function LeftoversReview({ result, recipes, busy, onConfirm, initialOpen,
                       </Typography>
                       <Typography color="muted">
                         {' '}
-                        {t('common.of', { amount: round(portion.amount), unit: portion.unit })}
+                        {t('leftovers.eatenOfAmount', { amount: round(portion.amount), unit: portion.unit })}
                       </Typography>
                     </>
                   ) : (
                     <Typography weight="bold">{t('leftovers.percentEaten', { percent: round(eaten * 100) })}</Typography>
                   )}
                 </Typography>
-                {!confirmed && (
-                  <Typography type="body-sm" weight="semibold" className="text-accent">
-                    {open === i ? t('common.close') : t('leftovers.edit')}
-                  </Typography>
-                )}
+                {!confirmed &&
+                  (open === i ? (
+                    <Typography type="body-sm" weight="semibold" className="text-accent">
+                      {t('common.close')}
+                    </Typography>
+                  ) : (
+                    <Icon name="chevron" size={18} tone="muted" />
+                  ))}
                 </View>
                 {(confirmed || open !== i) && (
                   <View className="h-1.5 overflow-hidden rounded-full bg-surface-secondary">
@@ -207,6 +232,7 @@ export function LeftoversReview({ result, recipes, busy, onConfirm, initialOpen,
               </View>
             )}
           </Card>
+          </View>
         );
       })}
 
@@ -236,11 +262,23 @@ export function LeftoversReview({ result, recipes, busy, onConfirm, initialOpen,
       </Card>
       )}
 
-      {onConfirm && !result.confirmed && (
-        <Button size="lg" isDisabled={busy} onPress={() => onConfirm(left)}>
-          {t('leftovers.confirm')}
-        </Button>
-      )}
     </View>
+  );
+}
+
+// Pinned footer of a review: while some items still need a look it takes the nurse to the next
+// one (scrolls there and opens it); then it confirms.
+export function ConfirmFooter({ unsure, busy, onCheck, onConfirm }: { unsure: number; busy: boolean; onCheck: () => void; onConfirm: () => void }) {
+  if (unsure > 0) {
+    return (
+      <Button size="lg" variant="secondary" onPress={onCheck} className="border border-warning">
+        {unsure === 1 ? t('leftovers.toCheckOne') : t('leftovers.toCheckMany', { n: unsure })}
+      </Button>
+    );
+  }
+  return (
+    <Button size="lg" isDisabled={busy} onPress={onConfirm}>
+      {t('leftovers.confirm')}
+    </Button>
   );
 }

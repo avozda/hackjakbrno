@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Button, Typography } from 'heroui-native';
-import { useEffect, useState } from 'react';
-import { Image, Modal, Pressable, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Image, Modal, Pressable, View, type ScrollViewInstance } from 'react-native';
 
 import { confirmLeftovers, getLeftovers, getTrayStatus, photoImageUrl, type LeftoverResult, type Patient, type Recipe } from '../api';
 import { t } from '../i18n';
@@ -10,7 +10,7 @@ import { Notice, Page, TopBar } from '../layout';
 import { MascotLoading } from '../Mascot';
 import { shortCode } from '../storage';
 import { friendlyError } from '../text';
-import { LeftoversReview } from './LeftoversReview';
+import { ConfirmFooter, LeftoversReview, type ReviewHandle } from './LeftoversReview';
 import { MacroCard } from './MacroCard';
 
 // `readOnly`: a confirmed meal opened as a detail (photos, grams, nutrients), nothing to confirm.
@@ -20,15 +20,20 @@ export type ReviewTarget = { beforeId: string; afterId: string; readOnly?: boole
 // be retaken after eating, so the whole meal is dropped.
 export type Retake = (which: 'discard' | 'after', beforeId: string, afterId: string) => void;
 
+// What was just confirmed, for the "saved" toast (with a way back into the review).
+export type Saved = { beforeId: string; afterId: string; title?: string; percent: number | null };
+
 // Opens an existing estimate (e.g. photos the patient sent) so the nurse can confirm or
-// correct it in grams.
-type Props = { patient: Patient; target: ReviewTarget; onClose: () => void; onRetake?: Retake };
+// correct it in grams. Confirming closes the screen; onClose gets what was saved.
+type Props = { patient: Patient; target: ReviewTarget; onClose: (saved?: Saved) => void; onRetake?: Retake };
 
 export function ReviewScreen({ patient, target, onClose, onRetake }: Props) {
   const [data, setData] = useState<{ result: LeftoverResult; recipes: Recipe[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [unsure, setUnsure] = useState(0);
+  const review = useRef<ReviewHandle>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
     Promise.all([getLeftovers(target.afterId), getTrayStatus(target.beforeId)])
@@ -39,41 +44,46 @@ export function ReviewScreen({ patient, target, onClose, onRetake }: Props) {
       .catch((e) => setError(friendlyError(e)));
   }, [target.afterId, target.beforeId]);
 
-  async function confirm(fractionsLeft: number[]) {
-    if (!data) return;
+  async function confirm() {
+    if (!data || !review.current) return;
     setSaving(true);
     try {
-      const res = await confirmLeftovers(target.afterId, fractionsLeft);
+      const res = await confirmLeftovers(target.afterId, review.current.values());
       if (!res.result) throw new Error(t('error.saveFailed'));
-      setData({ ...data, result: res.result });
-      setSaved(true);
-      setError(null);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+      onClose({ beforeId: target.beforeId, afterId: target.afterId, title: target.title, percent: res.result.intake.percent_eaten?.energy ?? null });
     } catch (e) {
       setError(friendlyError(e));
-    } finally {
       setSaving(false);
     }
   }
 
+  function checkNext() {
+    const y = review.current?.checkNext();
+    if (y != null) scroll.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
+  }
+
+  const editable = !!data && !target.readOnly;
+
   return (
     <View className="flex-1 bg-background">
-      <TopBar onBack={onClose} title={target.title ?? `${target.readOnly ? t('review.detail') : t('tray.review')} · ${shortCode(patient.code)}`} />
-      <Page footer={saved ? <Button size="lg" onPress={onClose}>{t('common.done')}</Button> : undefined}>
+      <TopBar onBack={() => onClose()} title={target.title ?? `${target.readOnly ? t('review.detail') : t('tray.review')} · ${shortCode(patient.code)}`} />
+      <Page scrollRef={scroll} footer={editable ? <ConfirmFooter unsure={unsure} busy={saving} onCheck={checkNext} onConfirm={confirm} /> : undefined}>
         <PhotoPair before={photoImageUrl(target.beforeId)} after={photoImageUrl(target.afterId)} />
         {error && <Notice status="danger">{error}</Notice>}
         {!data && !error && <MascotLoading fill={false} />}
-        {data && data.result.same_tray === false && !saved && !target.readOnly && onRetake && (
+        {data && data.result.same_tray === false && editable && onRetake && (
           <DifferentTray onRetake={(which) => onRetake(which, target.beforeId, target.afterId)} />
         )}
         {data && (
           <LeftoversReview
             result={data.result}
             recipes={data.recipes}
-            busy={saving}
-            onConfirm={saved || target.readOnly ? undefined : confirm}
-            hideTotals={saved || target.readOnly}
-            summary={saved || target.readOnly ? <MacroCard intake={data.result.intake} /> : undefined}
+            editable={editable}
+            hideTotals={!editable}
+            summary={!editable ? <MacroCard intake={data.result.intake} /> : undefined}
+            handle={review}
+            onUnsureChange={setUnsure}
           />
         )}
       </Page>

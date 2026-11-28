@@ -1,4 +1,4 @@
-import { Button, Spinner, Typography } from 'heroui-native';
+import { Button, Spinner, Typography, useToast } from 'heroui-native';
 import { useEffect, useState } from 'react';
 import { Alert as NativeAlert, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { useDebugHook } from '../dev/debug/hooks';
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import { TopBar } from '../layout';
+import { Mascot } from '../Mascot';
 import { FadeSwap, ScreenMotion } from '../motion';
 import { capturePlatePhoto } from '../photo';
 import { ScanScreen } from '../ScanScreen';
@@ -18,7 +19,7 @@ import { MealsTab } from './MealsTab';
 import { OverviewTab } from './OverviewTab';
 import { PatientInfo } from './PatientInfo';
 import { RecentPatients } from './RecentPatients';
-import { ReviewScreen, type Retake, type ReviewTarget } from './ReviewScreen';
+import { ReviewScreen, type Retake, type ReviewTarget, type Saved } from './ReviewScreen';
 import { captureForPatient, mealName, TrayFlow, type TrayStart } from './TrayFlow';
 
 // Nurse view, one patient at a time (scan their wristband): Přehled · ( + ) · Jídla.
@@ -49,6 +50,23 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   // Loaded once for both tabs; reloaded after every flow and on pull to refresh.
   const data = usePatientData(patient?.patient_id ?? null);
   useDebugHook('openPatient', (p) => open(p));
+  const { toast } = useToast();
+
+  // After a confirm the screen closes; the toast says it's saved and offers to reopen it.
+  function showSaved(s: Saved) {
+    toast.show({
+      variant: 'success',
+      label: t('review.savedToast', { meal: s.title ?? t('common.meal') }),
+      description: s.percent == null ? undefined : t('review.savedPercent', { percent: Math.round(s.percent) }),
+      icon: <Mascot mood="happy" size={40} />,
+      actionLabel: t('review.editAgain'),
+      onActionPress: ({ hide }) => {
+        hide('all');
+        setReview({ beforeId: s.beforeId, afterId: s.afterId, title: s.title });
+      },
+      duration: 5000,
+    });
+  }
 
   function open(p: Patient) {
     setPatient(p);
@@ -168,9 +186,10 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
           patient={patient}
           target={review}
           onRetake={retake}
-          onClose={() => {
+          onClose={(saved) => {
             setReview(null);
             data.reload();
+            if (saved) showSaved(saved);
           }}
         />
       </ScreenMotion>
@@ -185,10 +204,11 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
           patient={patient}
           start={start}
           onRetake={retake}
-          onClose={() => {
+          onClose={(saved) => {
             setStart(null);
             setScreen('meals');
             data.reload();
+            if (saved) showSaved(saved);
           }}
         />
       </ScreenMotion>
