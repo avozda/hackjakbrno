@@ -391,6 +391,14 @@ FORM_RULES_EN: dict[str, str] = {
     "balene": "portion pack: judge by the visible content: unopened = 1.0; opened and empty = 0.0; opened and "
               "partly used = share left. The wrapper is not food.",
 }
+# By category. Bread: label 2 trays carry the diet 4 menu with other bread (CTI-ME.txt), and on both such
+# photos the menu's toast / rolls were two slices of bread. Without this rule the prompt's general "item
+# swapped -> confidence low" sends every such breakfast to the nurse.
+CATEGORY_RULES_EN: dict[str, str] = {
+    "pecivo": "bread and rolls: the kitchen often serves another kind than the menu names (slices instead of a "
+              "roll, rye instead of toast). Judge the bread that is on the tray as this item; the swap alone is "
+              "no reason for low confidence.",
+}
 SPECIAL_RULES_EN: list[tuple[str, str]] = [  # (regex on recipe name, rule) added when such an item is on the tray
     (r"krémov|jemná", "cream soup is opaque: only the surface level in the bowl counts, not what you see inside."),
     (r"salát", "salad: dressing or brine left in the bowl is NOT leftover food; judge the vegetables only."),
@@ -428,9 +436,10 @@ def component_line_en(c: MealComponent, energy: bool = True) -> str:
 
 
 def rules_en(components: list[MealComponent | None]) -> list[str]:
-    """What counts as left for the forms and special dishes among the (matched) components."""
+    """What counts as left for the forms, categories and special dishes among the (matched) components."""
     present = [c for c in components if c is not None]
     rules = [FORM_RULES_EN[f] for f in dict.fromkeys(c.forma for c in present) if f in FORM_RULES_EN]
+    rules += [CATEGORY_RULES_EN[k] for k in dict.fromkeys(c.kategorie for c in present) if k in CATEGORY_RULES_EN]
     special = [rule for c in present for pattern, rule in SPECIAL_RULES_EN
                if re.search(pattern, c.receptura.lower())]
     return rules + list(dict.fromkeys(special))

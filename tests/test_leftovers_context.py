@@ -362,6 +362,18 @@ def test_v2_without_context_falls_back_to_adams_lines(monkeypatch, break_it):
         importlib.import_module("app.vision.menu")._context_rows.cache_clear()
 
 
+def test_v2_bread_swap_is_no_reason_for_low_confidence():
+    # 24. 11. breakfast, label 2 (menu diet 4): the menu says toast, the photo shows two slices of bread
+    breakfast = [Recipe("Sn", "*jablko", 218.00, 0.30, 13.80, 0.20), Recipe("Sn", "*máslo flora", 296.00, 0.00, 0.10, 8.00),
+                 Recipe("Sn", "*šunka mini 50g", 167.00, 7.05, 1.30, 0.80),
+                 Recipe("Sn", "*TOUST 4 PL_chléb", 1446.38, 11.50, 61.88, 4.75)]
+    p = leftovers.build_prompt_v2(breakfast, leftovers._meal_context(breakfast))
+    assert "4. white toast bread slices (Czech: TOUST 4 PL_chléb) - bread, pieces" in p
+    assert p.count("the swap alone is no reason for low confidence") == 1
+    lunch = leftovers.build_prompt_v2(RECIPES, leftovers._meal_context(RECIPES))  # no bread on the tray
+    assert "swap alone" not in lunch
+
+
 def test_saturday_d3_v2_prompt_snapshot():
     p = leftovers.build_prompt_v2(SATURDAY_D3, leftovers._meal_context(SATURDAY_D3))
     assert "1. creamy celery soup (Czech: polévka celerová krémová N + D) - soup, liquid, bowl; normal portion " \
