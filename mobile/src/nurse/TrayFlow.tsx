@@ -166,10 +166,14 @@ export function TrayFlow({ patient, start, onClose, onRetake }: TrayFlowProps) {
     const { afterId, tray } = state;
     footer = <ConfirmFooter unsure={unsure} busy={saving} onCheck={checkNext} onConfirm={() => confirm(afterId, tray)} />;
   } else if (state.name === 'tray' && !issue) {
+    // The tag is read and stored; the nurse only says whether it matches the paper tag.
     footer = (
-      <Button size="lg" onPress={() => onClose()}>
-        {t('common.done')}
-      </Button>
+      <>
+        <Button size="lg" onPress={() => onClose()}>
+          {t('tray.looksRight')}
+        </Button>
+        {retakeButton(false)}
+      </>
     );
   } else if (state.name === 'tray' && issue) {
     footer = (
@@ -217,7 +221,6 @@ export function TrayFlow({ patient, start, onClose, onRetake }: TrayFlowProps) {
         {state.name === 'error' && <Notice status="danger">{state.message}</Notice>}
         {issue && <Notice status="warning">{issue.title}</Notice>}
         {state.name === 'tray' && state.tray.recipes.length > 0 && <TrayCard tray={state.tray} />}
-        {state.name === 'tray' && !issue && <Notice status="success">{t('tray.saved')}</Notice>}
 
         {trayQuestion && state.name === 'review' && current.kind === 'after' && onRetake && (
           <DifferentTray onRetake={(which) => onRetake(which, current.beforeId, state.afterId)} onSame={() => setSameTray(true)} />
@@ -241,9 +244,10 @@ function TrayCard({ tray }: { tray: TrayMatch }) {
   return (
     <Card>
       <Card.Body className="gap-1">
-        <Card.Title>
+        <Card.Description>{t('tray.checkTag')}</Card.Description>
+        <Typography type="h4" weight="bold">
           {t('tray.cardTitle', { meal: mealName(tag.meal) ?? tag.meal ?? '?', diet: tag.diet ?? '?', date: shortDate(tag.date) || '?' })}
-        </Card.Title>
+        </Typography>
         {tray.recipes.map((r) => (
           <Typography key={`${r.meal}-${r.name}`} type="body-sm">
             {dishName(r.name)}
