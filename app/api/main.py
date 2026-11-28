@@ -13,7 +13,7 @@ import importlib
 import logging
 import os
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Request, Response, UploadFile
@@ -30,6 +30,7 @@ ALLOWED_TYPES = {"image/jpeg", "image/png"}
 
 
 FAKE_FLAGS = {"different-tray", "unsure"}
+FAKE_AT_MAX_DAYS = 21
 
 
 def fake_ai(request: Request) -> dict | None:
@@ -54,7 +55,13 @@ def fake_ai(request: Request) -> dict | None:
             at = datetime.fromisoformat(request.headers["x-fake-at"].strip())
         except ValueError:
             raise HTTPException(422, "X-Fake-At: ISO date-time, e.g. 2026-11-21T12:00:00+01:00")
-        spec["at"] = (at if at.tzinfo else at.replace(tzinfo=timezone.utc)).isoformat(timespec="seconds")
+        at = at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+        now = datetime.now(timezone.utc)
+        # Only a simulated past stay: a future date would stay "the newest meal" for good and pin the
+        # low-intake rule (last 3 meals).
+        if not now - timedelta(days=FAKE_AT_MAX_DAYS) <= at <= now + timedelta(minutes=5):
+            raise HTTPException(422, f"X-Fake-At: within the last {FAKE_AT_MAX_DAYS} days, not in the future")
+        spec["at"] = at.isoformat(timespec="seconds")
     if request.headers.get("x-fake-flags"):
         flags = {f.strip() for f in request.headers["x-fake-flags"].split(",") if f.strip()}
         if flags - FAKE_FLAGS:
