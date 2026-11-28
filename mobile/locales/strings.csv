@@ -127,7 +127,6 @@
 "patient.sendFailed","Result screen","Fotku se nepodařilo odeslat","The photo could not be sent","Не вдалося надіслати фото"
 "patient.tryLater","Result screen","Zkuste to znovu.","Try again.","Спробуйте знову."
 "patient.sendAgain","Button","Odeslat znovu","Send again","Надіслати знову"
-"patient.differentTray","Small warning on 'sent' when the after photo seems to show another tray","Tohle nevypadá jako stejný podnos jako před jídlem. Pokud jste vyfotili jiný, vyfoťte ho znovu.","This doesn't look like the same tray as before eating. If you photographed a different one, take the photo again.","Це не схоже на той самий піднос, що й до їжі. Якщо ви сфотографували інший, сфотографуйте знову."
 "nurse.patientA11y","A11y of the header button","Pacient {code}, detail","Patient {code}, details","Пацієнт {code}, деталі"
 "nurse.photoTray","Label under the + button","Foto podnosu","Tray photo","Фото підносу"
 "nurse.overview","Tab","Přehled","Overview","Огляд"
