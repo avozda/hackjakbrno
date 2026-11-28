@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { DevBridge } from './src/dev/DevBridge';
+import { DebugMenu } from './src/dev/debug/DebugMenu';
 import { NurseApp } from './src/nurse/NurseApp';
 import { PatientApp } from './src/patient/PatientApp';
 import { IntroScreen } from './src/IntroScreen';
@@ -58,6 +59,7 @@ export default function App() {
             )}
           </Shell>
           <TrayCameraHost />
+          <DebugMenu />
           <StatusBar style="auto" />
         </HeroUINativeProvider>
       </SafeAreaProvider>
