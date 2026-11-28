@@ -253,7 +253,7 @@ def summarize(path) -> None:  # type: ignore[no-untyped-def]
             inside = [float(x["lo"]) - 1e-9 <= x["truth"] <= float(x["hi"]) + 1e-9 for x in iv]
             width = [float(x["hi"]) - float(x["lo"]) for x in iv]
             print(f"interval (target ~80 %): coverage {100 * np.mean(inside):.0f} % on {len(iv)}/{len(ok)}, "
-                  f"mean width {100 * np.mean(width):.1f} pp (in-sample if calibrated on this split)")
+                  f"mean width {100 * np.mean(width):.1f} pp (models/amount_interval.json is calibrated on FLIC train days: out of sample on dev)")
     gross = [x for x in ok if abs(x["pred"] - x["truth"]) >= 0.8]
     by = {}
     for x in gross:
