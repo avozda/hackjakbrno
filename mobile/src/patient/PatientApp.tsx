@@ -2,6 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
 
 import { photoImageUrl, uploadAfterPhoto, uploadPlatePhoto, waitForTray, type IntakeMeal, type Patient } from '../api';
+import { useDebugHook } from '../dev/debug/hooks';
 import { MascotLoading } from '../Mascot';
 import { mealsNewestFirst, usePatientData } from '../nurse/intake';
 import { capturePlatePhoto, type CapturedPhoto } from '../photo';
@@ -39,6 +40,7 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   const [justSent, setJustSent] = useState<Waiting | null>(null);
   const [finishedId, setFinishedId] = useState<string | null>(null);
   const [sentMeals, setSentMeals] = useState<IntakeMeal[]>([]);
+  useDebugHook('addMeal', (m) => setSentMeals((list) => [m, ...list]));
   const data = usePatientData(patient?.patient_id ?? null);
 
   useEffect(() => {

@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { DevBridge } from './src/dev/DevBridge';
 import { DebugMenu } from './src/dev/debug/DebugMenu';
+import { useDebugHook } from './src/dev/debug/hooks';
 import { NurseApp } from './src/nurse/NurseApp';
 import { PatientApp } from './src/patient/PatientApp';
 import { IntroScreen } from './src/IntroScreen';
@@ -21,6 +22,11 @@ import { TrayCameraHost } from './src/TrayCameraModal';
 export default function App() {
   const [role, setRole] = useState<Role | null | undefined>(undefined);
   const [introSeen, setIntroSeen] = useState<boolean | undefined>(undefined);
+  const [epoch, setEpoch] = useState(0); // bumped by the debug menu: re-read storage, remount the views
+  useDebugHook('restart', () => {
+    setRole(undefined);
+    setEpoch((e) => e + 1);
+  });
 
   useEffect(() => {
     // Both values arrive together, so neither the intro nor the role screen flashes.
@@ -28,7 +34,7 @@ export default function App() {
       setRole(r);
       setIntroSeen(seen || r !== null); // phones that already picked a role skip the intro
     });
-  }, []);
+  }, [epoch]);
 
   function finishIntro() {
     setIntroSeen(true);
@@ -45,7 +51,7 @@ export default function App() {
       <SafeAreaProvider>
         <HeroUINativeProvider>
           {/* DevBridge: development-only screenshot bridge to the PC (src/dev). */}
-          <Shell>
+          <Shell key={epoch}>
             {role === undefined || introSeen === undefined ? (
               <MascotLoading />
             ) : role === 'nurse' ? (

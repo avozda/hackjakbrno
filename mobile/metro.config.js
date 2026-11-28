@@ -13,8 +13,40 @@ const config = getDefaultConfig(__dirname);
 const SHOTS = path.join(__dirname, '.dev-shots');
 const COMMAND = path.join(SHOTS, 'command.json');
 
+// Sample tray photos for the debug menu's "Poslat testovací jídlo" (src/dev/debug): the 14
+// challenge photos (before) and the synthetic after photos with their pairing.
+const REPO = path.join(__dirname, '..');
+const SAMPLE_DIRS = {
+  before: path.join(REPO, 'hack-jak-brno-kolik-toho-pacient-snedl', 'fotky'),
+  after: path.join(REPO, 'data', 'leftovers', 'after'),
+};
+
+function samplePairs() {
+  let afters = [];
+  try {
+    afters = fs.readdirSync(SAMPLE_DIRS.after).filter((f) => f.endsWith('.jpg') && !f.includes('__wrong_tray'));
+  } catch {}
+  return afters
+    .map((after) => ({ before: `${after.split('__')[0]}.jpg`, after }))
+    .filter((p) => fs.existsSync(path.join(SAMPLE_DIRS.before, p.before)));
+}
+
 function devBridge(req, res, next) {
   const url = (req.url || '').split('?')[0];
+  if (url === '/__dev/samples' && req.method === 'GET') {
+    res.setHeader('Content-Type', 'application/json');
+    return res.end(JSON.stringify(samplePairs()));
+  }
+  const sample = url.match(/^\/__dev\/sample\/(before|after)\/([A-Za-z0-9_.-]+\.jpg)$/);
+  if (sample && req.method === 'GET') {
+    const file = path.join(SAMPLE_DIRS[sample[1]], sample[2]);
+    if (!fs.existsSync(file)) {
+      res.statusCode = 404;
+      return res.end('not found');
+    }
+    res.setHeader('Content-Type', 'image/jpeg');
+    return fs.createReadStream(file).pipe(res);
+  }
   if (url === '/__dev/command' && req.method === 'GET') {
     let body = '{}';
     try {

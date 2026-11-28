@@ -15,7 +15,7 @@ import { FIXTURES } from './fixtures';
 // Nothing here runs in a production build (App.tsx only mounts it when __DEV__).
 type Command = { action?: 'shot' | 'gallery' | 'reload' | 'show' | 'hide' | 'tour'; name?: string; only?: string[] };
 
-function devServer(): string | null {
+export function devServer(): string | null {
   const host = Constants.expoConfig?.hostUri;
   if (!host) return null;
   return `${/:\d+$/.test(host) ? 'http' : 'https'}://${host}`; // tunnel hosts have no port
