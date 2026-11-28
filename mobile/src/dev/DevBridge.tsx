@@ -5,6 +5,7 @@ import { captureScreen } from 'react-native-view-shot';
 
 import { resolvePatient } from '../api';
 import { runBack } from '../backGesture';
+import { capturePlatePhoto } from '../photo';
 import { getLang, setLang } from '../i18n';
 import { saveIntroSeen, saveRole } from '../storage';
 import { debugHooks } from './debug/hooks';
@@ -19,10 +20,11 @@ import { FIXTURES } from './fixtures';
 //   {"action":"reload"}                       reload the app (when Fast Refresh has disconnected)
 //   {"action":"role","name":"nurse"}          switch the view (nurse / patient), skip language + intro, remount
 //   {"action":"openPatient","name":"<code>"}   nurse view: open the patient with this wristband code
+//   {"action":"camera"}                       open the tray camera (with the first-photo guide if not seen yet)
 //   {"action":"back"}                         what the edge swipe / Android back does (src/backGesture.tsx)
 // Nothing here runs in a production build (App.tsx only mounts it when __DEV__).
 type Command = {
-  action?: 'shot' | 'gallery' | 'reload' | 'show' | 'hide' | 'tour' | 'role' | 'openPatient' | 'back';
+  action?: 'shot' | 'gallery' | 'reload' | 'show' | 'hide' | 'tour' | 'role' | 'openPatient' | 'back' | 'camera';
   name?: string;
   only?: string[];
 };
@@ -68,6 +70,8 @@ export function DevBridge({ children }: { children: ReactNode }) {
         debugHooks.restart?.();
       } else if (command.action === 'openPatient' && command.name) {
         debugHooks.openPatient?.(await resolvePatient(command.name));
+      } else if (command.action === 'camera') {
+        capturePlatePhoto({ source: 'camera', title: 'Dev' }).catch(() => undefined); // resolves when it closes
       } else if (command.action === 'back') {
         runBack();
       } else if (command.action === 'reload') {
