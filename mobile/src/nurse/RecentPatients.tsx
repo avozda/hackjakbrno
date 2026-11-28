@@ -6,23 +6,28 @@ import { getPatientStates, type Patient, type PatientState, type TrayState } fro
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import { Notice, Page, TopBar } from '../layout';
-import { removeRecentPatients, shortCode } from '../storage';
+import { removeRecentPatients, shortCode, type RecentPatient } from '../storage';
 import { friendlyError } from '../text';
 import { formatTime, LOW_PERCENT } from './intake';
 import { mealName } from './TrayFlow';
 
 // Nurse home once someone has been scanned: the patients from this phone, last opened first,
-// with their newest tray. Tap to switch patient, scan only for a new one.
+// with their newest tray. Tap to switch patient, scan only for a new one. A patient whose meal is
+// done (or who never got a tray photo) drops off a while after the nurse last opened them, so the
+// list holds the current round, not the whole shift. Patients still waiting for a photo stay.
 
-type Row = { patient: Patient; state: PatientState | null };
+type Row = { patient: RecentPatient; state: PatientState | null };
 
 const POLL_MS = 3000;
+const DONE_AFTER_MS = 15 * 60 * 1000;
+const DONE_STATES: TrayState['state'][] = ['collected', 'none'];
+const TICK_MS = 30 * 1000;
 
 type Props = {
-  recent: Patient[];
+  recent: RecentPatient[];
   onOpen: (patient: Patient) => void;
   onScan: () => void;
-  onRecentChange: (list: Patient[]) => void;
+  onRecentChange: (list: RecentPatient[]) => void;
   onSwitchRole: () => void;
 };
 
@@ -50,6 +55,23 @@ export function RecentPatients({ recent, onOpen, onScan, onRecentChange, onSwitc
   useEffect(() => {
     reload();
   }, [reload]);
+
+  // Every half minute: drop the patients whose round is over.
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), TICK_MS);
+    return () => clearInterval(timer);
+  }, []);
+  const done = recent
+    .filter((p) => {
+      const tray = states[p.patient_id]?.tray.state;
+      return tray !== undefined && DONE_STATES.includes(tray) && now - p.opened_at > DONE_AFTER_MS;
+    })
+    .map((p) => p.patient_id)
+    .join(',');
+  useEffect(() => {
+    if (done) removeRecentPatients(done.split(',')).then(onRecentChange);
+  }, [done, onRecentChange]);
 
   const rows: Row[] = recent.map((patient) => ({ patient, state: states[patient.patient_id] ?? null }));
   const pending = rows.some((r) => r.state && ['reading', 'estimating'].includes(r.state.tray.state));

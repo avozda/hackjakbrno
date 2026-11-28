@@ -53,28 +53,41 @@ export async function saveNurseScanned(): Promise<void> {
 // them from a list instead of scanning the wristband again.
 const RECENT_KEY = 'porce.nurseRecent';
 const RECENT_MAX = 50;
+// Nobody opened them for this long: gone from the list (the data stays on the server).
+const RECENT_MAX_AGE_MS = 3 * 60 * 60 * 1000;
 
-export async function loadRecentPatients(): Promise<Patient[]> {
+// opened_at: when the nurse last scanned or opened the patient on this phone.
+export type RecentPatient = Patient & { opened_at: number };
+
+export async function loadRecentPatients(): Promise<RecentPatient[]> {
+  let parsed: (Patient & { opened_at?: number })[];
   try {
-    const parsed = JSON.parse((await AsyncStorage.getItem(RECENT_KEY)) ?? '[]') as Patient[];
-    return parsed.filter((p) => p.patient_id && p.code);
+    parsed = JSON.parse((await AsyncStorage.getItem(RECENT_KEY)) ?? '[]');
   } catch {
     return [];
   }
+  const now = Date.now();
+  const list = parsed
+    .filter((p) => p.patient_id && p.code)
+    .map((p) => ({ patient_id: p.patient_id, code: p.code, opened_at: p.opened_at ?? now })) // older lists had no time
+    .filter((p) => now - p.opened_at < RECENT_MAX_AGE_MS);
+  if (list.length !== parsed.length || parsed.some((p) => p.opened_at === undefined)) await saveRecentPatients(list);
+  return list;
 }
 
-async function saveRecentPatients(list: Patient[]): Promise<Patient[]> {
+async function saveRecentPatients(list: RecentPatient[]): Promise<RecentPatient[]> {
   const kept = list.slice(0, RECENT_MAX);
   await AsyncStorage.setItem(RECENT_KEY, JSON.stringify(kept));
   return kept;
 }
 
-export async function addRecentPatient(patient: Patient): Promise<Patient[]> {
+export async function addRecentPatient(patient: Patient): Promise<RecentPatient[]> {
   const list = await loadRecentPatients();
-  return saveRecentPatients([{ patient_id: patient.patient_id, code: patient.code }, ...list.filter((p) => p.patient_id !== patient.patient_id)]);
+  const entry = { patient_id: patient.patient_id, code: patient.code, opened_at: Date.now() };
+  return saveRecentPatients([entry, ...list.filter((p) => p.patient_id !== patient.patient_id)]);
 }
 
-export async function removeRecentPatients(ids: string[]): Promise<Patient[]> {
+export async function removeRecentPatients(ids: string[]): Promise<RecentPatient[]> {
   return saveRecentPatients((await loadRecentPatients()).filter((p) => !ids.includes(p.patient_id)));
 }
 

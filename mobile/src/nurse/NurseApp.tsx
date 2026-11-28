@@ -10,7 +10,7 @@ import { Icon } from '../icons';
 import { TopBar } from '../layout';
 import { capturePlatePhoto } from '../photo';
 import { ScanScreen } from '../ScanScreen';
-import { addRecentPatient, loadNurseScanned, loadRecentPatients, saveNurseScanned, shortCode } from '../storage';
+import { addRecentPatient, loadNurseScanned, loadRecentPatients, saveNurseScanned, shortCode, type RecentPatient } from '../storage';
 import { friendlyError } from '../text';
 import { formatDay, usePatientData, type PatientData } from './intake';
 import { MealsTab } from './MealsTab';
@@ -27,7 +27,7 @@ export type Screen = 'overview' | 'meals' | 'patient';
 
 export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   const [patient, setPatient] = useState<Patient | null>(null);
-  const [recent, setRecent] = useState<Patient[] | null>(null); // null while loading
+  const [recent, setRecent] = useState<RecentPatient[] | null>(null); // null while loading
   const [scanning, setScanning] = useState(false);
   useEffect(() => {
     loadRecentPatients()
