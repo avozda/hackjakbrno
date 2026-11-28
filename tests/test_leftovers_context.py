@@ -1,0 +1,401 @@
+"""app/tray/leftovers.py switches LEFTOVER_PROMPT / LEFTOVER_HINTS / LEFTOVER_CROPS. Fake backends, no network."""
+
+import hashlib
+import importlib
+import io
+import json
+from types import SimpleNamespace
+
+import pytest
+from PIL import Image
+
+from app.tray import leftovers
+from app.tray.menu import Recipe
+
+RECIPES = [  # 23. 11. lunch, diet 3 (in the kitchen context table)
+    Recipe("Ob", "*polévka drůbeží s drobením N + D", 271.57, 4.66, 9.06, 0.75),
+    Recipe("Ob", "*vepřová pečeně selská N", 1633.40, 27.99, 7.74, 27.15),
+    Recipe("Ob", "*brambory vařené N", 510.00, 3.80, 26.20, 0.20),
+    Recipe("Ob", "*kapusta - N", 492.42, 2.20, 7.06, 9.25),
+]
+SATURDAY_D3 = [
+    Recipe("Ob", "*polévka celerová krémová N + D", 855.60, 6.43, 0, 0),
+    Recipe("Ob", "*rizoto s masem,zeleninou a sýrem d.3,9,BLP", 3491.50, 43.13, 0, 0),
+    Recipe("Ob", "salát okurkový - N", 226.56, 0.61, 0, 0),
+]
+HINTS = [
+    {"name": RECIPES[0].name, "fraction_left": 0.4, "confidence": "ok", "method": "soup_level"},
+    {"name": RECIPES[1].name, "fraction_left": None, "confidence": "neurceno", "method": "not_found"},
+    {"name": RECIPES[2].name, "fraction_left": 0.0, "confidence": "nizka", "method": "area"},
+    {"name": RECIPES[3].name, "fraction_left": 1.0, "confidence": "ok", "method": "area"},
+]
+# sha256 of the texts produced by the committed app/tray/leftovers.py build_prompt(RECIPES) and
+# app/vision/hints.py prompt_block(HINTS) before the switches existed (checked at 3b12ad6): the default
+# must not drift.
+HEAD_PROMPT_SHA = "46c3aaf768ff31efcd93de7b176fe7266401b6a0de3954213eca0921dae38de8"
+HEAD_HINTS_BLOCK_SHA = "9a7e0213d847b0e630b3fdbd8fb282f73083617d0b46d6407c222af43ff986ab"
+SWITCHES = ("LEFTOVER_PROMPT", "LEFTOVER_HINTS", "LEFTOVER_CROPS", "LEFTOVER_PREPROCESS")
+
+
+def sha(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def jpeg(color=(200, 200, 200), size=(64, 48)) -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", size, color).save(buf, "JPEG")
+    return buf.getvalue()
+
+
+def v1_reply(fracs, overall=0.5):
+    return {"same_tray": True, "overall_fraction_left": overall, "extra_food_seen": "",
+            "items": [{"index": i, "fraction_left": f, "confidence": "high", "note": f"n{i}"}
+                      for i, f in enumerate(fracs, 1) if f is not None]}
+
+
+def v2_reply(fracs, overall=None, conf="high", drop=()):
+    items = {f"item_{i}": {"before": f"full {i}", "after": f"left {i}", "fraction_left": f, "confidence": conf}
+             for i, f in enumerate(fracs, 1) if i not in drop}
+    mean = sum(fracs) / len(fracs)
+    return {"same_tray": True, "items": items, "overall_fraction_left": mean if overall is None else overall,
+            "extra_food_seen": ""}
+
+
+class OldBackend:
+    """The tests' existing backend shape: ask(prompt, before, after) only."""
+
+    name = "old"
+
+    def __init__(self, replies):
+        self.replies, self.prompts = list(replies), []
+
+    def ask(self, prompt, before, after):
+        self.prompts.append(prompt)
+        return self.replies.pop(0)
+
+
+class NewBackend(OldBackend):
+    name = "new"
+
+    def __init__(self, replies):
+        super().__init__(replies)
+        self.kwargs = []
+
+    def ask(self, prompt, before, after, schema=None, crops=None):
+        self.kwargs.append({"schema": schema, "crops": crops})
+        return super().ask(prompt, before, after)
+
+
+@pytest.fixture(autouse=True)
+def _switches_off(monkeypatch):
+    for name in SWITCHES:
+        monkeypatch.delenv(name, raising=False)
+
+
+def run(backend, recipes=RECIPES, **env):
+    mp = pytest.MonkeyPatch()
+    for k, v in env.items():
+        mp.setenv(k, v)
+    try:
+        return leftovers.estimate_leftovers(jpeg(), jpeg(), recipes, backend=backend, samples=1)
+    finally:
+        mp.undo()
+
+
+def fake_hints(monkeypatch, hints=HINTS):
+    hints_mod = importlib.import_module("app.vision.hints")
+    monkeypatch.setattr(hints_mod, "leftover_hints", lambda b, a, r: hints)
+    return hints_mod
+
+
+# ---------------------------------------------------------------- defaults = the committed behaviour
+@pytest.mark.parametrize("env", [{}, {"LEFTOVER_PROMPT": "v1"}, {"LEFTOVER_PROMPT": "v3"}, {"LEFTOVER_HINTS": "x"},
+                                 {"LEFTOVER_CROPS": "0"}])
+def test_default_prompt_is_the_committed_one(env):
+    be = OldBackend([v1_reply([0.0, 1.0, 0.25, 0.0])])
+    run(be, **env)
+    assert sha(be.prompts[0]) == HEAD_PROMPT_SHA == sha(leftovers.build_prompt(RECIPES))
+
+
+def test_default_with_preprocess_appends_the_committed_hints_block(monkeypatch):
+    fake_hints(monkeypatch)
+    be = OldBackend([v1_reply([0.0, 1.0, 0.25, 0.0])])
+    r = run(be, LEFTOVER_PREPROCESS="vision")
+    block = be.prompts[0][len(leftovers.build_prompt(RECIPES)):]
+    assert be.prompts[0].startswith(leftovers.build_prompt(RECIPES)) and sha(block) == HEAD_HINTS_BLOCK_SHA
+    assert r.preprocess == HINTS and not any("disagree" in w for w in r.warnings)
+
+
+def test_new_backend_gets_no_extra_arguments_by_default():
+    be = NewBackend([v1_reply([0.0, 1.0, 0.25, 0.0])])
+    run(be)
+    assert be.kwargs == [{"schema": None, "crops": None}]
+
+
+# ---------------------------------------------------------------- overall vs items (v2 only)
+def test_default_path_ignores_overall_vs_items():
+    r = run(OldBackend([v1_reply([0.0, 0.0, 0.1, 0.0], overall=0.9)]))
+    assert not r.needs_confirmation and r.warnings == []
+
+
+def test_v2_overall_vs_portion_weighted_mean():
+    # portions: soup 200 ml, pork 90 g, potatoes 200 g, kale 150 g; pork and kale left = 240/640 = 0.375 left
+    fracs = [0.0, 1.0, 0.0, 1.0]
+    r = run(NewBackend([v2_reply(fracs, overall=0.1)]), LEFTOVER_PROMPT="v2")
+    assert not r.needs_confirmation and r.warnings == []  # unweighted mean 0.5 would flag it
+    r = run(NewBackend([v2_reply(fracs, overall=0.9)]), LEFTOVER_PROMPT="v2")
+    assert r.needs_confirmation
+    assert "overall estimate 0.90 disagrees with the portion-weighted item mean 0.38" in r.warnings
+
+
+def test_v2_overall_check_skipped_without_a_portion():
+    recipes = [*RECIPES[:3], Recipe("Ob", "*jablko", 218, 0.3, 13.8, 0.2)]  # fruit: no planned portion
+    r = run(NewBackend([v2_reply([0.0, 0.0, 0.0, 0.0], overall=0.95)]), recipes, LEFTOVER_PROMPT="v2")
+    assert r.items[3]["portion"] is None
+    assert not r.needs_confirmation and r.warnings == []
+
+
+def test_v2_no_valid_item_raises_like_v1():
+    empty = {"same_tray": True, "items": {}, "overall_fraction_left": 0.5, "extra_food_seen": ""}
+    be = NewBackend([empty, empty])
+    with pytest.raises(RuntimeError, match="no parseable answer"):
+        run(be, LEFTOVER_PROMPT="v2")
+    assert len(be.prompts) == 2
+
+
+# ---------------------------------------------------------------- v2 schema and conversion
+def test_v2_schema_requires_every_item_in_order():
+    model = leftovers.reply_model_v2(3)
+    s = model.model_json_schema()
+    items = s["$defs"]["TrayItems"]
+    assert items["required"] == ["item_1", "item_2", "item_3"] and items["additionalProperties"] is False
+    obs = s["$defs"]["ItemObservation"]
+    assert list(obs["properties"]) == ["before", "after", "fraction_left", "confidence"]
+    assert obs["properties"]["fraction_left"]["minimum"] == 0 and obs["properties"]["fraction_left"]["maximum"] == 1
+    assert list(s["properties"]) == ["same_tray", "items", "overall_fraction_left", "extra_food_seen"]
+    with pytest.raises(ValueError):
+        model.model_validate(v2_reply([0.5, 0.5], overall=0.5))  # item_3 missing
+    model.model_validate(v2_reply([0.5, 0.5, 0.5]))
+
+
+def test_v2_sends_schema_and_converts_back():
+    be = NewBackend([v2_reply([0.0, 1.0, 0.25, 0.0])])
+    r = run(be, LEFTOVER_PROMPT="v2")
+    assert be.kwargs[0]["schema"].model_json_schema()["$defs"]["TrayItems"]["required"] == [
+        "item_1", "item_2", "item_3", "item_4"]
+    assert [i["fraction_left"] for i in r.items] == [0.0, 1.0, 0.25, 0.0]
+    assert [i["note"] for i in r.items] == ["left 1", "left 2", "left 3", "left 4"]  # note = after
+    assert set(r.items[0]) == set(run(OldBackend([v1_reply([0.0, 1.0, 0.25, 0.0])])).items[0])  # same row contract
+    assert {"portion", "note", "estimated", "energy_kj"} <= set(r.items[0])
+    assert r.raw[0]["items"][0]["before"] == "full 1"
+    assert not r.needs_confirmation and r.warnings == []
+
+
+def test_v2_incomplete_answer_is_asked_again_once():
+    be = NewBackend([v2_reply([0.0, 1.0, 0.25, 0.0], drop=(2,)), v2_reply([0.0, 1.0, 0.25, 0.0])])
+    r = run(be, LEFTOVER_PROMPT="v2")
+    assert len(be.prompts) == 2 and not r.needs_confirmation and r.warnings == []
+
+
+@pytest.mark.parametrize("bad", [
+    v2_reply([0.0, 1.0, 0.25, 0.0], drop=(2,)),
+    {**v2_reply([0.0, 1.0, 0.25, 0.0]), "items": {**v2_reply([0.0, 1.0, 0.25, 0.0])["items"],
+                                                  "item_2": {"after": "x", "fraction_left": 1.4, "confidence": "high"}}},
+])
+def test_v2_still_incomplete_falls_back_to_assumed_untouched(bad):
+    be = NewBackend([bad, bad])
+    r = run(be, LEFTOVER_PROMPT="v2")
+    assert len(be.prompts) == 2
+    assert r.items[1]["fraction_left"] == 1.0 and not r.items[1]["estimated"]
+    assert r.needs_confirmation
+    assert any("incomplete after a retry" in w for w in r.warnings)
+    assert any("no estimate for 'vepřová pečeně selská N'; assumed untouched" in w for w in r.warnings)
+
+
+def test_v2_with_old_backend_and_doubled_item():
+    doubled = v1_reply([0.0, 1.0, 0.25, 0.0])
+    doubled["items"].append({"index": 3, "fraction_left": 0.9, "confidence": "low", "note": "again"})
+    be = OldBackend([doubled, v1_reply([0.0, 1.0, 0.25, 0.0], overall=0.3)])
+    r = run(be, LEFTOVER_PROMPT="v2")
+    assert len(be.prompts) == 2 and [i["fraction_left"] for i in r.items] == [0.0, 1.0, 0.25, 0.0]
+
+
+def test_v2_items_reports_every_problem():
+    items, problems = leftovers._v2_items({"items": {"item_1": {"fraction_left": 0.5}, "item_9": {}, "x": {}}}, 3)
+    assert [i["index"] for i in items] == [1]
+    assert problems == ["unexpected item 9", "unexpected item {}", "missing items 2, 3"]
+
+
+# ---------------------------------------------------------------- v2 prompt: context vs fallback
+def test_v2_prompt_has_context_rules_and_no_nutrients():
+    be = NewBackend([v2_reply([0.0, 1.0, 0.25, 0.0])])
+    run(be, LEFTOVER_PROMPT="v2")
+    p = be.prompts[0]
+    assert "1. chicken broth with egg barley (Czech: polévka drůbeží s drobením N + D) - soup, liquid, bowl;" in p
+    assert "Items 2, 3 are usually served together on one plate." in p
+    assert "liquid in a bowl/cup" in p and "kind:" not in p
+    assert "energy" not in p and "kJ" not in p and "protein" not in p
+    assert "item_1 ... item_4" in p and p.index("- before:") < p.index("- fraction_left:")
+
+
+def test_v2_item_outside_the_table_keeps_adams_line_and_rule():
+    recipes = [RECIPES[0], Recipe("Ob", "*neznámý knedlík", 100, 1, 1, 1)]
+    be = NewBackend([v2_reply([0.5, 0.5])])
+    run(be, recipes, LEFTOVER_PROMPT="v2")
+    p = be.prompts[0]
+    assert "1. chicken broth with egg barley" in p
+    assert "2. neznámý knedlík  [kind: loose; normal portion 120 g]" in p
+    assert leftovers.KIND_RULES["loose"] in p and leftovers.KIND_RULES["soup"] not in p
+
+
+@pytest.mark.parametrize("break_it", ["no_csv", "no_module"])
+def test_v2_without_context_falls_back_to_adams_lines(monkeypatch, break_it):
+    if break_it == "no_csv":
+        menu = importlib.import_module("app.vision.menu")
+        monkeypatch.setattr(menu, "CONTEXT_CSV", menu.CONTEXT_CSV.with_name("does_not_exist.csv"))
+        menu._context_rows.cache_clear()
+        monkeypatch.setattr(menu, "_context_rows", menu._context_rows)
+    else:
+        real = importlib.import_module
+
+        def no_vision(name, *a, **kw):
+            if name.startswith("app.vision"):
+                raise ModuleNotFoundError(name)
+            return real(name, *a, **kw)
+
+        monkeypatch.setattr(importlib, "import_module", no_vision)
+    be = NewBackend([v2_reply([0.0, 1.0, 0.25, 0.0])])
+    r = run(be, LEFTOVER_PROMPT="v2")
+    p = be.prompts[0]
+    assert "1. polévka drůbeží s drobením N + D  [kind: soup; normal portion 200 ml]" in p
+    assert leftovers.KIND_RULES["soup"] in p and "item_1 ... item_4" in p
+    assert [i["fraction_left"] for i in r.items] == [0.0, 1.0, 0.25, 0.0]
+    if break_it == "no_csv":
+        importlib.import_module("app.vision.menu")._context_rows.cache_clear()
+
+
+def test_saturday_d3_v2_prompt_snapshot():
+    p = leftovers.build_prompt_v2(SATURDAY_D3, leftovers._meal_context(SATURDAY_D3))
+    assert "1. creamy celery soup (Czech: polévka celerová krémová N + D) - soup, liquid, bowl; normal portion " \
+           "~200 g (kitchen norm, likely 160-240 g)" in p
+    assert "2. risotto with pork, vegetables and cheese" in p and "likely 292-542 g" in p
+    assert "only the surface level in the bowl counts" in p and "dressing or brine" in p and "ONE item" in p
+    assert "served together" not in p  # only the risotto is on a plate
+
+
+# ---------------------------------------------------------------- LEFTOVER_HINTS=check
+def test_check_keeps_numbers_out_and_flags_disagreement(monkeypatch):
+    fake_hints(monkeypatch)
+    be = OldBackend([v1_reply([0.0, 1.0, 0.25, 0.9])])  # kapusta: model 0.9 vs local 1.0 ok; soup 0.0 vs 0.4 off
+    r = run(be, LEFTOVER_PREPROCESS="vision", LEFTOVER_HINTS="check")
+    assert be.prompts[0] == leftovers.build_prompt(RECIPES)  # the local numbers do not anchor the model
+    assert "model and local measurement disagree on 'polévka drůbeží s drobením N + D': model 0.00, local 0.40" \
+        in r.warnings
+    assert r.items[0]["confidence"] == "low" and r.items[3]["confidence"] == "high"
+    assert r.needs_confirmation and r.preprocess == HINTS
+
+
+def test_check_agreement_and_prompt_mode(monkeypatch):
+    fake_hints(monkeypatch)
+    r = run(OldBackend([v1_reply([0.3, 1.0, 0.1, 1.0], overall=0.6)]), LEFTOVER_PREPROCESS="vision",
+            LEFTOVER_HINTS="check")
+    assert not r.needs_confirmation and r.warnings == []
+    be = OldBackend([v1_reply([0.0, 1.0, 0.25, 0.9])])
+    r = run(be, LEFTOVER_PREPROCESS="vision")  # default: numbers go into the prompt, no comparison
+    assert "about 40 % left" in be.prompts[0] and not any("local measurement" in w for w in r.warnings)
+
+
+# ---------------------------------------------------------------- LEFTOVER_CROPS=1
+CROPS = [{"items": [2, 3], "before": jpeg(), "after": jpeg()}]
+
+
+def test_crops_on_go_to_the_backend(monkeypatch):
+    hints_mod = importlib.import_module("app.vision.hints")
+    monkeypatch.setattr(hints_mod, "container_crops", lambda b, a, r: CROPS)
+    be = NewBackend([v1_reply([0.0, 1.0, 0.25, 0.0])])
+    r = run(be, LEFTOVER_CROPS="1")
+    assert be.kwargs[0]["crops"] == CROPS and be.prompts[0].endswith(leftovers.CROPS_NOTE)
+    assert r.warnings == []
+    old = OldBackend([v1_reply([0.0, 1.0, 0.25, 0.0])])
+    run(old, LEFTOVER_CROPS="1")  # a 3-argument backend still works, it just gets no close-ups
+    assert len(old.prompts) == 1
+
+
+def test_crops_unavailable_or_off(monkeypatch):
+    hints_mod = importlib.import_module("app.vision.hints")
+    calls = []
+    monkeypatch.setattr(hints_mod, "container_crops", lambda b, a, r: calls.append(1))
+    be = NewBackend([v1_reply([0.0, 1.0, 0.25, 0.0])])
+    r = run(be, LEFTOVER_CROPS="1")
+    assert calls == [1] and be.kwargs[0]["crops"] is None and "container close-ups unavailable" in r.warnings
+    assert be.prompts[0] == leftovers.build_prompt(RECIPES)
+    run(NewBackend([v1_reply([0.0, 1.0, 0.25, 0.0])]))
+    assert calls == [1]  # off: never computed
+
+
+def test_container_crops_never_raises_and_crop_size():
+    hints_mod = importlib.import_module("app.vision.hints")
+    assert hints_mod.container_crops(b"not a jpeg", b"x", RECIPES) is None
+    assert hints_mod.container_crops(jpeg(), jpeg(), []) is None
+    import numpy as np
+
+    img = np.zeros((1200, 1600, 3), dtype=np.uint8)
+    out = Image.open(io.BytesIO(hints_mod._crop_jpeg(img, (100, 100, 1500, 700))))
+    assert max(out.size) <= hints_mod.CROP_MAX_EDGE
+
+
+# ---------------------------------------------------------------- LlmBackend.ask (LangChain mocked)
+class FakeRunnable:
+    def __init__(self, out):
+        self.out = out
+
+
+class FakeBase:
+    def __init__(self, out):
+        self.out, self.bound = out, []
+
+    def with_structured_output(self, schema, include_raw=False):
+        self.bound.append((schema, include_raw))
+        return FakeRunnable(self.out)
+
+
+@pytest.fixture
+def llm_backend(monkeypatch):
+    llm = importlib.import_module("app.llm")
+    sent = []
+
+    def invoke(runnable, messages):
+        sent.append(messages)
+        return runnable.out
+
+    monkeypatch.setattr(llm, "invoke_with_retry", invoke)
+
+    def make(out):
+        be = object.__new__(leftovers.LlmBackend)
+        be.name, be._base = "fake", FakeBase(out)
+        be._llm = FakeRunnable(leftovers.LeftoverReply(same_tray=True, overall_fraction_left=0.5, items=[],
+                                                       extra_food_seen=""))
+        return be, sent
+
+    return make
+
+
+def test_llm_backend_binds_schema_per_call_and_parses(llm_backend):
+    model = leftovers.reply_model_v2(1)
+    parsed = model.model_validate(v2_reply([0.4]))
+    be, sent = llm_backend({"raw": None, "parsed": parsed, "parsing_error": None})
+    out = be.ask("p", jpeg(), jpeg(), schema=model, crops=CROPS)
+    assert out["items"]["item_1"]["after"] == "left 1" and be._base.bound == [(model, True)]
+    texts = [c["text"] for c in sent[0][0]["content"] if c["type"] == "text"]
+    assert texts == ["BEFORE (as served):", "AFTER (after the meal):", "Close-up of items 2, 3, BEFORE:",
+                     "Close-up of items 2, 3, AFTER:", "p"]
+    assert be.ask("p", jpeg(), jpeg())["same_tray"] is True  # no schema: the v1 path, unchanged
+
+
+def test_llm_backend_returns_raw_json_when_schema_fails(llm_backend):
+    raw = SimpleNamespace(content=[{"type": "text", "text": json.dumps(v2_reply([1.4]))}])
+    be, _ = llm_backend({"raw": raw, "parsed": None, "parsing_error": ValueError("fraction_left > 1")})
+    out = be.ask("p", jpeg(), jpeg(), schema=leftovers.reply_model_v2(1))
+    assert out["items"]["item_1"]["fraction_left"] == 1.4  # handed to _v2_items, which rejects it
+    be, _ = llm_backend({"raw": SimpleNamespace(content="not json"), "parsed": None, "parsing_error": "x"})
+    assert be.ask("p", jpeg(), jpeg(), schema=leftovers.reply_model_v2(1)) == {}

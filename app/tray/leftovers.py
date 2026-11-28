@@ -5,20 +5,30 @@
 
 A hosted vision LLM (LEFTOVER_MODEL, Gemini by default) compares the two photos item by item.
 It never sees nutrient values and does no arithmetic; app/tray/intake.py does that.
+
+Switches (unset = the behaviour before they existed, prompt and result alike):
+    LEFTOVER_PROMPT=v2      kitchen meal context per item + observations before numbers, per-tray schema;
+                            overall estimate checked against the portion-weighted item mean
+    LEFTOVER_HINTS=check    with LEFTOVER_PREPROCESS=vision: local numbers not in the prompt, compared after
+    LEFTOVER_CROPS=1        close-ups of the containers the local pipeline paired, after the two photos
 """
 
 from __future__ import annotations
 
 import base64
 import importlib
+import inspect
+import json
 import os
+import re
 import statistics
 import time
+from collections import Counter
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
 from PIL import Image
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from app.tray import intake
 from app.tray.items import BREAD, COUNTABLE, LOOSE, SOUP, display_name, item_kind, planned_portion, planned_portion_amount
@@ -26,6 +36,9 @@ from app.tray.tag_reader import jpeg_bytes, load_image, resize_long
 
 # Samples disagreeing by more than this on an item -> ask the nurse.
 MAX_SPREAD = 0.25
+# v2: overall estimate vs the portion-weighted item mean; LEFTOVER_HINTS=check: model vs local measurement.
+# A gap above this -> ask the nurse.
+MAX_GAP = 0.30
 
 
 class ItemEstimate(BaseModel):
@@ -42,6 +55,33 @@ class LeftoverReply(BaseModel):
                                                      "eyeball it: 0.0 (all eaten) to 1.0 (untouched)")
     items: list[ItemEstimate]
     extra_food_seen: str = Field(description="Food in the photos that is not in the list, or empty string")
+
+
+class ItemObservation(BaseModel):
+    """LEFTOVER_PROMPT=v2: what the model saw before it gives the number (fields are generated in order)."""
+
+    model_config = ConfigDict(extra="forbid")
+    before: str = Field(description="What and how much of this item is in BEFORE, a few words")
+    after: str = Field(description="What is left of it in AFTER, a few words")
+    fraction_left: float = Field(ge=0, le=1, description="Share of the served amount still on the tray in AFTER, "
+                                                         "0.0 (all eaten) to 1.0 (untouched), steps of 0.05")
+    confidence: Literal["high", "medium", "low"]
+
+
+def reply_model_v2(n: int) -> type[BaseModel]:
+    """Answer schema for a tray of n items: items is an object with required keys item_1 ... item_n, so a
+    schema-following model cannot skip or repeat one. Observations come before the overall number."""
+    strict = ConfigDict(extra="forbid")
+    keys = {f"item_{i}": (ItemObservation, ...) for i in range(1, n + 1)}
+    items = create_model("TrayItems", __config__=strict, **keys)
+    return create_model(
+        "LeftoverReplyV2", __config__=strict,
+        same_tray=(bool, LeftoverReply.model_fields["same_tray"]),
+        items=(items, ...),
+        overall_fraction_left=(float, Field(ge=0, le=1, description=LeftoverReply.model_fields[
+            "overall_fraction_left"].description)),
+        extra_food_seen=(str, LeftoverReply.model_fields["extra_food_seen"]),
+    )
 
 
 KIND_RULES = {
@@ -91,6 +131,80 @@ General rules:
 
 
 @dataclass
+class MealContext:
+    """The kitchen's meal context for the tray's items (app.vision.menu, data/fnusa/kontext_jidel.csv)."""
+
+    lines: list[str | None]  # per item; None = not in the kitchen table -> today's kind line
+    rules: list[str]  # what counts as left, for the forms present
+    shared_plate: list[int]  # item numbers usually served together on one plate
+
+
+def _meal_context(recipes: list) -> MealContext | None:
+    """Pure csv lookup (no torch); the api image may lack app.vision or the table -> None, never raises."""
+    try:
+        menu = importlib.import_module("app.vision.menu")
+        comps = menu.components_for_recipes(recipes)
+        if not any(comps):
+            return None
+        return MealContext([menu.component_line_en(c, energy=False) if c else None for c in comps],
+                           menu.rules_en(comps), [i for i, c in enumerate(comps, 1) if c and c.nadoba == "plate"])
+    except Exception:
+        return None
+
+
+def build_prompt_v2(recipes: list, context: MealContext | None = None) -> str:
+    """LEFTOVER_PROMPT=v2: per item the kitchen context line (form, container, planned grams) and its rules
+    where the table knows the item, today's kind line and rule where not; observations before numbers.
+    Like v1 the model sees no nutrients."""
+    lines, kinds = [], []
+    for i, r in enumerate(recipes, 1):
+        name = r["name"] if isinstance(r, dict) else r.name
+        line = context.lines[i - 1] if context else None
+        if line is None:
+            kinds.append(item_kind(name))
+            portion = planned_portion(name)
+            line = (f"{display_name(name)}  [kind: {kinds[-1]}" + (f"; normal portion {portion}" if portion else "")
+                    + "]")
+        lines.append(f"{i}. {line}")
+    rules = "\n".join(f"- {rule}" for rule in [KIND_RULES[k] for k in dict.fromkeys(kinds)]
+                      + (context.rules if context else []))
+    plate = context.shared_plate if context else []
+    together = (f"Items {', '.join(map(str, plate))} are usually served together on one plate.\n"
+                if len(plate) > 1 else "")
+    return f"""You help a hospital nutrition team measure how much a patient ate.
+
+Image 1 is the patient's tray as served (BEFORE). Image 2 is the same tray after the meal (AFTER).
+The kitchen menu says the tray holds these items:
+{chr(10).join(lines)}
+{together}
+Answer every item under its key item_<number> (item_1 ... item_{len(recipes)}), filling the fields in this order:
+- before: what and how much of the item you see in BEFORE, a few words;
+- after: what is left of it in AFTER, a few words;
+- fraction_left: the share of the served amount still on the tray in AFTER (1.0 = untouched, 0.5 = half left,
+  0.0 = completely eaten);
+- confidence.
+
+What counts as left:
+{rules}
+
+General rules:
+- The AFTER photo may be taken from a slightly different angle or distance; compare amounts, not pixels.
+- Items may have been moved between compartments or plates; follow the food, not the position.
+- Packaging, peels, cores, bones, napkins and cutlery are not food.
+- If the menu item is not visible in BEFORE (the kitchen sometimes swaps an item), judge the food that takes its
+  place, set confidence "low" and say so in after.
+- same_tray is false only if the photos clearly show different meals.
+- overall_fraction_left: your single quick estimate for the whole tray, independent of the item list.
+- Use steps of 0.05; do not round everything to quarters.
+"""
+
+
+CROPS_NOTE = """- The images after the first two are close-ups of single containers, BEFORE then AFTER, labelled
+  with the numbers of the items inside; use them for detail, the whole tray is in images 1 and 2.
+"""
+
+
+@dataclass
 class LeftoverResult:
     items: list[dict]
     overall_fraction_left: float | None
@@ -121,20 +235,30 @@ class LlmBackend:
         from app.llm import vision_model
 
         self.name = model or config.LEFTOVER_MODEL
-        self._llm = vision_model(self.name, timeout=config.LEFTOVER_TIMEOUT, max_retries=1).with_structured_output(
-            LeftoverReply)
+        self._base = vision_model(self.name, timeout=config.LEFTOVER_TIMEOUT, max_retries=1)
+        self._llm = self._base.with_structured_output(LeftoverReply)
 
-    def ask(self, prompt: str, before: bytes, after: bytes) -> dict:
+    def ask(self, prompt: str, before: bytes, after: bytes, schema: type[BaseModel] | None = None,
+            crops: list[dict] | None = None) -> dict:
+        """schema: per-tray answer model (v2), bound for this call; an answer that fails it comes back as
+        its raw JSON (or {}) for the caller's validation. crops: container close-ups after the photos."""
         from app.llm import invoke_with_retry
 
         def image(data: bytes) -> dict:
             return {"type": "image", "base64": base64.b64encode(data).decode(), "mime_type": "image/jpeg"}
 
-        message = {"role": "user", "content": [
-            {"type": "text", "text": "BEFORE (as served):"}, image(before),
-            {"type": "text", "text": "AFTER (after the meal):"}, image(after),
-            {"type": "text", "text": prompt},
-        ]}
+        content = [{"type": "text", "text": "BEFORE (as served):"}, image(before),
+                   {"type": "text", "text": "AFTER (after the meal):"}, image(after)]
+        for crop in crops or []:
+            items = ", ".join(map(str, crop["items"]))
+            content += [{"type": "text", "text": f"Close-up of items {items}, BEFORE:"}, image(crop["before"]),
+                        {"type": "text", "text": f"Close-up of items {items}, AFTER:"}, image(crop["after"])]
+        message = {"role": "user", "content": [*content, {"type": "text", "text": prompt}]}
+        if schema is not None:
+            # include_raw: a reply that fails the schema (Gemini does not guarantee it) lands in parsing_error
+            out = invoke_with_retry(self._base.with_structured_output(schema, include_raw=True), [message]) or {}
+            parsed = out.get("parsed")
+            return parsed.model_dump() if isinstance(parsed, BaseModel) else _raw_json(out.get("raw"))
         reply = invoke_with_retry(self._llm, [message])
         if reply is None:
             raise RuntimeError("leftover model returned no parseable answer")
@@ -182,6 +306,101 @@ def _preprocess(before: bytes, after: bytes, recipes: list) -> tuple[list[dict] 
         return None, ""
 
 
+def _crops(before: bytes, after: bytes, recipes: list) -> list[dict] | None:
+    """LEFTOVER_CROPS=1: close-ups of the containers the local pipeline paired (app.vision.hints); else None."""
+    try:
+        return importlib.import_module("app.vision.hints").container_crops(before, after, recipes)
+    except Exception:
+        return None
+
+
+def _setting(name: str, default: str, allowed: tuple[str, ...]) -> str:
+    value = os.getenv(name, "").strip().lower()
+    return value if value in allowed else default
+
+
+def _ask(backend, prompt: str, before: bytes, after: bytes, **extra) -> dict:
+    """backend.ask with the optional schema/crops only when set and accepted, so backends with the
+    3-argument ask(prompt, before, after) keep working (they get neither)."""
+    extra = {k: v for k, v in extra.items() if v is not None}
+    params = inspect.signature(backend.ask).parameters if extra else {}
+    if not any(p.kind is p.VAR_KEYWORD for p in params.values()):
+        extra = {k: v for k, v in extra.items() if k in params}
+    return backend.ask(prompt, before, after, **extra)
+
+
+def _raw_json(message) -> dict:
+    """JSON object in a raw chat message (an answer that failed the schema), or {}."""
+    content = getattr(message, "content", "")
+    if isinstance(content, list):
+        content = "".join(p.get("text", "") if isinstance(p, dict) else str(p) for p in content)
+    try:
+        data = json.loads(content)
+    except (TypeError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _v2_items(reply: dict, n: int) -> tuple[list[dict], list[str]]:
+    """Items of a v2 reply as combine() rows (index, fraction_left, confidence, note = after) plus the
+    problems: a missing, doubled, unknown or out-of-range item. Accepts the item_<i> object and, from
+    backends without the schema, the v1 list."""
+    raw = reply.get("items")
+    if isinstance(raw, dict):
+        entries = [(int(m.group(1)) if (m := re.fullmatch(r"item_(\d+)", str(k))) else -1, v) for k, v in raw.items()]
+    else:
+        entries = [(int(v["index"]) if isinstance(v, dict) and str(v.get("index", "")).isdigit() else -1, v)
+                   for v in (raw if isinstance(raw, list) else [])]
+    count = Counter(i for i, _ in entries)
+    items, problems = [], []
+    for i, v in entries:
+        if not 1 <= i <= n or not isinstance(v, dict):
+            problems.append(f"unexpected item {i if i > 0 else v!r}")
+        elif count[i] > 1:
+            problems.append(f"item {i} given {count[i]} times")
+        elif (isinstance(v.get("fraction_left"), bool) or not isinstance(v.get("fraction_left"), (int, float))
+              or not 0 <= v["fraction_left"] <= 1):
+            problems.append(f"item {i}: fraction_left {v.get('fraction_left')!r} outside 0..1")
+        else:
+            items.append({"index": i, "fraction_left": float(v["fraction_left"]),
+                          "confidence": v.get("confidence", "low"), "note": v.get("after", v.get("note", "")),
+                          "before": v.get("before", "")})
+    missing = [i for i in range(1, n + 1) if i not in count]
+    if missing:
+        problems.append("missing items " + ", ".join(map(str, missing)))
+    return items, list(dict.fromkeys(problems))
+
+
+def _ask_v2(backend, prompt: str, before: bytes, after: bytes, n: int, crops, warnings: list[str]) -> dict:
+    """v2: ask with the tray's schema; a missing, doubled or out-of-range item -> ask once more. Still not
+    complete: the valid items stay and the rest fall to combine()'s 'assumed untouched' + needs_confirmation;
+    no valid item at all -> RuntimeError, as v1 when the model gives no parseable answer."""
+    schema = reply_model_v2(n)
+    for _ in range(2):
+        reply = _ask(backend, prompt, before, after, schema=schema, crops=crops)
+        items, problems = _v2_items(reply, n)
+        if not problems:
+            break
+    else:
+        if not items:
+            raise RuntimeError("leftover model returned no parseable answer")
+        warnings.append("model answer incomplete after a retry: " + "; ".join(problems))
+    return {**reply, "items": items}
+
+
+def _check_hints(rows: list[dict], hints: list[dict]) -> list[str]:
+    """LEFTOVER_HINTS=check: the local measurement stayed out of the prompt; where it and the model differ by
+    more than MAX_GAP the item becomes low confidence (-> needs_confirmation). Hints follow the recipe order."""
+    warnings = []
+    for row, hint in zip(rows, hints):
+        local = hint.get("fraction_left")
+        if local is not None and row["estimated"] and abs(row["fraction_left"] - local) > MAX_GAP:
+            row["confidence"] = "low"
+            warnings.append(f"model and local measurement disagree on '{display_name(row['name'])}': "
+                            f"model {row['fraction_left']:.2f}, local {local:.2f}")
+    return warnings
+
+
 def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: int | None = None,
                        max_edge: int | None = None) -> LeftoverResult:
     from app import config
@@ -192,18 +411,33 @@ def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: i
     samples = max(1, samples or config.LEFTOVER_SAMPLES)
     edge = max_edge or config.LEFTOVER_MAX_EDGE
     b, a = _prepare(before, edge), _prepare(after, edge)
-    prompt = build_prompt(recipes)
+    v2 = _setting("LEFTOVER_PROMPT", "v1", ("v1", "v2")) == "v2"
+    prompt = build_prompt_v2(recipes, _meal_context(recipes)) if v2 else build_prompt(recipes)
     hints = None
     preprocess = os.getenv("LEFTOVER_PREPROCESS", "").strip().lower() == "vision"
+    check = _setting("LEFTOVER_HINTS", "prompt", ("prompt", "check")) == "check"
     if preprocess:
         hints, block = _preprocess(b, a, recipes)
-        prompt += block
+        prompt += "" if check else block
+    want_crops = os.getenv("LEFTOVER_CROPS", "").strip() == "1"
+    crops = _crops(b, a, recipes) if want_crops else None
+    if crops:
+        prompt += CROPS_NOTE
 
     t0 = time.time()
-    replies = [backend.ask(prompt, b, a) for _ in range(samples)]
+    retried: list[str] = []
+    if v2:
+        replies = [_ask_v2(backend, prompt, b, a, len(recipes), crops, retried) for _ in range(samples)]
+    else:
+        replies = [_ask(backend, prompt, b, a, crops=crops) for _ in range(samples)]
     rows, warnings = combine(recipes, replies)
+    warnings[:0] = list(dict.fromkeys(retried))
     if preprocess and hints is None:
         warnings.append("local vision preprocessing unavailable")
+    if check and hints:
+        warnings += _check_hints(rows, hints)
+    if want_crops and not crops:
+        warnings.append("container close-ups unavailable")
 
     same_tray = sum(bool(r.get("same_tray", True)) for r in replies) * 2 > len(replies) - 1  # majority (ties: same)
     overall = [intake.clamp_fraction(r["overall_fraction_left"]) for r in replies
@@ -218,6 +452,14 @@ def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: i
     unsteady = [display_name(r["name"]) for r in rows if r["spread"] > MAX_SPREAD]
     if unsteady:
         warnings.append("estimates disagree between samples: " + ", ".join(unsteady))
+    inconsistent = False
+    weights = [(r.get("portion") or {}).get("amount") for r in rows]
+    if v2 and overall and all(weights):  # an item without a known portion: no fair weighting, skip
+        item_mean = sum(w * r["fraction_left"] for w, r in zip(weights, rows)) / sum(weights)
+        inconsistent = abs(statistics.median(overall) - item_mean) > MAX_GAP
+        if inconsistent:
+            warnings.append(f"overall estimate {statistics.median(overall):.2f} disagrees with the portion-weighted "
+                            f"item mean {item_mean:.2f}")
 
     totals = intake.eaten(recipes, [r["fraction_left"] for r in rows])
     for row, eaten_row in zip(rows, totals["items"]):
@@ -228,7 +470,8 @@ def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: i
         same_tray=same_tray,
         extra_food_seen=extra,
         intake={k: v for k, v in totals.items() if k != "items"},
-        needs_confirmation=bool(not same_tray or low or unsteady or any(not r["estimated"] for r in rows)),
+        needs_confirmation=bool(not same_tray or low or unsteady or inconsistent
+                                or any(not r["estimated"] for r in rows)),
         warnings=warnings,
         model=getattr(backend, "name", type(backend).__name__),
         samples=samples,

@@ -39,8 +39,12 @@ class ComponentResult:
     area_before: float = 0.0
     area_after: float = 0.0
     # "neurceno" = not measured (remaining is null, the nurse fills it in),
-    # "nizka" = measured but doubtful (container moved, photos not aligned, tiny portion), "ok"
+    # "nizka" = measured but doubtful or its ~80 % interval is wide, "ok" = narrow interval
     confidence: str = "ok"
+    # ~80 % interval of `remaining` from calibrated residuals (amount.finalize); None = not calibrated
+    remaining_lo: float | None = None
+    remaining_hi: float | None = None
+    forma: str = ""  # tekute | hromada | kusy | celek | balene (status/odhad.md)
 
 
 @dataclass
@@ -51,6 +55,12 @@ class Analysis:
     energy_kj_served: float
     protein_g_served: float
     warnings: list[str] = field(default_factory=list)
+    # eaten energy / protein with every measured component at its interval end (wider than an 80 %
+    # interval of the sum); components without an interval count with their point value
+    energy_kj_eaten_lo: float | None = None
+    energy_kj_eaten_hi: float | None = None
+    protein_g_eaten_lo: float | None = None
+    protein_g_eaten_hi: float | None = None
 
     def to_dict(self) -> dict[str, object]:
         return asdict(self)
@@ -211,6 +221,9 @@ ESTIMATOR = os.environ.get("VISION_ESTIMATOR", "pipeline")  # pipeline | food_r1
 # hint) or "position" (tray homography / relative position, the earlier method)
 PAIRING = os.environ.get("VISION_PAIRING", "content")
 MIN_FOOD_PATCHES = 3  # fewer food patches in a crop = the container counts as empty for pairing
+# Evaluation hook: when a list, every measured component appends (recipe, PairObs, doubtful), so
+# stage 4 variants can be scored offline on the pipeline's own masks (training/eval_flic_e2e.py).
+OBS_SINK: list[tuple[str, amount.PairObs, bool]] | None = None
 
 _Grid = tuple[_Crop, tuple[NDArray[np.float32], NDArray[np.bool_], NDArray[np.bool_]]]
 
@@ -318,14 +331,143 @@ def _apply_food_r1(
         warnings.append(f"Food-R1 nedostupný ({type(e).__name__}), použit odhad pipeline.")
         return
     for j, c in enumerate(comps):
-        r = est.get(c.recipe)
-        if r is None:
+        raw = est.get(c.recipe)
+        if raw is None:
             continue
+        # the same form layer as for the local estimator (no geometry: VLM answers are not areas)
+        fin = amount.finalize(raw, _forma(c), "food_r1", None, c.recipe)
+        r = fin.remaining
         results[j] = ComponentResult(
-            c.recipe, c.form, results[j].container if j in results else None, r, 1 - r, "food_r1",
-            (1 - r) * c.energy_kj, (1 - r) * c.protein_g,
+            c.recipe, c.form, results[j].container if j in results else None, r, None if r is None else 1 - r,
+            fin.method,
+            None if r is None else (1 - r) * c.energy_kj, None if r is None else (1 - r) * c.protein_g,
             results[j].area_before if j in results else 0.0, results[j].area_after if j in results else 0.0,
+            confidence=fin.confidence, remaining_lo=fin.lo, remaining_hi=fin.hi, forma=_forma(c),
         )
+
+
+# Soup level: "color" = surface by its colour (amount.liquid_surface), "food" = the food-head mask
+# (earlier; on synthetic FNUSA bowls it covered random patches and read ~100 % at half level).
+SOUP_SURFACE = os.environ.get("VISION_SOUP_SURFACE", "color")
+
+
+def _soup_surface_obs(obs: amount.PairObs, crb: _Crop, cra: _Crop, mb: NDArray[np.bool_], ma: NDArray[np.bool_]) -> amount.PairObs:
+    model = amount.liquid_model(crb.img, mb)
+    if model is None:
+        return obs
+    sb = amount.liquid_surface(crb.img, crb.mask, model)
+    sa = amount.liquid_surface(cra.img, cra.mask, model)
+    ab, aa = float(sb.sum()) / crb.norm, float(sa.sum()) / cra.norm
+    if ab <= 0 or ab < obs.area_before:  # the colour blob must cover at least the food head's patches
+        return obs
+    if aa < 0.02 * ab:  # nothing of the surface colour left: empty bowl
+        aa = 0.0
+    return amount.PairObs(**{**obs.__dict__, "area_before": ab, "area_after": aa})
+
+
+def _forma(c: Component) -> str:
+    """forma: carried by the component (menu.MealComponent), else the kitchen context table
+    (menu.components_for_recipes, by name + nearest kJ), else the name/form fallback rule."""
+    own = getattr(c, "forma", None)
+    if own:
+        return amount.forma_of(c.recipe, c.form, own)
+    return amount.forma_of(c.recipe, c.form, _table_forma(c.recipe, float(c.energy_kj or 0.0)))
+
+
+_FORMA_CACHE: dict[tuple[str, float], str | None] = {}
+
+
+def _table_forma(recipe: str, kj: float) -> str | None:
+    key = (recipe, round(kj, 1))
+    if key not in _FORMA_CACHE:
+        try:
+            from app.vision.menu import components_for_recipes
+
+            hit = components_for_recipes([{"name": recipe, "energy_kj": kj} if kj else recipe])[0]
+            _FORMA_CACHE[key] = hit.forma if hit is not None else None
+        except Exception:  # no context table / older menu.py: the fallback rule decides
+            _FORMA_CACHE[key] = None
+    return _FORMA_CACHE[key]
+
+
+def finalize_estimates(estimates: list[object], components: list[object] | None = None) -> list[object]:
+    """The form layer for ANY estimator's output (Gemini, a local LLM, a nurse): each
+    intake.LeftoverEstimate (or dict in its shape) goes through amount.finalize with the component's
+    forma (from `components` = menu.MealComponent / Component matched by name, else the context table,
+    else the name rule) and that source's calibrated interval. No geometry: packaged snaps to
+    eaten / untouched / unknown, area->mass is not applied (a VLM answers in mass share)."""
+    from app.vision.intake import LeftoverEstimate
+
+    by_name: dict[str, object] = {}
+    for c in components or []:
+        by_name[str(getattr(c, "receptura", None) or getattr(c, "recipe", ""))] = c
+    out: list[object] = []
+    for e in estimates:
+        est = e if isinstance(e, LeftoverEstimate) else LeftoverEstimate.from_dict(e)  # type: ignore[arg-type]
+        comp = by_name.get(est.recipe)
+        forma = getattr(comp, "forma", None) or _table_forma(est.recipe, float(getattr(comp, "kj", 0) or getattr(comp, "energy_kj", 0) or 0))
+        forma = amount.forma_of(est.recipe, "", forma)
+        fin = amount.finalize(est.fraction_left, forma, est.source or "*", None, est.recipe)
+        if fin.remaining is None:
+            out.append(LeftoverEstimate(est.recipe, None, None, None, "unknown", est.source, f"{fin.method}; {est.note}"))
+            continue
+        lo = est.lo if fin.lo is None else fin.lo  # calibrated interval wins over the estimator's own
+        hi = est.hi if fin.hi is None else fin.hi
+        conf = est.confidence if fin.lo is None else (
+            "high" if fin.hi - fin.lo <= 0.10 else ("medium" if fin.hi - fin.lo <= amount.OK_WIDTH else "low"))
+        if forma == "balene":
+            conf = "low"  # rule thresholds unverified
+        out.append(LeftoverEstimate(est.recipe, fin.remaining, lo, hi, conf, est.source, f"forma {forma}; {est.note}"))
+    return out
+
+
+def to_estimates(res: Analysis, source: str = "vision") -> list[object]:
+    """The shared estimator schema (app.vision.intake.LeftoverEstimate) with the calibrated interval.
+    confidence: unknown = not measured; else by interval width (<= 10 pp high, <= OK_WIDTH medium, low)."""
+    from app.vision.intake import LeftoverEstimate
+
+    out: list[object] = []
+    for c in res.components:
+        if c.remaining is None:
+            out.append(LeftoverEstimate(c.recipe, None, None, None, "unknown", source, c.method))
+            continue
+        if c.remaining_lo is None or c.remaining_hi is None:
+            conf = "low"
+        else:
+            w = c.remaining_hi - c.remaining_lo
+            conf = "high" if w <= 0.10 else ("medium" if w <= amount.OK_WIDTH else "low")
+        out.append(LeftoverEstimate(c.recipe, round(c.remaining, 3),
+                                    None if c.remaining_lo is None else round(c.remaining_lo, 3),
+                                    None if c.remaining_hi is None else round(c.remaining_hi, 3),
+                                    conf, source, f"{c.method}; forma {c.forma}"))
+    return out
+
+
+def _measured(c: Component, kind: str, obs: amount.PairObs, doubtful: bool) -> ComponentResult:
+    """Raw share from the local estimator, then the shared form layer (amount.finalize)."""
+    forma = _forma(c)
+    if forma == "tekute":
+        raw, method = amount.soup_remaining(obs)
+    elif forma == "balene":
+        raw, method = None, "rule"
+    elif forma == "celek":
+        raw, method = (0.0, "empty") if obs.area_after <= 0 else (min(amount.area_ratio(obs), 1.0), "area_ratio")
+    else:
+        if obs.form not in ("sypke", "kase", "platek"):
+            # the regressor saw only FLIC's pasta / veg / protein dish; pieces -> the protein dish
+            obs = amount.PairObs(**{**obs.__dict__, "form": "platek" if forma == "kusy" else "kase"})
+        raw, method = amount.remaining(obs)
+    # `doubtful` (moved container, no homography) is NOT used for the confidence any more: on the FLIC
+    # test the "ok" components had MAE 18.2 % vs 6.1 % for "nizka". The calibrated interval decides.
+    src = amount.pipeline_source()
+    est = amount.finalize(raw, forma, src, obs, c.recipe, raw_is_area=method == "area_ratio")
+    method = method + est.method[len(src):] if est.method.startswith(src) else est.method
+    r, conf = est.remaining, est.confidence
+    return ComponentResult(
+        c.recipe, c.form, kind, r, None if r is None else 1 - r, method,
+        None if r is None else (1 - r) * c.energy_kj, None if r is None else (1 - r) * c.protein_g,
+        obs.area_before, obs.area_after, confidence=conf, remaining_lo=est.lo, remaining_hi=est.hi, forma=forma,
+    )
 
 
 COLORS = np.array([(230, 25, 75), (60, 180, 75), (255, 225, 25), (0, 130, 200), (245, 130, 48), (145, 30, 180)], np.uint8)
@@ -386,8 +528,10 @@ def analyze(before: Img, after: Img, comps: list[Component], debug: list[Img] | 
                 c = comps[j]
                 ab = float((pix_b == k).sum()) / crb.norm
                 if gone and ab > 0:
+                    est = amount.finalize(0.0, _forma(c), amount.pipeline_source(), None, c.recipe)
                     results[j] = ComponentResult(c.recipe, c.form, cb[ib].kind, 0.0, 1.0, "container_gone",
-                                                 c.energy_kj, c.protein_g, ab, 0.0, confidence="nizka")
+                                                 c.energy_kj, c.protein_g, ab, 0.0, confidence="nizka",
+                                                 remaining_lo=est.lo, remaining_hi=est.hi, forma=_forma(c))
                 else:
                     results[j] = ComponentResult(c.recipe, c.form, cb[ib].kind, None, None, "container_missing", None,
                                                  None, confidence="neurceno")
@@ -413,20 +557,16 @@ def analyze(before: Img, after: Img, comps: list[Component], debug: list[Img] | 
                 pieces_before=amount.n_pieces(mb), pieces_after=amount.n_pieces(ma),
                 tex_before=amount.texture(gray_b, mb), tex_after=amount.texture(gray_a, ma),
             )
+            if obs.area_before > 0 and SOUP_SURFACE == "color" and _forma(c) == "tekute":
+                obs = _soup_surface_obs(obs, crb, cra, mb, ma)
             if obs.area_before <= 0:
                 results[j] = ComponentResult(c.recipe, c.form, cb[ib].kind, None, None, "not_found_before", None, None,
                                              confidence="neurceno")
                 continue
-            if c.form == "tekute":
-                r, method = amount.soup_remaining(obs)
-            else:
-                r, method = amount.remaining(obs)
             doubtful = (not reg.ok) or ib in shifted or obs.area_before < 0.02
-            results[j] = ComponentResult(
-                c.recipe, c.form, cb[ib].kind, r, 1 - r, method,
-                (1 - r) * c.energy_kj, (1 - r) * c.protein_g, obs.area_before, obs.area_after,
-                confidence="nizka" if doubtful else "ok",
-            )
+            if OBS_SINK is not None:
+                OBS_SINK.append((c.recipe, obs, doubtful))
+            results[j] = _measured(c, cb[ib].kind, obs, doubtful)
 
     if ESTIMATOR == "food_r1":
         _apply_food_r1(before, after, comps, results, warnings)
@@ -437,6 +577,7 @@ def analyze(before: Img, after: Img, comps: list[Component], debug: list[Img] | 
             warnings.append(f"Složka „{c.recipe}“ nebyla na fotce nalezena.")
             results[j] = ComponentResult(c.recipe, c.form, None, None, None, "not_found", None, None, confidence="neurceno")
         out.append(results[j])
+    ends = eaten_range(out, comps)
     return Analysis(
         components=out,
         energy_kj_eaten=sum(r.energy_kj_eaten or 0.0 for r in out),
@@ -444,4 +585,20 @@ def analyze(before: Img, after: Img, comps: list[Component], debug: list[Img] | 
         energy_kj_served=sum(c.energy_kj for c in comps),
         protein_g_served=sum(c.protein_g for c in comps),
         warnings=warnings,
+        energy_kj_eaten_lo=ends[0], energy_kj_eaten_hi=ends[1], protein_g_eaten_lo=ends[2], protein_g_eaten_hi=ends[3],
     )
+
+
+def eaten_range(res: list[ComponentResult], comps: list[Component]) -> tuple[float, float, float, float]:
+    """(kJ lo, kJ hi, protein lo, protein hi) eaten: lo takes every remaining share at its upper end."""
+    e_lo = e_hi = p_lo = p_hi = 0.0
+    for r, c in zip(res, comps):
+        if r.remaining is None:
+            continue
+        hi = r.remaining if r.remaining_hi is None else r.remaining_hi
+        lo = r.remaining if r.remaining_lo is None else r.remaining_lo
+        e_lo += (1 - hi) * c.energy_kj
+        e_hi += (1 - lo) * c.energy_kj
+        p_lo += (1 - hi) * c.protein_g
+        p_hi += (1 - lo) * c.protein_g
+    return e_lo, e_hi, p_lo, p_hi

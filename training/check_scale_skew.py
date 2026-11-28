@@ -151,7 +151,12 @@ def main() -> None:
     excluded = set(json.loads((SNAP / "flic_cv_excluded.json").read_text()))
     snap = lgb.Booster(model_file=str(SNAP / "amount_lgbm_flic_cv.txt"))
     pairs = [p for p in flic_pairs() if not p.mixed_plate]
-    ho = [p for p in pairs if p.date in excluded]
+    # held-out = DEV days only: the FLIC test split is not looked at while tuning (status/odhad.md)
+    from training.eval_flic_e2e import splits
+    from training.datasets import flic_rows
+
+    dev = splits(flic_rows())["dev"]
+    ho = [p for p in pairs if p.date in dev]
     tr = [p for p in pairs if p.date not in excluded]
     print(f"clean pairs {len(pairs)}: held-out {len(ho)} ({len({tray(p) for p in ho})} trays), train {len(tr)}")
 
