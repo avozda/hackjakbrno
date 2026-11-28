@@ -2,6 +2,7 @@
 /* eslint-disable */
 export const CS = {
   "lang.title": "Vyberte jazyk",
+  "lang.continue": "Pokračovat",
   "lang.setting": "Jazyk aplikace",
   "common.back": "Zpět",
   "common.done": "Hotovo",
@@ -203,6 +204,7 @@ export type StringKey = keyof typeof CS;
 export const STRINGS: Record<'cs' | 'en' | 'uk', Partial<Record<StringKey, string>>> = {
   cs: {
     "lang.title": "Vyberte jazyk",
+    "lang.continue": "Pokračovat",
     "lang.setting": "Jazyk aplikace",
     "common.back": "Zpět",
     "common.done": "Hotovo",
@@ -400,6 +402,7 @@ export const STRINGS: Record<'cs' | 'en' | 'uk', Partial<Record<StringKey, strin
   },
   en: {
     "lang.title": "Choose a language",
+    "lang.continue": "Continue",
     "lang.setting": "App language",
     "common.back": "Back",
     "common.done": "Done",
@@ -597,6 +600,7 @@ export const STRINGS: Record<'cs' | 'en' | 'uk', Partial<Record<StringKey, strin
   },
   uk: {
     "lang.title": "Оберіть мову",
+    "lang.continue": "Продовжити",
     "lang.setting": "Мова застосунку",
     "common.back": "Назад",
     "common.done": "Готово",

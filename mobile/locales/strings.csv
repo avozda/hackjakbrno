@@ -1,5 +1,6 @@
 "key","context","cs","en","uk"
 "lang.title","Heading of the language picker (first launch)","Vyberte jazyk","Choose a language","Оберіть мову"
+"lang.continue","Button under the language list (first launch): confirm the choice","Pokračovat","Continue","Продовжити"
 "lang.setting","Section header in profile: app language","Jazyk aplikace","App language","Мова застосунку"
 "common.back","Button / a11y label: go back","Zpět","Back","Назад"
 "common.done","Button: finish","Hotovo","Done","Готово"
