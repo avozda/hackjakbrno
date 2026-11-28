@@ -9,6 +9,7 @@ import { MacroCard } from '../nurse/MacroCard';
 import { NurseTabs } from '../nurse/NurseApp';
 import { PatientInfo } from '../nurse/PatientInfo';
 import { PhotoPair } from '../nurse/ReviewScreen';
+import { TrayCameraView } from '../TrayCameraModal';
 import { PatientHomeView, PatientProfileView, PatientResultView } from '../patient/views';
 import { IntroScreen } from '../IntroScreen';
 import { RoleScreen } from '../RoleScreen';
@@ -100,4 +101,6 @@ export const FIXTURES: { name: string; element: ReactNode }[] = [
   { name: '10b-patient-profile', element: <PatientProfileView patient={patient} onBack={noop} onScanAnother={noop} onSwitchRole={noop} /> },
   { name: '11-patient-done', element: <PatientResultView status="sent" afterUri={null} onRetry={noop} onRetake={noop} onHome={noop} /> },
   { name: '11b-patient-failed', element: <PatientResultView status="failed" afterUri={null} message="Bez připojení. Zkuste to znovu." onRetry={noop} onRetake={noop} onHome={noop} /> },
+  { name: '12-camera-before', element: <TrayCameraView request={{ title: 'Foto před jídlem' }} onDone={noop} /> },
+  { name: '12b-camera-after', element: <TrayCameraView request={{ title: 'Foto po jídle', ghostUri: 'https://images.dog.ceo/breeds/retriever-golden/n02099601_3004.jpg' }} onDone={noop} /> },
 ];

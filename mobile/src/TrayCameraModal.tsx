@@ -38,7 +38,7 @@ export function TrayCameraHost() {
   );
 }
 
-function TrayCameraView({ request, onDone }: { request: TrayCameraRequest; onDone: (asset: RawCameraAsset | null) => void }) {
+export function TrayCameraView({ request, onDone }: { request: TrayCameraRequest; onDone: (asset: RawCameraAsset | null) => void }) {
   const [permission, requestPermission] = useCameraPermissions();
   const [ready, setReady] = useState(false);
   const [taking, setTaking] = useState(false);
@@ -117,7 +117,12 @@ function TrayCameraView({ request, onDone }: { request: TrayCameraRequest; onDon
       )}
 
       {/* Overhead tray framing corners */}
-      <View pointerEvents="none" style={StyleSheet.absoluteFill} className="items-center justify-center px-6 py-28">
+      <View
+        pointerEvents="none"
+        // ends below the tip and above the shutter, so neither sits on the guide
+        style={[StyleSheet.absoluteFill, { paddingTop: insets.top + 108, paddingBottom: insets.bottom + 118 }]}
+        className="items-center justify-center px-6"
+      >
         <View className="h-full w-full rounded-3xl border border-white/40">
           <Corner position="top-left" />
           <Corner position="top-right" />
@@ -155,10 +160,6 @@ function TrayCameraView({ request, onDone }: { request: TrayCameraRequest; onDon
 
       {/* Bottom shutter bar */}
       <View className="mt-auto items-center justify-center pb-4 pt-6" style={{ paddingBottom: insets.bottom + 20 }}>
-        {/* Porcík beside the shutter: waits with a phone, thinks while the photo is taken, worried on an error */}
-        <View pointerEvents="none" className="absolute left-6" style={{ bottom: insets.bottom + 16 }}>
-          <Mascot mood={error ? 'worried' : taking ? 'thinking' : 'photo'} size={80} />
-        </View>
         <Pressable
           onPress={shoot}
           disabled={!ready || taking}
