@@ -32,15 +32,6 @@ def iris_connection(namespace: str | None = None):
 # --- api service (app/api) ---
 MAX_PHOTO_BYTES = int(os.getenv("MAX_PHOTO_BYTES", str(10 * 1024 * 1024)))
 
-# --- Tray tag reader: any OpenAI-compatible vision endpoint ---
-# Local dev: Ollama (http://localhost:11434/v1, qwen3-vl:2b-instruct).
-# Deployed: vLLM on Modal (deploy/modal/tag_model.py, Qwen/Qwen3-VL-2B-Instruct).
-TAG_MODEL_URL = os.getenv("TAG_MODEL_URL", "http://localhost:11434/v1")
-TAG_MODEL = os.getenv("TAG_MODEL", "qwen3-vl:2b-instruct")
-TAG_MODEL_API_KEY = os.getenv("TAG_MODEL_API_KEY", "")
-# Long enough to cover a Modal cold start (vLLM loading the model).
-TAG_MODEL_TIMEOUT = float(os.getenv("TAG_MODEL_TIMEOUT", "300"))
-
 # --- Leftover estimation (before/after tray photos -> fraction left per menu item) ---
 # Hosted vision LLM. A bare name is a Gemini model; "openai:<model>" / "anthropic:<model>" pick
 # another LangChain provider (its package and API key must be installed / set).
@@ -54,3 +45,14 @@ LEFTOVER_MAX_EDGE = int(os.getenv("LEFTOVER_MAX_EDGE", "1280"))
 LEFTOVER_TIMEOUT = float(os.getenv("LEFTOVER_TIMEOUT", "120"))  # seconds per model call
 # Image-editing model that draws synthetic "after the meal" photos for the evaluation.
 LEFTOVER_IMAGE_MODEL = os.getenv("LEFTOVER_IMAGE_MODEL", "gemini-3.1-flash-image")
+
+# --- Tray tag reader ---
+# Default: same Gemini vision endpoint as leftovers (TAG_MODEL_URL empty -> GeminiTagBackend).
+# Set TAG_MODEL_URL to switch back to an OpenAI-compatible self-hosted endpoint:
+#   Local Ollama: TAG_MODEL_URL=http://localhost:11434/v1  TAG_MODEL=qwen3-vl:2b-instruct
+#   Modal vLLM:   deploy/modal/tag_model.py (Qwen/Qwen3-VL-2B-Instruct)
+TAG_MODEL_URL = os.getenv("TAG_MODEL_URL", "").strip()
+TAG_MODEL = os.getenv("TAG_MODEL") or LEFTOVER_MODEL
+TAG_MODEL_API_KEY = os.getenv("TAG_MODEL_API_KEY", "")
+# Long enough to cover a Modal cold start when TAG_MODEL_URL points at vLLM on Modal.
+TAG_MODEL_TIMEOUT = float(os.getenv("TAG_MODEL_TIMEOUT", "300"))

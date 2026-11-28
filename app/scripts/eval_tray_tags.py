@@ -11,7 +11,7 @@ from PIL import Image, ImageOps
 
 from app.config import ROOT
 from app.tray import fhir_store, menu
-from app.tray.tag_reader import ChatBackend, read_tag
+from app.tray.tag_reader import default_backend, read_tag
 
 DATA = ROOT / "hack-jak-brno-kolik-toho-pacient-snedl"
 PHOTOS = DATA / "fotky"
@@ -86,7 +86,7 @@ def main() -> None:
     ap.add_argument("--out", default=str(ROOT / "eval_results"))
     args = ap.parse_args()
 
-    backend = ChatBackend(args.model, args.url)
+    backend = default_backend(args.model, args.url)
     known_dates = menu.menu_dates()
     prehled, expected = ground_truth()
     if args.limit:

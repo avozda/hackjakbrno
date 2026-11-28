@@ -52,13 +52,16 @@ export default defineRailway(() => {
       IRIS_PORT: "1972",
       IRIS_PASSWORD: iris.env.IRIS_PASSWORD,
       FHIR_BASE_URL: "http://iris.railway.internal:52773/fhir/r4/",
-      TAG_MODEL_URL: "https://avozda--tag-model-serve.us-east.modal.run/v1", // Modal app tag-model
-      TAG_MODEL: "Qwen/Qwen3-VL-2B-Instruct",
+      // Tag reader uses the same Gemini endpoint as leftovers (TAG_MODEL_URL empty -> GeminiTagBackend).
+      // To switch back to self-hosted vLLM on Modal (deploy/modal/tag_model.py), set TAG_MODEL_URL,
+      // TAG_MODEL="Qwen/Qwen3-VL-2B-Instruct", and TAG_MODEL_API_KEY.
+      TAG_MODEL_URL: "",
+      TAG_MODEL: "gemini-4-hydrogen",
       CHAT_MODEL: "gemini-4-hydrogen",
       LEFTOVER_MODEL: "gemini-4-hydrogen", // before/after leftover estimation
       LEFTOVER_SAMPLES: "1",
       // Secrets: never in this file. Set once with `railway variables --service api --set KEY=...`.
-      TAG_MODEL_API_KEY: preserve(), // = VLLM_API_KEY in the Modal secret "tag-model"
+      TAG_MODEL_API_KEY: preserve(), // optional: only used when TAG_MODEL_URL points at Modal vLLM
       GOOGLE_API_KEY: preserve(),
     },
   });

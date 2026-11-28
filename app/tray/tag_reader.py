@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import date as Date
 
 from PIL import Image, ImageOps
+from pydantic import BaseModel
 
 from app.tray.tag_crop import find_tag
 
@@ -156,6 +157,67 @@ class ChatBackend:
         return _parse_json(r.json()["choices"][0]["message"]["content"] or "")
 
 
+class _TagAnswer(BaseModel):
+    diet: int
+    meal: str
+    date: str
+    ward: str = ""
+
+
+class _ChoiceAnswer(BaseModel):
+    choice: str
+
+
+class GeminiTagBackend:
+    """Same hosted Gemini vision endpoint as leftover estimation (app.llm.vision_model).
+
+    Default when TAG_MODEL_URL is unset: avoids Modal cold starts and GPU idle costs while keeping
+    ChatBackend available for local Ollama or vLLM on Modal.
+    """
+
+    def __init__(self, model: str | None = None, timeout: float | None = None):
+        from app import config
+        from app.llm import vision_model
+
+        self.model = model or config.TAG_MODEL
+        self._base = vision_model(self.model, timeout=timeout or config.LEFTOVER_TIMEOUT, max_retries=1, temperature=0.0)
+        self._read_llm = self._base.with_structured_output(_TagAnswer)
+        self._choice_llm = self._base.with_structured_output(_ChoiceAnswer)
+
+    @property
+    def name(self) -> str:
+        return self.model
+
+    def ask(self, prompt: str, im: Image.Image, schema: dict) -> dict:
+        from app.llm import invoke_with_retry
+
+        b64 = base64.b64encode(jpeg_bytes(im)).decode()
+        message = {"role": "user", "content": [
+            {"type": "image", "base64": b64, "mime_type": "image/jpeg"},
+            {"type": "text", "text": prompt},
+        ]}
+        if schema is READ_SCHEMA:
+            runnable = self._read_llm
+        elif schema is CHOICE_SCHEMA:
+            runnable = self._choice_llm
+        else:
+            runnable = self._base.with_structured_output(schema, method="json_schema")
+        reply = invoke_with_retry(runnable, [message])
+        if reply is None:
+            raise RuntimeError("tag model returned no parseable answer")
+        return reply.model_dump() if isinstance(reply, BaseModel) else dict(reply)
+
+
+def default_backend(model: str | None = None, base_url: str | None = None):
+    """GeminiTagBackend by default; ChatBackend when TAG_MODEL_URL (or explicit base_url) is set."""
+    from app import config
+
+    url = (config.TAG_MODEL_URL if base_url is None else base_url).strip()
+    if url:
+        return ChatBackend(model=model, base_url=url)
+    return GeminiTagBackend(model=model)
+
+
 def normalise_meal(value) -> str | None:
     if not value:
         return None
@@ -289,7 +351,7 @@ def _apply_plate(r: TagReading, plate: str | None) -> None:
 def read_tag(image, backend=None, known_dates: list[str] | None = None,
              meal_candidates: MealCandidates | None = None, long_side: int = 1600) -> TagReading:
     t0 = time.perf_counter()
-    backend = backend or ChatBackend()
+    backend = backend or default_backend()
     full_res = load_image(image)
     view = resize_long(full_res, long_side)
 

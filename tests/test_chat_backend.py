@@ -5,7 +5,8 @@ import json
 import httpx
 from PIL import Image
 
-from app.tray.tag_reader import READ_SCHEMA, ChatBackend
+from app import config
+from app.tray.tag_reader import CHOICE_SCHEMA, READ_SCHEMA, ChatBackend, GeminiTagBackend, _ChoiceAnswer, _TagAnswer, default_backend
 
 
 def backend_with(handler) -> ChatBackend:
@@ -51,3 +52,51 @@ def test_http_error_is_raised_with_detail():
 def test_no_auth_header_without_key():
     b = ChatBackend(model="m", base_url="http://localhost:11434/v1", api_key="")
     assert "authorization" not in b.client.headers
+
+
+def test_gemini_tag_backend_reads_tag_and_plate_choice(monkeypatch):
+    seen = []
+
+    class FakeRunnable:
+        def __init__(self, out):
+            self.out = out
+
+    class FakeBase:
+        def with_structured_output(self, schema, **kw):
+            if schema is _TagAnswer:
+                return FakeRunnable(_TagAnswer(diet=3, meal="Ob", date="24.11.2026", ward="II. int"))
+            return FakeRunnable(_ChoiceAnswer(choice="B"))
+
+    captured_kwargs = {}
+
+    def fake_vision_model(spec=None, **kwargs):
+        captured_kwargs.update(kwargs)
+        return FakeBase()
+
+    def fake_invoke(runnable, messages):
+        seen.append(messages)
+        return runnable.out
+
+    monkeypatch.setattr("app.llm.vision_model", fake_vision_model)
+    monkeypatch.setattr("app.llm.invoke_with_retry", fake_invoke)
+
+    be = GeminiTagBackend("gemini-4-hydrogen")
+    assert be.name == "gemini-4-hydrogen"
+    assert captured_kwargs["temperature"] == 0.0
+
+    im = Image.new("RGB", (64, 32), "white")
+    assert be.ask("read tag", im, READ_SCHEMA) == {"diet": 3, "meal": "Ob", "date": "24.11.2026", "ward": "II. int"}
+    assert be.ask("pick meal", im, CHOICE_SCHEMA) == {"choice": "B"}
+    img_part, txt_part = seen[0][0]["content"]
+    assert img_part["type"] == "image" and img_part["mime_type"] == "image/jpeg" and img_part["base64"]
+    assert txt_part == {"type": "text", "text": "read tag"}
+
+
+def test_default_backend_uses_gemini_unless_url_set(monkeypatch):
+    monkeypatch.setattr(config, "TAG_MODEL_URL", "")
+    monkeypatch.setattr("app.llm.vision_model", lambda *a, **kw: type("M", (), {"with_structured_output": lambda self, s, **k: self})())
+    assert isinstance(default_backend(), GeminiTagBackend)
+
+    monkeypatch.setattr(config, "TAG_MODEL_URL", "http://localhost:11434/v1")
+    be = default_backend()
+    assert isinstance(be, ChatBackend) and be.base_url == "http://localhost:11434/v1"
