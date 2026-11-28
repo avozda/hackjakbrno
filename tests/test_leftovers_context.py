@@ -108,33 +108,46 @@ def fake_hints(monkeypatch, hints=HINTS):
     return hints_mod
 
 
-# ---------------------------------------------------------------- defaults = the committed behaviour
-@pytest.mark.parametrize("env", [{}, {"LEFTOVER_PROMPT": "v1"}, {"LEFTOVER_PROMPT": "v3"}, {"LEFTOVER_HINTS": "x"},
-                                 {"LEFTOVER_CROPS": "0"}])
-def test_default_prompt_is_the_committed_one(env):
-    be = OldBackend([v1_reply([0.0, 1.0, 0.25, 0.0])])
+# ---------------------------------------------------------------- default v2; v1 = the committed behaviour
+@pytest.mark.parametrize("env", [{}, {"LEFTOVER_PROMPT": "v3"}, {"LEFTOVER_PROMPT": "V2 "}])
+def test_default_is_v2(env):
+    be = NewBackend([v2_reply([0.0, 1.0, 0.25, 0.0])])
     run(be, **env)
+    assert be.prompts[0] == leftovers.build_prompt_v2(RECIPES, leftovers._meal_context(RECIPES))
+    assert be.kwargs[0]["schema"] is not None
+
+
+@pytest.mark.parametrize("env", [{}, {"LEFTOVER_HINTS": "x"}, {"LEFTOVER_CROPS": "0"}])
+def test_v1_prompt_is_the_committed_one(env):
+    be = OldBackend([v1_reply([0.0, 1.0, 0.25, 0.0])])
+    run(be, LEFTOVER_PROMPT="v1", **env)
     assert sha(be.prompts[0]) == HEAD_PROMPT_SHA == sha(leftovers.build_prompt(RECIPES))
 
 
-def test_default_with_preprocess_appends_the_committed_hints_block(monkeypatch):
+def test_v1_with_preprocess_appends_the_committed_hints_block(monkeypatch):
     fake_hints(monkeypatch)
     be = OldBackend([v1_reply([0.0, 1.0, 0.25, 0.0])])
-    r = run(be, LEFTOVER_PREPROCESS="vision")
+    r = run(be, LEFTOVER_PROMPT="v1", LEFTOVER_PREPROCESS="vision")
     block = be.prompts[0][len(leftovers.build_prompt(RECIPES)):]
     assert be.prompts[0].startswith(leftovers.build_prompt(RECIPES)) and sha(block) == HEAD_HINTS_BLOCK_SHA
     assert r.preprocess == HINTS and not any("disagree" in w for w in r.warnings)
 
 
-def test_new_backend_gets_no_extra_arguments_by_default():
+def test_v1_new_backend_gets_no_extra_arguments():
     be = NewBackend([v1_reply([0.0, 1.0, 0.25, 0.0])])
-    run(be)
+    run(be, LEFTOVER_PROMPT="v1")
     assert be.kwargs == [{"schema": None, "crops": None}]
 
 
+def test_v2_old_backend_v1_answer_gives_the_same_rows():
+    rows = {k: run(OldBackend([v1_reply([0.0, 1.0, 0.25, 0.0], overall=0.3)]), **env).items
+            for k, env in (("v1", {"LEFTOVER_PROMPT": "v1"}), ("v2", {}))}
+    assert rows["v1"] == rows["v2"]
+
+
 # ---------------------------------------------------------------- overall vs items (v2 only)
-def test_default_path_ignores_overall_vs_items():
-    r = run(OldBackend([v1_reply([0.0, 0.0, 0.1, 0.0], overall=0.9)]))
+def test_v1_ignores_overall_vs_items():
+    r = run(OldBackend([v1_reply([0.0, 0.0, 0.1, 0.0], overall=0.9)]), LEFTOVER_PROMPT="v1")
     assert not r.needs_confirmation and r.warnings == []
 
 
@@ -288,7 +301,8 @@ def test_check_keeps_numbers_out_and_flags_disagreement(monkeypatch):
     fake_hints(monkeypatch)
     be = OldBackend([v1_reply([0.0, 1.0, 0.25, 0.9])])  # kapusta: model 0.9 vs local 1.0 ok; soup 0.0 vs 0.4 off
     r = run(be, LEFTOVER_PREPROCESS="vision", LEFTOVER_HINTS="check")
-    assert be.prompts[0] == leftovers.build_prompt(RECIPES)  # the local numbers do not anchor the model
+    v2_prompt = leftovers.build_prompt_v2(RECIPES, leftovers._meal_context(RECIPES))
+    assert be.prompts[0] == v2_prompt  # the local numbers do not anchor the model
     assert "model and local measurement disagree on 'polévka drůbeží s drobením N + D': model 0.00, local 0.40" \
         in r.warnings
     assert r.items[0]["confidence"] == "low" and r.items[3]["confidence"] == "high"
@@ -328,7 +342,7 @@ def test_crops_unavailable_or_off(monkeypatch):
     be = NewBackend([v1_reply([0.0, 1.0, 0.25, 0.0])])
     r = run(be, LEFTOVER_CROPS="1")
     assert calls == [1] and be.kwargs[0]["crops"] is None and "container close-ups unavailable" in r.warnings
-    assert be.prompts[0] == leftovers.build_prompt(RECIPES)
+    assert be.prompts[0] == leftovers.build_prompt_v2(RECIPES, leftovers._meal_context(RECIPES))
     run(NewBackend([v1_reply([0.0, 1.0, 0.25, 0.0])]))
     assert calls == [1]  # off: never computed
 

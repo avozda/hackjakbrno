@@ -33,7 +33,7 @@ def test_imported_app_modules_are_in_the_image():
     copied = _copied_paths()
     missing = set()
     for path in copied:
-        text = (ROOT / path).read_text()
+        text = (ROOT / path).read_text(encoding="utf-8")  # sources are UTF-8; Windows defaults to cp1250
         modules = set(IMPORT.findall(text))
         for names in FROM_APP.findall(text):
             modules.update(f"app.{n.strip()}" for n in names.split(",") if n.strip())

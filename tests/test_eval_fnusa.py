@@ -340,7 +340,7 @@ def test_info_treninku_manifest_a_datum(tmp_path: Path, monkeypatch: pytest.Monk
     i = ev.info_treninku("pipeline")
     assert i["syntetika"] is True and i["fotky"] == ["111"] and len(i["sha"]) == 12
     assert "ANO" in ev.popis_treninku(i)
-    assert ev.info_treninku("hosted")["syntetika"] is False
+    assert ev.info_treninku("hosted")["syntetika"] is False and ev.info_treninku("hosted:v2")["syntetika"] is False
 
 
 def test_report_vynecha_fotky_z_treninku_nebo_oznaci_neplatne() -> None:
@@ -517,6 +517,7 @@ def test_varianta_env_a_docasne_env(monkeypatch: pytest.MonkeyPatch) -> None:
                                                  "LEFTOVER_HINTS": "check", "LEFTOVER_CROPS": "1"}  # HINTS jen s PREPROCESS
     with pytest.raises(ValueError):
         ev.varianta_env("v3")
+    assert ev.varianta_env("v1") == {"LEFTOVER_PROMPT": "v1", "LEFTOVER_PREPROCESS": ""}  # bez předkroku z .env
     monkeypatch.delenv("LEFTOVER_PROMPT", raising=False)
     monkeypatch.setenv("LEFTOVER_HINTS", "puvodni")
     with ev.docasne_env({"LEFTOVER_PROMPT": "v2", "LEFTOVER_HINTS": "check"}):
@@ -618,3 +619,56 @@ def test_prepinace_chybi_varuje(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     (tray / "leftovers.py").write_text('os.getenv("LEFTOVER_PROMPT"); os.getenv("LEFTOVER_PREPROCESS")', encoding="utf-8")
     monkeypatch.setattr(ev, "KOREN", tmp_path)
     assert ev.prepinace_chybi() == ["LEFTOVER_CROPS", "LEFTOVER_HINTS"]
+
+
+def test_pocitadlo_dotazu_tvrdy_strop_pres_behy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ev, "POCITADLO", {"soubor": None, "strop": 0, "odeslano": 0, "log": []})
+
+    class Klient:
+        odeslane: list[str] = []
+
+        def _request_once(self, http_request: Any, stream: bool = False) -> str:
+            Klient.odeslane.append(http_request.url)
+            return "ok"
+
+    class Req:
+        url = "https://generativelanguage.googleapis.com/v1beta/models/x:generateContent?key=TAJNE"
+
+    f = tmp_path / "dotazy.json"
+    assert ev.nainstaluj_pocitadlo(f, 3, Klient) == 0
+    k = Klient()
+    assert k._request_once(Req()) == "ok" and k._request_once(Req()) == "ok"
+    assert ev.nainstaluj_pocitadlo(f, 3, Klient) == 2  # druhý běh téhož dne pokračuje ze souboru, neobalí dvakrát
+    k._request_once(Req())
+    with pytest.raises(ev.LimitDotazu):
+        k._request_once(Req())
+    assert len(Klient.odeslane) == 3  # čtvrtý požadavek neodešel
+    text = f.read_text(encoding="utf-8")
+    assert '"odeslano": 3' in text and "TAJNE" not in text
+
+
+def test_souhlasne_pary_vynecha_fotku_bez_vsech_variant() -> None:
+    a = ev.Kontrola("A.jpg", "z", "u50", "r", "r", 0.5, 0.5, "", 1, 1, {"hosted:v1": 0.4, "hosted:v2": 0.5})
+    b = ev.Kontrola("B.jpg", "z", "u75", "r", "r", 0.25, 0.25, "", 1, 1, {"hosted:v1": 0.3, "hosted:v2": None}, {"hosted:v2"})
+    c = ev.Kontrola("C.jpg", "z", "u0", "r", "r", 1.0, 1.0, "", 1, 1, {"hosted:v1": None, "hosted:v2": 1.0})  # unknown, ne chyba
+    h: list[str] = []
+    assert [r.soubor for r in ev.souhlasne_pary([a, b, c], ["hosted:v1", "hosted:v2"], h)] == ["A.jpg", "C.jpg"]
+    assert "VYNECHÁNO 1 fotek" in h[0] and "B.jpg" in h[0]
+    assert len(ev.souhlasne_pary([a, b, c], [], [])) == 3
+
+
+def test_v2_bez_kontextu_jen_po_dobu_volani(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.tray import leftovers
+    gen = _gen_sada(tmp_path)
+    fb = _izoluj_registry(monkeypatch, tmp_path)
+    puvodni = leftovers._meal_context
+    videno: list[object] = []
+    puvodni_build = leftovers.build_prompt_v2
+    monkeypatch.setattr(leftovers, "build_prompt_v2", lambda r, ctx=None: videno.append(ctx) or puvodni_build(r, ctx))
+    out = tmp_path / "runs"
+    assert ev.main(["--data", str(gen), "--hosted-varianty", "v2-bezkontextu", "--povolit-hosted", "--vystup", str(out),
+                    "--pary", "Z__u50.jpg,Z__u100.jpg"]) == 0
+    assert videno == [None, None] and len(fb.volani) == 2  # jen vybrané páry, kontext None
+    assert leftovers._meal_context is puvodni  # vráceno
+    md = next(out.glob("eval_fnusa_*_generovane.md")).read_text(encoding="utf-8")
+    assert "hosted:v2-bezkontextu" in md and "Fotek 2" in md

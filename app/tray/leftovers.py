@@ -6,9 +6,14 @@
 A hosted vision LLM (LEFTOVER_MODEL, Gemini by default) compares the two photos item by item.
 It never sees nutrient values and does no arithmetic; app/tray/intake.py does that.
 
-Switches (unset = the behaviour before they existed, prompt and result alike):
-    LEFTOVER_PROMPT=v2      kitchen meal context per item + observations before numbers, per-tray schema;
-                            overall estimate checked against the portion-weighted item mean
+Default (LEFTOVER_PROMPT=v2): before the model, the kitchen meal context goes into the prompt per item
+(form, container, planned grams, what counts as left; app.vision.menu, the original kind line where the table
+lacks the item); after it, the answer is validated against a per-tray schema and asked once more if an
+item is missing, doubled or out of range, the overall estimate is checked against the portion-weighted
+item mean, and an answer without a single valid item raises like v1 does.
+
+Switches:
+    LEFTOVER_PROMPT=v1      the original prompt and answer format, without the checks above
     LEFTOVER_HINTS=check    with LEFTOVER_PREPROCESS=vision: local numbers not in the prompt, compared after
     LEFTOVER_CROPS=1        close-ups of the containers the local pipeline paired, after the two photos
 """
@@ -132,7 +137,7 @@ General rules:
 
 @dataclass
 class MealContext:
-    """The kitchen's meal context for the tray's items (app.vision.menu, data/fnusa/kontext_jidel.csv)."""
+    """The kitchen's meal context for the tray's items (app.vision.menu, app/vision/kontext_jidel.csv)."""
 
     lines: list[str | None]  # per item; None = not in the kitchen table -> today's kind line
     rules: list[str]  # what counts as left, for the forms present
@@ -411,7 +416,7 @@ def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: i
     samples = max(1, samples or config.LEFTOVER_SAMPLES)
     edge = max_edge or config.LEFTOVER_MAX_EDGE
     b, a = _prepare(before, edge), _prepare(after, edge)
-    v2 = _setting("LEFTOVER_PROMPT", "v1", ("v1", "v2")) == "v2"
+    v2 = _setting("LEFTOVER_PROMPT", "v2", ("v1", "v2")) == "v2"
     prompt = build_prompt_v2(recipes, _meal_context(recipes)) if v2 else build_prompt(recipes)
     hints = None
     preprocess = os.getenv("LEFTOVER_PREPROCESS", "").strip().lower() == "vision"

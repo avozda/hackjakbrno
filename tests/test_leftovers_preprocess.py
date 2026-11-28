@@ -18,6 +18,13 @@ RECIPES = [
 ]
 
 
+@pytest.fixture(autouse=True)
+def _original_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests cover the LEFTOVER_PREPROCESS switch against the original prompt (v1). The default
+    prompt is v2 now; it and its switches are covered in tests/test_leftovers_context.py."""
+    monkeypatch.setenv("LEFTOVER_PROMPT", "v1")
+
+
 def jpeg(color=(200, 200, 200)) -> bytes:
     buf = io.BytesIO()
     Image.new("RGB", (64, 48), color).save(buf, "JPEG")

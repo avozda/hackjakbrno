@@ -573,13 +573,17 @@ def odhadce_food_r1(pred: Path, po: Path, comps: Sequence[Any]) -> list[Odhad]:
 # Varianty hostovaného odhadu: přepínače app/tray/leftovers.py (session Kontext jídel) jako proměnné prostředí,
 # nastavené jen po dobu jednoho volání. Varianta = tokeny spojené „+“, např. v2+check.
 HOSTED_TOKENY: dict[str, dict[str, str]] = {
-    "v1": {"LEFTOVER_PROMPT": "v1"},  # dnešní zadání
-    "v2": {"LEFTOVER_PROMPT": "v2"},  # kontext jídla, pozorování před číslem, odpověď pro každou položku
+    # v1/v2 výslovně bez předkroku pipeline (jako obraz pro Railway, kde app/vision není), i když ho .env zapíná
+    "v1": {"LEFTOVER_PROMPT": "v1", "LEFTOVER_PREPROCESS": ""},  # dnešní zadání
+    "v2": {"LEFTOVER_PROMPT": "v2", "LEFTOVER_PREPROCESS": ""},  # kontext jídla, pozorování před číslem, každá položka
     # LEFTOVER_HINTS působí jen s LEFTOVER_PREPROCESS=vision (bez něj se měření pipeline vůbec nepočítá; lokální CPU)
     "check": {"LEFTOVER_PREPROCESS": "vision", "LEFTOVER_HINTS": "check"},  # měření pipeline jen jako kontrola po odpovědi
     "hints": {"LEFTOVER_PREPROCESS": "vision", "LEFTOVER_HINTS": "prompt"},  # měření pipeline v zadání
     "crops": {"LEFTOVER_CROPS": "1"},  # výřezy spárovaných nádob
+    # v2 tak, jak poběží na Railway: obraz nemá app/vision, _meal_context vrátí None (zadání bez tabulky kontextu jídla)
+    "v2-bezkontextu": {"LEFTOVER_PROMPT": "v2", "LEFTOVER_PREPROCESS": ""},
 }
+BEZ_KONTEXTU = {"v2-bezkontextu"}  # tokeny, u kterých se po dobu volání nahradí leftovers._meal_context funkcí -> None
 HOSTED_BACKEND: Any = None  # None = app.tray.leftovers.LlmBackend() (LEFTOVER_MODEL z .env); testy sem dají falešný backend
 
 
@@ -619,15 +623,22 @@ def hosted_samples() -> int:
     return max(1, int(config.LEFTOVER_SAMPLES))
 
 
-def odhadce_hosted(pred: Path, po: Path, comps: Sequence[Any], env: dict[str, str] | None = None) -> list[Odhad]:
+def odhadce_hosted(pred: Path, po: Path, comps: Sequence[Any], env: dict[str, str] | None = None,
+                   bez_kontextu: bool = False) -> list[Odhad]:
     """Hostovaný vision LLM přes app.tray.leftovers.estimate_leftovers – stejný kód jako aplikace (LEFTOVER_MODEL, klíč
     z .env). POSÍLÁ FOTKY VEN – spouští jen uživatel sám s --povolit-hosted. env = přepínače varianty jen na toto volání."""
     from app.tray import leftovers
     recipes = [{"name": recept(c), "energy_kj": float(_attr(c, "energy_kj", "kj", default=0.0)),
                 "protein_g": float(_attr(c, "protein_g", "bilkoviny_g", default=0.0)),
                 "carbs_g": float(_attr(c, "carbs_g", default=0.0)), "fat_g": float(_attr(c, "fat_g", default=0.0))} for c in comps]
-    with docasne_env(env or {}):
-        res = leftovers.estimate_leftovers(pred.read_bytes(), po.read_bytes(), recipes, backend=HOSTED_BACKEND)
+    puvodni_kontext = leftovers._meal_context
+    try:
+        if bez_kontextu:  # jen po dobu volání, leftovers.py se nemění
+            leftovers._meal_context = lambda recipes: None
+        with docasne_env(env or {}):
+            res = leftovers.estimate_leftovers(pred.read_bytes(), po.read_bytes(), recipes, backend=HOSTED_BACKEND)
+    finally:
+        leftovers._meal_context = puvodni_kontext
     rows = {int(r["index"]): r for r in res.items}
     out = []
     for i, c in enumerate(comps, 1):
@@ -653,7 +664,7 @@ def registruj_hosted_varianty(varianty: Sequence[str]) -> list[str]:
     for v in varianty:
         env = varianta_env(v)
         n = f"hosted:{v}"
-        ODHADCI[n] = partial(odhadce_hosted, env=env)
+        ODHADCI[n] = partial(odhadce_hosted, env=env, bez_kontextu=any(t.strip() in BEZ_KONTEXTU for t in v.split("+")))
         POSILA_VEN.add(n)
         CACHE_PREDPONA[n] = f"hosted-{v}-{model}"
         jmena.append(n)
@@ -665,6 +676,50 @@ def prepinace_chybi() -> list[str]:
     f = KOREN / "app" / "tray" / "leftovers.py"
     text = f.read_text(encoding="utf-8") if f.exists() else ""
     return sorted({k for env in HOSTED_TOKENY.values() for k in env if k not in text})
+
+
+
+# Tvrdý strop skutečných dotazů na hostované API: počítá se každý HTTP požadavek klienta google-genai
+# (BaseApiClient._request_once), tedy i opakování v invoke_with_retry, retry klienta a opakovaný dotaz ve v2.
+# Stav je v souboru (runs/hosted_dotazy_<den>.json), takže strop platí přes víc běhů téhož dne.
+class LimitDotazu(RuntimeError):
+    """Strop dotazů vyčerpán – požadavek se neposlal."""
+
+
+POCITADLO: dict[str, Any] = {"soubor": None, "strop": 0, "odeslano": 0, "log": []}
+
+
+def _uloz_pocitadlo() -> None:
+    if POCITADLO["soubor"] is not None:
+        Path(POCITADLO["soubor"]).write_text(json.dumps({"strop": POCITADLO["strop"], "odeslano": POCITADLO["odeslano"],
+                                                         "log": POCITADLO["log"]}, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def nainstaluj_pocitadlo(soubor: Path, strop: int, trida: Any = None) -> int:
+    """Obalí odeslání jednoho HTTP požadavku; vrací kolik už bylo odesláno (ze souboru). Po stropu LimitDotazu."""
+    if trida is None:
+        from google.genai import _api_client
+        trida = _api_client.BaseApiClient
+    data = json.loads(soubor.read_text(encoding="utf-8")) if soubor.exists() else {}
+    POCITADLO.update(soubor=soubor, strop=strop, odeslano=int(data.get("odeslano", 0)), log=list(data.get("log", [])))
+    soubor.parent.mkdir(parents=True, exist_ok=True)
+    _uloz_pocitadlo()
+    puvodni = trida._request_once
+    if getattr(puvodni, "_pocitadlo", False):
+        return int(POCITADLO["odeslano"])
+
+    def obal(self: Any, http_request: Any, *args: Any, **kwargs: Any) -> Any:
+        if POCITADLO["odeslano"] >= POCITADLO["strop"]:
+            raise LimitDotazu(f"strop {POCITADLO['strop']} skutečných dotazů na hostované API vyčerpán – nic dalšího se neposílá")
+        POCITADLO["odeslano"] += 1  # počítá se pokus, i když selže
+        url = str(getattr(http_request, "url", "")).split("?")[0]  # bez query (klíč se nikdy nezapisuje)
+        POCITADLO["log"].append({"cas": time.strftime("%H:%M:%S"), "url": url[-80:]})
+        _uloz_pocitadlo()
+        return puvodni(self, http_request, *args, **kwargs)
+
+    obal._pocitadlo = True  # type: ignore[attr-defined]
+    trida._request_once = obal
+    return int(POCITADLO["odeslano"])
 
 
 def plan_hosted(odhadci: Sequence[str], n_paru: int, povolit: bool) -> bool:
@@ -682,8 +737,11 @@ def plan_hosted(odhadci: Sequence[str], n_paru: int, povolit: bool) -> bool:
         print(f"POZOR: app/tray/leftovers.py nečte {', '.join(chybi)} – varianty by se nelišily (session Kontext "
               "přepínače teprve vrací do kódu).", flush=True)
     print(f"PLÁN hostovaného modelu {model}: {n_paru} párů × {len(hosted)} variant ({', '.join(hosted)}) × LEFTOVER_SAMPLES "
-          f"{vzorky} = nejvýš {n_paru * len(hosted) * vzorky} volání (páry už v cache se nevolají). Bezplatný klíč Gemini má "
-          "asi 20 dotazů na model a den – omez --max-paru.", flush=True)
+          f"{vzorky} = nejvýš {n_paru * len(hosted) * vzorky} volání (páry už v cache se nevolají; v2 se při neúplné odpovědi "
+          "ptá ještě jednou). Bezplatný klíč Gemini má asi 20 dotazů na model a den – omez --max-paru.", flush=True)
+    if POCITADLO["soubor"] is not None:
+        print(f"STROP skutečných HTTP dotazů: {POCITADLO['strop']}, dnes už odesláno {POCITADLO['odeslano']} "
+              f"({POCITADLO['soubor']}).", flush=True)
     if not povolit:
         print("CHYBA: hostovaný odhad posílá fotky mimo tento počítač. Nic se nevolalo; spusť jen sám, vědomě, s "
               "--povolit-hosted (klíč v .env).")
@@ -778,7 +836,7 @@ def _vahy_odhadce(odhadce: str) -> Path | None:
 def info_treninku(odhadce: str) -> dict[str, Any]:
     """Soubor vah (cesta, sha1, změněno) a zda odhadce viděl syntetiku: True / False / None (neznámo) + seznam fotek."""
     out: dict[str, Any] = {"vahy": None, "sha": "", "zmeneno": "", "syntetika": None, "fotky": None, "pozn": ""}
-    if odhadce == "hosted":
+    if odhadce == "hosted" or odhadce.startswith("hosted:"):
         out.update(syntetika=False, pozn="cizí hostovaný model, syntetika FNUSA mu nebyla dána")
         return out
     w = _vahy_odhadce(odhadce)
@@ -889,7 +947,8 @@ def vyhodnot_par(slozka: Path, id_: str, radky: list[Radek], odhadce: str, cache
     try:
         ods, dt, zc = spust_odhadce(odhadce, fp, fo, comps, cache)
     except Exception as e:  # noqa: BLE001
-        return VysledekParu(id_, 0.0, False, f"{odhadce} selhal: {type(e).__name__}: {str(e)[:200]}", odhadce=odhadce)
+        return VysledekParu(id_, 0.0, False, f"{odhadce} selhal: {type(e).__name__}: "
+                            f"{str(e)[:200] if odhadce not in POSILA_VEN else str(e)[:3000]}", odhadce=odhadce)
     polozky, podnos = sparuj(id_, radky, comps, [o.fraction_left for o in ods], [o.note for o in ods],
                              [o.confidence for o in ods], hlaseni,
                              obohaceni(r0.datum, jidlo_na_stitku(radky), r0.dieta), [interval(o) for o in ods])
@@ -1162,6 +1221,7 @@ class Kontrola:
     kj: float
     bilkoviny_g: float
     odhad: dict[str, float | None] = field(default_factory=dict)
+    selhal: set[str] = field(default_factory=set)  # odhadci, kteří na této fotce skončili chybou (strop, API…)
 
 
 def pasmo(z: float | None) -> str | None:
@@ -1266,9 +1326,10 @@ def vyhodnot_kontrolu(slozka: Path, odhadci: Sequence[str], cache: Path | None, 
             try:
                 ods, dt, zc = spust_odhadce(o, pred, po, comps, cache)
             except Exception as e:  # noqa: BLE001
-                hlaseni.append(f"CHYBA {o} {sb}: {type(e).__name__}: {str(e)[:150]}")
+                hlaseni.append(f"CHYBA {o} {sb}: {type(e).__name__}: {str(e)[:150] if o not in POSILA_VEN else str(e)[:3000]}")
                 for _, kr in rows:
                     kr.odhad[o] = None
+                    kr.selhal.add(o)
                 continue
             casy[o][sb] = dt
             for j, kr in rows:
@@ -1387,12 +1448,24 @@ def vyber_kontroly(slozka: Path, max_paru: int, hlaseni: list[str]) -> list[str]
     return vyber_paru(kand, max_paru)
 
 
+def souhlasne_pary(rows: Sequence[Kontrola], hosted: Sequence[str], hlaseni: list[str]) -> list[Kontrola]:
+    """Hostované varianty se srovnávají jen na fotkách, kde doběhly všechny (nesouměrné srovnání nic neříká)."""
+    if not hosted:
+        return list(rows)
+    vadne = sorted({r.soubor for r in rows if r.selhal & set(hosted)})
+    if vadne:
+        hlaseni.append(f"VYNECHÁNO {len(vadne)} fotek, kde hostovaný odhad nedoběhl u všech variant (strop/chyba API): "
+                       f"{', '.join(vadne)} – srovnání jen na stejných párech")
+    return [r for r in rows if r.soubor not in vadne]
+
+
 def main_kontrola(slozka: Path, odhadci: list[str], cache: Path | None, vystup: Path, limit: int,
-                  trenink: dict[str, dict[str, Any]], hlaseni: list[str], max_paru: int = 0, povolit_hosted: bool = False) -> int:
-    vyber = vyber_kontroly(slozka, max_paru, hlaseni) if max_paru else None
+                  trenink: dict[str, dict[str, Any]], hlaseni: list[str], max_paru: int = 0, povolit_hosted: bool = False,
+                  pary: Sequence[str] = ()) -> int:
+    vyber = list(pary) if pary else (vyber_kontroly(slozka, max_paru, hlaseni) if max_paru else None)
     n = len(vyber) if vyber else len({r["soubor"] for r in nacti_popisky(slozka / "popisky.csv", [])}) if not limit else limit
     if vyber:
-        print(f"Vybrané fotky (--max-paru {max_paru}): {', '.join(vyber)}", flush=True)
+        print(f"Vybrané fotky ({'--pary' if pary else f'--max-paru {max_paru}'}): {', '.join(vyber)}", flush=True)
     if not plan_hosted(odhadci, n, povolit_hosted):
         return 1
     print(f"{slozka}: KONTROLNÍ SADA (generované, popisky od oka), odhadci {', '.join(odhadci)}", flush=True)
@@ -1402,7 +1475,11 @@ def main_kontrola(slozka: Path, odhadci: list[str], cache: Path | None, vystup: 
             print(h)
         print(f"CHYBA: v {slozka / 'popisky.csv'} nejsou použitelné řádky nebo chybí fotky.")
         return 1
+    rows = souhlasne_pary(rows, [o for o in odhadci if o in POSILA_VEN], hlaseni)
     text = report_kontroly(slozka, rows, odhadci, casy, hlaseni, trenink) + f"\nKód app/vision {_otisk_kodu()}.\n"
+    if POCITADLO["soubor"] is not None:
+        text += (f"\nSkutečně odeslané HTTP dotazy na hostované API (dnes, model {hosted_model()}): "
+                 f"{POCITADLO['odeslano']} ze stropu {POCITADLO['strop']}.\n")
     vystup.mkdir(parents=True, exist_ok=True)
     zn = time.strftime("%Y%m%d_%H%M%S") + "_generovane"
     (vystup / f"eval_fnusa_{zn}.md").write_text(text, encoding="utf-8")
@@ -1678,6 +1755,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--hosted-varianty", default="",
                     help="varianty hostovaného odhadu vedle sebe, např. v1,v2,v2+check,v2+crops (tokeny: "
                          + ", ".join(HOSTED_TOKENY) + "); přidá i řádek pipeline; volá se jen s --povolit-hosted")
+    ap.add_argument("--max-dotazu", type=int, default=20,
+                    help="tvrdý strop skutečných HTTP dotazů na hostované API za den a model (vč. opakování; výchozí 20)")
+    ap.add_argument("--pary", default="", help="jen tyto páry/fotky (čárkami; id párů nebo názvy souborů kontrolní sady)")
     ap.add_argument("--max-paru", type=int, default=0,
                     help="nejvýš N párů, vybraných tak, aby pokryly rizikové formy (polévka, hromada, balené, kusy)")
     ap.add_argument("--limit", type=int, default=0, help="jen prvních N párů")
@@ -1715,6 +1795,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not odhadci or nezname:
         print(f"CHYBA: neznámý odhadce {', '.join(nezname) or '(prázdné)'}; k dispozici: {', '.join(ODHADCI)}.")
         return 1
+    if any(o in POSILA_VEN for o in odhadci) and a.povolit_hosted and HOSTED_BACKEND is None:
+        model = re.sub(r"[^A-Za-z0-9.-]+", "-", hosted_model())
+        nainstaluj_pocitadlo(a.vystup / f"hosted_dotazy_{time.strftime('%Y%m%d')}_{model}.json", a.max_dotazu)
 
     if not slozka.is_dir():
         print(f"CHYBA: složka {a.data} neexistuje.")
@@ -1729,7 +1812,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 1
         _otisk_kodu()
         return main_kontrola(slozka, odhadci, None if a.bez_cache else a.vystup / "eval_fnusa_cache", a.vystup, a.limit,
-                             {o: info_treninku(o) for o in odhadci}, hlaseni, a.max_paru, a.povolit_hosted)
+                             {o: info_treninku(o) for o in odhadci}, hlaseni, a.max_paru, a.povolit_hosted,
+                             [x.strip() for x in a.pary.split(",") if x.strip()])
     data = nacti_vahy(slozka / "vahy.csv", hlaseni)
     if not data:
         for h in hlaseni:
@@ -1747,7 +1831,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return 1
     synteticke = any(r.synteticke for rr in data.values() for r in rr)
     ids = sorted(data)[: a.limit or None]
-    if a.max_paru:
+    if a.pary:
+        ids = [x.strip() for x in a.pary.split(",") if x.strip() in data]
+    elif a.max_paru:
         kand = []
         for id_ in ids:
             rr = data[id_]

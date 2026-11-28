@@ -1,4 +1,4 @@
-"""Kitchen data -> one machine-readable table of meal components (data/fnusa/kontext_jidel.csv).
+"""Kitchen data -> one machine-readable table of meal components (app/vision/kontext_jidel.csv).
 
     .venv/Scripts/python.exe -m training.build_meal_context
 
@@ -45,7 +45,7 @@ from app.vision.menu import describe
 
 REPO = Path(__file__).resolve().parents[1]
 SRC = REPO / "hack-jak-brno-kolik-toho-pacient-snedl"
-OUT = REPO / "data" / "fnusa" / "kontext_jidel.csv"
+OUT = REPO / "app" / "vision" / "kontext_jidel.csv"  # shipped with the package, see app.vision.menu
 
 DIETS = ("3", "4", "9")
 # Diet 9 trays carry two menu meals (CTI-ME.txt); the label names the first one.

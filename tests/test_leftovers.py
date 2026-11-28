@@ -90,7 +90,14 @@ def reply(fracs, conf="high", same=True, overall=0.5):
                       for i, f in enumerate(fracs, 1) if f is not None]}
 
 
-def test_estimate_single_sample():
+@pytest.fixture
+def original_prompt(monkeypatch):
+    """LEFTOVER_PROMPT=v1: the original prompt and call pattern (one call per sample, no retry). The
+    default is v2 (kitchen context, a retry on an incomplete answer), see tests/test_leftovers_context.py."""
+    monkeypatch.setenv("LEFTOVER_PROMPT", "v1")
+
+
+def test_estimate_single_sample(original_prompt):
     backend = FakeBackend([reply([0.0, 1.0, 0.25, 0.0])])
     r = leftovers.estimate_leftovers(jpeg(), jpeg(), RECIPES, backend=backend, samples=1)
     assert [i["fraction_left"] for i in r.items] == [0.0, 1.0, 0.25, 0.0]
@@ -100,7 +107,7 @@ def test_estimate_single_sample():
     assert "1. polévka drůbeží" in backend.prompts[0] and "kind: soup" in backend.prompts[0]
 
 
-def test_estimate_median_and_flags():
+def test_estimate_median_and_flags(original_prompt):
     backend = FakeBackend([reply([0.0, 1.0, 0.2, None]), reply([0.1, 0.9, 0.8, None]), reply([0.0, 1.0, 0.3, None])])
     r = leftovers.estimate_leftovers(jpeg(), jpeg(), RECIPES, backend=backend, samples=3)
     assert [i["fraction_left"] for i in r.items] == [0.0, 1.0, 0.3, 1.0]  # missing item -> assumed untouched

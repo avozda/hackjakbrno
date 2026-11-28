@@ -66,7 +66,7 @@ SPECIFIC_PROMPTS: list[tuple[str, str]] = [
 ]
 
 
-# Detailed prompts for the meal context (data/fnusa/kontext_jidel.csv). They extend `classify()`:
+# Detailed prompts for the meal context (app/vision/kontext_jidel.csv). They extend `classify()`:
 # a recipe matched here gets a description that tells it apart from every other component of its
 # tray (soup vs stew, butter vs ham, rye slice vs roll); anything else falls back to classify().
 # Kept apart from SPECIFIC_PROMPTS on purpose: those feed the live pipeline whose FNUSA component
@@ -245,7 +245,8 @@ def components(date: str, meal: str, label_diet: str) -> list[Component]:
 
 
 # ---------------------------------------------------------------- meal context (status/odhad.md)
-CONTEXT_CSV = Path(__file__).resolve().parents[2] / "data" / "fnusa" / "kontext_jidel.csv"
+# Next to this module, not under data/: the api image and `railway up` take app/ but skip data/fnusa/.
+CONTEXT_CSV = Path(__file__).resolve().with_name("kontext_jidel.csv")
 MENU_DIETS = ("3", "4", "9")
 # Hours (local) at which the tray label's meal switches when no meal is given.
 MEAL_BY_HOUR = ((10, "Sn"), (15, "Ob"), (24, "Ve"))  # before 10:00 breakfast, before 15:00 lunch
