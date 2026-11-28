@@ -1,21 +1,30 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { scanFromURLAsync } from 'expo-camera';
 import Constants from 'expo-constants';
+import * as ImagePicker from 'expo-image-picker';
+import type { ReactNode } from 'react';
 import { DevSettings } from 'react-native';
 
-import { resolvePatient } from '../../api';
+import { isWristbandCode, resolvePatient } from '../../api';
 import { API_URL } from '../../config';
-import { saveIntroSeen, savePairedPatient, saveRole, shortCode } from '../../storage';
+import { loadPairedPatient, saveIntroSeen, savePairedPatient, saveRole, shortCode, type Role } from '../../storage';
+import { debugHooks } from './hooks';
+import { PatientQr } from './PatientQr';
 
 // Debug menu entries. To add one, append an object to DEBUG_ACTIONS; sections show in first-seen order.
-// `run` may return a string: it is shown under the list (info, results). `reload` restarts the JS app
-// afterwards so every screen re-reads storage. `confirm` asks before running.
+// `run` may return text or a component: it is shown under the list. `reload` restarts the JS app
+// afterwards so every screen re-reads storage. `confirm` asks before running. `when` limits the
+// entry to one view (the role saved on the phone).
+export type DebugContext = { role: Role | null; close: () => void };
+
 export type DebugAction = {
   section: string;
   title: string;
   description?: string;
   confirm?: string;
   reload?: boolean;
-  run: () => Promise<string | void> | string | void;
+  when?: (ctx: DebugContext) => boolean;
+  run: (ctx: DebugContext) => Promise<ReactNode | void> | ReactNode | void;
 };
 
 const APP_PREFIX = 'porce.';
@@ -29,6 +38,33 @@ function randomCode(): string {
 }
 
 export const DEBUG_ACTIONS: DebugAction[] = [
+  {
+    section: 'Pacient',
+    title: 'QR náramku',
+    description: 'QR spárovaného pacienta: naskenuj ho druhým telefonem nebo ulož obrázek',
+    when: ({ role }) => role === 'patient',
+    run: async () => {
+      const patient = await loadPairedPatient();
+      return patient ? <PatientQr code={patient.code} /> : 'Žádný spárovaný náramek.';
+    },
+  },
+  {
+    section: 'Sestra',
+    title: 'Nahrát QR z galerie',
+    description: 'Otevře pacienta z uloženého obrázku QR, jako by se naskenoval náramek',
+    when: ({ role }) => role === 'nurse',
+    run: async ({ close }) => {
+      const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+      if (picked.canceled || !picked.assets[0]) return;
+      const found = await scanFromURLAsync(picked.assets[0].uri, ['qr']);
+      const code = found.map((r) => r.data.trim()).find(isWristbandCode);
+      if (!code) return 'Na obrázku není QR náramku.';
+      const open = debugHooks.openPatient;
+      if (!open) return 'Nejdřív otevři pohled sestry.';
+      open(await resolvePatient(code));
+      close();
+    },
+  },
   {
     section: 'Data',
     title: 'Výchozí stav',

@@ -1,9 +1,10 @@
 import { Button, Card, ListGroup, Spinner, Typography } from 'heroui-native';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { DevSettings, Modal, Alert as NativeAlert, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DEBUG_ACTIONS, type DebugAction } from './actions';
+import { loadRole, type Role } from '../../storage';
+import { DEBUG_ACTIONS, type DebugAction, type DebugContext } from './actions';
 
 // Development-only debug menu: a thin orange strip on the left edge (above the footer) opens a sheet with the actions in
 // actions.ts. Long-press the tab to hide it until the next reload.
@@ -12,24 +13,37 @@ export function DebugMenu() {
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const [output, setOutput] = useState<string | null>(null);
+  const [output, setOutput] = useState<ReactNode>(null);
+  const [role, setRole] = useState<Role | null>(null);
   const insets = useSafeAreaInsets();
 
   if (!__DEV__ || hidden) return null;
 
-  const sections = [...new Set(DEBUG_ACTIONS.map((a) => a.section))];
+  const ctx: DebugContext = { role, close: () => setOpen(false) };
+  const actions = DEBUG_ACTIONS.filter((a) => !a.when || a.when(ctx));
+  const sections = [...new Set(actions.map((a) => a.section))];
+
+  function show() {
+    setOutput(null);
+    loadRole()
+      .catch(() => null)
+      .then((r) => {
+        setRole(r);
+        setOpen(true);
+      });
+  }
 
   async function run(action: DebugAction) {
     setBusy(action.title);
     setOutput(null);
     try {
-      const result = await action.run();
+      const result = await action.run(ctx);
       if (action.reload) {
         setOpen(false);
         DevSettings.reload();
         return;
       }
-      if (typeof result === 'string') setOutput(result);
+      if (result !== undefined) setOutput(result);
     } catch (e) {
       setOutput(`Chyba: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
@@ -49,7 +63,7 @@ export function DebugMenu() {
   return (
     <>
       <Pressable
-        onPress={() => setOpen(true)}
+        onPress={show}
         onLongPress={() => setHidden(true)}
         accessibilityLabel="Debug menu"
         hitSlop={12}
@@ -74,7 +88,7 @@ export function DebugMenu() {
                   {section}
                 </Typography>
                 <ListGroup>
-                  {DEBUG_ACTIONS.filter((a) => a.section === section).map((action) => (
+                  {actions.filter((a) => a.section === section).map((action) => (
                     <ListGroup.Item key={action.title} onPress={() => press(action)} disabled={!!busy}>
                       <ListGroup.ItemContent>
                         <ListGroup.ItemTitle>{action.title}</ListGroup.ItemTitle>
@@ -86,12 +100,16 @@ export function DebugMenu() {
                 </ListGroup>
               </View>
             ))}
-            {output && (
+            {output != null && (
               <Card>
                 <Card.Body>
-                  <Typography type="body-xs" selectable>
-                    {output}
-                  </Typography>
+                  {typeof output === 'string' ? (
+                    <Typography type="body-xs" selectable>
+                      {output}
+                    </Typography>
+                  ) : (
+                    output
+                  )}
                 </Card.Body>
               </Card>
             )}

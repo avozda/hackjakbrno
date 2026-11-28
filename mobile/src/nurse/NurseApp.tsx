@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { IntakeMeal, Patient } from '../api';
+import { useDebugHook } from '../dev/debug/hooks';
 import { Icon } from '../icons';
 import { TopBar } from '../layout';
 import { MascotDot } from '../Mascot';
@@ -28,6 +29,10 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   const [review, setReview] = useState<ReviewTarget | null>(null);
   // Loaded once for both tabs; reloaded after every flow and on pull to refresh.
   const data = usePatientData(patient?.patient_id ?? null);
+  useDebugHook('openPatient', (p) => {
+    setPatient(p);
+    setScreen('overview');
+  });
 
   async function newPhoto(intent: 'ask' | 'after' = 'ask') {
     if (!patient || capturing) return;
