@@ -24,3 +24,8 @@
     }
   }
 }
+
+/* Chart colour for meals at or under the low-intake threshold (yellow next to the red accent). */
+@theme inline {
+  --color-chart-low: #f5b301;
+}

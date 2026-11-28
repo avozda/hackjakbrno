@@ -148,7 +148,7 @@ export function LeftoversReview({ result, recipes, busy, onConfirm, initialOpen 
                 )}
                 </View>
                 <View className="h-1.5 overflow-hidden rounded-full bg-surface-secondary">
-                  <View className={`h-1.5 ${low ? 'bg-warning' : 'bg-muted'}`} style={{ width: `${round(eaten * 100)}%` }} />
+                  <View className="h-1.5 bg-accent" style={{ width: `${round(eaten * 100)}%` }} />
                 </View>
               </Card.Body>
             </Pressable>
