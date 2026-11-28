@@ -48,6 +48,12 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   }, []);
   const [capturing, setCapturing] = useState(false);
   const [review, setReview] = useState<ReviewTarget | null>(null);
+  const [justSaved, setJustSaved] = useState<string | null>(null); // after photo id: its row in Jídla pulses
+  useEffect(() => {
+    if (!justSaved) return;
+    const timer = setTimeout(() => setJustSaved(null), 6000);
+    return () => clearTimeout(timer);
+  }, [justSaved]);
   // Loaded once for both tabs; reloaded after every flow and on pull to refresh.
   const data = usePatientData(patient?.patient_id ?? null);
   useDebugHook('openPatient', (p) => open(p));
@@ -55,6 +61,8 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
 
   // After a confirm the screen closes; the toast says it's saved and offers to reopen it.
   function showSaved(s: Saved, owner: Patient) {
+    setScreen('meals');
+    setJustSaved(s.afterId);
     toast.show({
       variant: 'success',
       label: t('review.savedToast', { meal: s.title ?? t('common.meal') }),
@@ -230,7 +238,8 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
         onScreen={setScreen}
         onNew={() => newPhoto('ask')}
         onAfterPhoto={() => newPhoto('after')}
-        onReview={(m) =>
+        highlight={justSaved}
+      onReview={(m) =>
           m.before_document_reference_id &&
           m.after_document_reference_id &&
           setReview({
@@ -255,11 +264,12 @@ type NurseTabsProps = {
   onAfterPhoto: () => void;
   onReview: (meal: IntakeMeal) => void;
   onBack?: () => void;
+  highlight?: string | null;
 };
 
 // The tabbed home (top bar, Přehled / Jídla, bottom bar) as a display component; also rendered
 // by the dev gallery with sample data.
-export function NurseTabs({ patient, data, screen, capturing, onScreen, onNew, onAfterPhoto, onReview, onBack }: NurseTabsProps) {
+export function NurseTabs({ patient, data, screen, capturing, onScreen, onNew, onAfterPhoto, onReview, onBack, highlight }: NurseTabsProps) {
   const patientButton = (
     <Button variant="secondary" size="md" onPress={() => onScreen('patient')} accessibilityLabel={t('nurse.patientA11y', { code: shortCode(patient.code) })}>
       <Icon name="user" size={18} />
@@ -274,7 +284,7 @@ export function NurseTabs({ patient, data, screen, capturing, onScreen, onNew, o
       <TopBar right={patientButton} onBack={onBack} />
       <View className="flex-1">
         <FadeSwap id={screen}>
-          {screen === 'meals' ? <MealsTab data={data} onAfterPhoto={onAfterPhoto} onReview={onReview} /> : <OverviewTab data={data} />}
+          {screen === 'meals' ? <MealsTab data={data} onAfterPhoto={onAfterPhoto} onReview={onReview} highlight={highlight} /> : <OverviewTab data={data} />}
         </FadeSwap>
       </View>
       <BottomBar screen={screen} onScreen={onScreen} onNew={onNew} capturing={capturing} waiting={waiting} toConfirm={toConfirm} />

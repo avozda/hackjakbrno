@@ -1,24 +1,34 @@
 import { ListGroup, Typography } from 'heroui-native';
-import type { ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Image, View } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
 import { photoImageUrl, type IntakeMeal } from '../api';
 import { t } from '../i18n';
 import { Icon } from '../icons';
+import { CoachMark, type Rect } from '../CoachMark';
 import { Notice, Page } from '../layout';
 import { MascotEmpty, MascotLoading } from '../Mascot';
+import { loadTipSeen, saveTipSeen } from '../storage';
 import { shortDate } from '../text';
 import { formatDay, formatTime, intakeBar, intakeText, isToday, mealsNewestFirst, type PatientData } from './intake';
 import { mealName } from './TrayFlow';
 
-type Props = { data: PatientData; onAfterPhoto: () => void; onReview: (meal: IntakeMeal) => void };
+// highlight: the after photo id of a meal just confirmed; its row pulses, and the first time ever a
+// tip explains that this is where confirmed meals go.
+type Props = { data: PatientData; onAfterPhoto: () => void; onReview: (meal: IntakeMeal) => void; highlight?: string | null };
 
 const pct = (value: number | null) => (value == null ? '?' : `${Math.round(value)} %`);
 // Any meal with both photos can be opened: an estimate for review, a confirmed one as a read-only detail.
 const hasPhotos = (m: IntakeMeal) => !!m.before_document_reference_id && !!m.after_document_reference_id;
 
 // Meals grouped by what the nurse has to do next: take the after photo, confirm an estimate, nothing.
-export function MealsTab({ data, onAfterPhoto, onReview }: Props) {
+export function MealsTab({ data, onAfterPhoto, onReview, highlight }: Props) {
+  const [tip, setTip] = useState<Rect | null>(null);
+  const found = useCallback(async (rect: Rect) => {
+    if (await loadTipSeen('savedMeal')) return;
+    setTip(rect);
+  }, []);
   const { intake, openTray, error, loading, refreshing, reload } = data;
 
   if (loading) return <MascotLoading />;
@@ -32,6 +42,16 @@ export function MealsTab({ data, onAfterPhoto, onReview }: Props) {
   return (
     <Page refreshing={refreshing} onRefresh={reload}>
       <Typography.Heading type="h3">{t('nurse.meals')}</Typography.Heading>
+      <CoachMark
+        target={tip}
+        title={t('tip.savedTitle')}
+        text={t('tip.savedText')}
+        button={t('tip.ok')}
+        onDone={() => {
+          setTip(null);
+          saveTipSeen('savedMeal').catch(() => undefined);
+        }}
+      />
       {error && <Notice status="danger">{error}</Notice>}
 
       {!waiting && meals.length === 0 && <MascotEmpty text={t('overview.empty')} />}
@@ -60,7 +80,7 @@ export function MealsTab({ data, onAfterPhoto, onReview }: Props) {
           {/* the only meals the nurse has to act on: outlined like a warning */}
           <ListGroup className="border border-warning/40">
             {unconfirmed.map((m, i) => (
-              <MealRow key={m.at + i} meal={m} onPress={hasPhotos(m) ? () => onReview(m) : undefined} />
+              <MealRow key={m.at + i} meal={m} onPress={hasPhotos(m) ? () => onReview(m) : undefined} glow={!!highlight && m.after_document_reference_id === highlight} onFound={found} />
             ))}
           </ListGroup>
         </Section>
@@ -71,7 +91,7 @@ export function MealsTab({ data, onAfterPhoto, onReview }: Props) {
         <Section key={day.key} title={dayTitle(day.meals[0].at)}>
           <ListGroup>
             {day.meals.map((m, i) => (
-              <MealRow key={m.at + i} meal={m} showDay={false} onPress={hasPhotos(m) ? () => onReview(m) : undefined} />
+              <MealRow key={m.at + i} meal={m} showDay={false} onPress={hasPhotos(m) ? () => onReview(m) : undefined} glow={!!highlight && m.after_document_reference_id === highlight} onFound={found} />
             ))}
           </ListGroup>
         </Section>
@@ -115,7 +135,21 @@ function Section({ title, count, children }: { title: string; count?: number; ch
 
 // The section says the status; the row shows what was left (the after photo) and how much was
 // eaten: one bar for energy (red to green, see intakeTier), protein as text beside it.
-function MealRow({ meal, onPress, showDay = true }: { meal: IntakeMeal; onPress?: () => void; showDay?: boolean }) {
+type RowProps = { meal: IntakeMeal; onPress?: () => void; showDay?: boolean; glow?: boolean; onFound?: (rect: Rect) => void };
+
+function MealRow({ meal, onPress, showDay = true, glow = false, onFound }: RowProps) {
+  // The just-confirmed meal: an accent outline pulses twice, so the eye finds where it went.
+  const reduced = useReducedMotion();
+  const ring = useSharedValue(0);
+  const box = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    if (!glow) return;
+    ring.value = reduced ? 1 : withSequence(withRepeat(withSequence(withTiming(1, { duration: 300 }), withTiming(0.35, { duration: 300 })), 2), withDelay(600, withTiming(0, { duration: 400 })));
+    // after layout settles: tell the screen where the row is (for the first-time tip)
+    const timer = setTimeout(() => box.current?.measureInWindow((x, y, width, height) => width && onFound?.({ x, y, width, height })), 350);
+    return () => clearTimeout(timer);
+  }, [glow, reduced, ring, onFound]);
+  const ringStyle = useAnimatedStyle(() => ({ opacity: ring.value }));
   const energy = meal.energy_percent;
   const title = `${meal.meal ? `${mealName(meal.meal) ?? meal.meal} · ` : ''}${showDay ? `${formatDay(meal.at)} · ` : ''}${formatTime(meal.at)}`;
   const eaten = `${t('meals.eatenA11y', { value: pct(energy), label: t('meals.energy') })}, ${t('meals.eatenA11y', { value: pct(meal.protein_percent), label: t('meals.protein') })}`;
@@ -143,6 +177,7 @@ function MealRow({ meal, onPress, showDay = true }: { meal: IntakeMeal; onPress?
         </Typography>
       </ListGroup.ItemContent>
       {onPress && <ListGroup.ItemSuffix />}
+      <Animated.View ref={box} pointerEvents="none" className="absolute inset-0 rounded-2xl border-2 border-accent" style={ringStyle} />
     </ListGroup.Item>
   );
 }
