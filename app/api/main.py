@@ -9,6 +9,7 @@ Run: `make api` locally, or the Dockerfile on Railway (see docs/deploy.md).
 """
 
 import asyncio
+import hmac
 import importlib
 import logging
 import os
@@ -42,6 +43,10 @@ def fake_ai(request: Request) -> dict | None:
     """
     if not config.ALLOW_FAKE_AI or request.headers.get("x-fake-ai", "").strip().lower() not in ("1", "true"):
         return None
+    # With FAKE_AI_KEY set, a fake request without the key is refused (not silently sent to the
+    # real model, which would cost model calls for a test photo).
+    if config.FAKE_AI_KEY and not hmac.compare_digest(request.headers.get("x-fake-ai-key", "").strip(), config.FAKE_AI_KEY):
+        raise HTTPException(403, "X-Fake-AI needs a valid X-Fake-AI-Key")
     spec: dict = {}
     if request.headers.get("x-fake-tag"):
         spec["tag"] = request.headers["x-fake-tag"].strip()
@@ -187,7 +192,8 @@ async def health():
     commit = os.getenv("RAILWAY_GIT_COMMIT_SHA", "").strip()[:7] or None
     rows, source = _meal_context_info()
     return {"status": "ok", "commit": commit, "meal_context_rows": rows, "meal_context_source": source,
-            "fake_ai": config.ALLOW_FAKE_AI, "fake_stay": config.ALLOW_FAKE_AI}
+            "fake_ai": config.ALLOW_FAKE_AI, "fake_stay": config.ALLOW_FAKE_AI,
+            "fake_ai_key": bool(config.FAKE_AI_KEY)}
 
 
 @app.post("/v1/patients/resolve", response_model=PatientOut)

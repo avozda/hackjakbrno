@@ -260,6 +260,21 @@ def test_fake_ai_backdates_and_flags(fake, monkeypatch):
     assert obs["effectiveDateTime"] == at
 
 
+def test_fake_ai_key(fake, monkeypatch):
+    monkeypatch.setattr(fake_ai.menu, "lookup", lambda date, diet, meal: RECIPES)
+    monkeypatch.setattr(fake_ai.fhir_store, "save_nutrition_order", lambda *a, **kw: {"id": "no9"})
+    monkeypatch.setattr(main.config, "FAKE_AI_KEY", "s3cret")
+    with TestClient(main.app) as client:
+        assert client.get("/health").json()["fake_ai_key"] is True
+        for key in (None, "wrong"):
+            headers = {"X-Fake-AI": "1", **({"X-Fake-AI-Key": key} if key else {})}
+            assert client.post("/v1/patients/p1/photos", files={"file": ("b.jpg", BEFORE)}, headers=headers).status_code == 403
+        ok = client.post("/v1/patients/p1/photos", files={"file": ("b.jpg", BEFORE)},
+                         headers={"X-Fake-AI": "1", "X-Fake-AI-Key": "s3cret", "X-Fake-Tag": "3/Ob/2026-11-23"})
+        assert ok.status_code == 201
+        assert client.get(f"/v1/photos/{ok.json()['document_reference_id']}/tray").json()["result"]["tag"]["source"] == "fake-ai"
+
+
 def test_task_view_parses_result():
     task = {"id": "t", "status": "completed", "lastModified": "x",
             "output": [{"type": {"text": "leftovers"}, "valueString": json.dumps({"items": []})}]}
