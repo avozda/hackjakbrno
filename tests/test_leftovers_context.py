@@ -152,17 +152,32 @@ def test_v1_ignores_overall_vs_items():
 
 
 def test_v2_overall_vs_portion_weighted_mean():
-    # portions: soup 200 ml, pork 90 g, potatoes 200 g, kale 150 g; pork and kale left = 240/640 = 0.375 left
-    fracs = [0.0, 1.0, 0.0, 1.0]
-    r = run(NewBackend([v2_reply(fracs, overall=0.1)]), LEFTOVER_PROMPT="v2")
-    assert not r.needs_confirmation and r.warnings == []  # unweighted mean 0.5 would flag it
+    # kitchen context grams: soup 200, pork with gravy 240, potatoes 200, kale 150; only the pork left = 240/790
+    fracs = [0.0, 1.0, 0.0, 0.0]
+    r = run(NewBackend([v2_reply(fracs, overall=0.6)]), LEFTOVER_PROMPT="v2")
+    assert not r.needs_confirmation and r.warnings == []  # the name's 90 g of pork (90/640 = 0.14) would flag it
     r = run(NewBackend([v2_reply(fracs, overall=0.9)]), LEFTOVER_PROMPT="v2")
     assert r.needs_confirmation
+    assert "overall estimate 0.90 disagrees with the portion-weighted item mean 0.30" in r.warnings
+
+
+def test_v2_overall_check_without_context_weighs_by_the_portion_in_the_name(monkeypatch):
+    monkeypatch.setattr(leftovers, "_meal_context", lambda recipes: None)
+    # portions from the names: soup 200 ml, pork 90 g, potatoes 200 g, kale 150 g; pork and kale left = 240/640
+    r = run(NewBackend([v2_reply([0.0, 1.0, 0.0, 1.0], overall=0.9)]), LEFTOVER_PROMPT="v2")
     assert "overall estimate 0.90 disagrees with the portion-weighted item mean 0.38" in r.warnings
 
 
-def test_v2_overall_check_skipped_without_a_portion():
-    recipes = [*RECIPES[:3], Recipe("Ob", "*jablko", 218, 0.3, 13.8, 0.2)]  # fruit: no planned portion
+def test_v2_overall_check_runs_on_context_grams_where_the_name_has_no_portion():
+    recipes = [*RECIPES[:3], Recipe("Ob", "*jablko", 218, 0.3, 13.8, 0.2)]  # fruit: no portion in the name
+    r = run(NewBackend([v2_reply([0.0, 0.0, 0.0, 0.0], overall=0.95)]), recipes, LEFTOVER_PROMPT="v2")
+    assert r.items[3]["portion"] is None  # the nurse-facing portion stays as it was
+    assert r.needs_confirmation
+    assert "overall estimate 0.95 disagrees with the portion-weighted item mean 0.00" in r.warnings
+
+
+def test_v2_overall_check_skipped_without_any_weight():
+    recipes = [*RECIPES[:3], Recipe("Ob", "*kiwi", 218, 0.3, 13.8, 0.2)]  # not in the table, no portion in the name
     r = run(NewBackend([v2_reply([0.0, 0.0, 0.0, 0.0], overall=0.95)]), recipes, LEFTOVER_PROMPT="v2")
     assert r.items[3]["portion"] is None
     assert not r.needs_confirmation and r.warnings == []
@@ -210,19 +225,79 @@ def test_v2_incomplete_answer_is_asked_again_once():
     assert len(be.prompts) == 2 and not r.needs_confirmation and r.warnings == []
 
 
+def test_v2_retry_tells_the_model_what_was_wrong():
+    be = NewBackend([v2_reply([0.0, 1.0, 0.25, 0.0], drop=(2,)), v2_reply([0.0, 1.0, 0.25, 0.0])])
+    run(be, LEFTOVER_PROMPT="v2")
+    first, second = be.prompts
+    assert second.startswith(first) and second != first
+    assert "missing items 2" in second[len(first):] and "item_1 ... item_4" in second[len(first):]
+
+
+def test_v2_two_incomplete_answers_are_merged():
+    be = NewBackend([v2_reply([0.0, 0.9, 0.25, 0.0], drop=(3,)), v2_reply([0.0, 1.0, 0.25, 0.0], drop=(2,))])
+    r = run(be, LEFTOVER_PROMPT="v2")
+    assert len(be.prompts) == 2
+    assert [i["fraction_left"] for i in r.items] == [0.0, 0.9, 0.25, 0.0]  # item 2 from the first answer
+    assert all(i["estimated"] for i in r.items) and not r.needs_confirmation
+    assert r.warnings == ["model answer completed from two attempts"]
+
+
 @pytest.mark.parametrize("bad", [
-    v2_reply([0.0, 1.0, 0.25, 0.0], drop=(2,)),
-    {**v2_reply([0.0, 1.0, 0.25, 0.0]), "items": {**v2_reply([0.0, 1.0, 0.25, 0.0])["items"],
-                                                  "item_2": {"after": "x", "fraction_left": 1.4, "confidence": "high"}}},
+    v2_reply([0.0, 1.0, 0.25, 0.0], overall=0.4, drop=(2,)),
+    {**v2_reply([0.0, 1.0, 0.25, 0.0], overall=0.4),
+     "items": {**v2_reply([0.0, 1.0, 0.25, 0.0])["items"],
+               "item_2": {"after": "x", "fraction_left": 1.4, "confidence": "high"}}},
 ])
-def test_v2_still_incomplete_falls_back_to_assumed_untouched(bad):
+def test_v2_still_incomplete_falls_back_to_the_whole_tray_estimate(bad):
     be = NewBackend([bad, bad])
     r = run(be, LEFTOVER_PROMPT="v2")
     assert len(be.prompts) == 2
-    assert r.items[1]["fraction_left"] == 1.0 and not r.items[1]["estimated"]
+    assert r.items[1]["fraction_left"] == 0.4 and not r.items[1]["estimated"] and r.items[1]["confidence"] == "low"
     assert r.needs_confirmation
     assert any("incomplete after a retry" in w for w in r.warnings)
-    assert any("no estimate for 'vepřová pečeně selská N'; assumed untouched" in w for w in r.warnings)
+    assert any("no estimate for 'vepřová pečeně selská N'; used the whole-tray estimate 0.40" in w for w in r.warnings)
+
+
+def test_combine_without_a_fallback_assumes_untouched():
+    rows, warnings = leftovers.combine(RECIPES, [v1_reply([0.0, None, 0.25, 0.0])])
+    assert rows[1]["fraction_left"] == 1.0 and not rows[1]["estimated"]
+    assert warnings == ["model gave no estimate for 'vepřová pečeně selská N'; assumed untouched"]
+
+
+# ---------------------------------------------------------------- food outside the menu, log
+@pytest.mark.parametrize(("seen", "warned"), [("a banana and a yoghurt", True), ("", False), ("None.", False),
+                                              ("no", False), ("N/A", False)])
+def test_v2_food_outside_the_menu_is_a_warning(seen, warned):
+    reply = {**v2_reply([0.0, 1.0, 0.25, 0.0]), "extra_food_seen": seen}
+    r = run(NewBackend([reply]), LEFTOVER_PROMPT="v2")
+    assert r.warnings == (["food in the photos that is not on the menu: a banana and a yoghurt"] if warned else [])
+    assert not r.needs_confirmation and r.extra_food_seen == seen.strip()
+
+
+def test_v1_does_not_warn_about_food_outside_the_menu():
+    reply = {**v1_reply([0.0, 1.0, 0.25, 0.0]), "extra_food_seen": "a banana"}
+    assert run(OldBackend([reply]), LEFTOVER_PROMPT="v1").warnings == []
+
+
+def test_estimate_logs_how_much_context_the_prompt_had(caplog):
+    recipes = [RECIPES[0], Recipe("Ob", "*neznámý knedlík", 100, 1, 1, 1)]
+    with caplog.at_level("INFO", logger="app.tray.leftovers"):
+        run(NewBackend([v2_reply([0.5, 0.5])]), recipes, LEFTOVER_PROMPT="v2")
+    assert "prompt v2, meal context 1/2 items" in caplog.text
+
+
+def test_meal_context_failure_is_logged(monkeypatch, caplog):
+    real = importlib.import_module
+
+    def no_vision(name, *a, **kw):
+        if name.startswith("app.vision"):
+            raise ModuleNotFoundError(name)
+        return real(name, *a, **kw)
+
+    monkeypatch.setattr(importlib, "import_module", no_vision)
+    with caplog.at_level("INFO", logger="app.tray.leftovers"):
+        run(NewBackend([v2_reply([0.0, 1.0, 0.25, 0.0])]), LEFTOVER_PROMPT="v2")
+    assert "meal context unavailable" in caplog.text and "meal context 0/4 items" in caplog.text
 
 
 def test_v2_with_old_backend_and_doubled_item():

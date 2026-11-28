@@ -8,9 +8,11 @@ It never sees nutrient values and does no arithmetic; app/tray/intake.py does th
 
 Default (LEFTOVER_PROMPT=v2): before the model, the kitchen meal context goes into the prompt per item
 (form, container, planned grams, what counts as left; app.vision.menu, the original kind line where the table
-lacks the item); after it, the answer is validated against a per-tray schema and asked once more if an
-item is missing, doubled or out of range, the overall estimate is checked against the portion-weighted
-item mean, and an answer without a single valid item raises like v1 does.
+lacks the item); after it, the answer is validated against a per-tray schema and asked once more, naming
+the problem, if an item is missing, doubled or out of range (valid items of both answers are kept; an item
+still missing takes the whole-tray estimate and goes to the nurse), the overall estimate is checked against
+the item mean weighted by the kitchen's grams, food outside the menu becomes a warning, and an answer
+without a single valid item raises like v1 does. One log line per estimate says how much context it had.
 
 Switches:
     LEFTOVER_PROMPT=v1      the original prompt and answer format, without the checks above
@@ -24,6 +26,7 @@ import base64
 import importlib
 import inspect
 import json
+import logging
 import os
 import re
 import statistics
@@ -38,6 +41,8 @@ from pydantic import BaseModel, ConfigDict, Field, create_model
 from app.tray import intake
 from app.tray.items import BREAD, COUNTABLE, LOOSE, SOUP, display_name, item_kind, planned_portion, planned_portion_amount
 from app.tray.tag_reader import jpeg_bytes, load_image, resize_long
+
+log = logging.getLogger(__name__)
 
 # Samples disagreeing by more than this on an item -> ask the nurse.
 MAX_SPREAD = 0.25
@@ -142,6 +147,7 @@ class MealContext:
     lines: list[str | None]  # per item; None = not in the kitchen table -> today's kind line
     rules: list[str]  # what counts as left, for the forms present
     shared_plate: list[int]  # item numbers usually served together on one plate
+    grams: list[float | None] = field(default_factory=list)  # per item: the kitchen's planned portion
 
 
 def _meal_context(recipes: list) -> MealContext | None:
@@ -152,8 +158,10 @@ def _meal_context(recipes: list) -> MealContext | None:
         if not any(comps):
             return None
         return MealContext([menu.component_line_en(c, energy=False) if c else None for c in comps],
-                           menu.rules_en(comps), [i for i, c in enumerate(comps, 1) if c and c.nadoba == "plate"])
-    except Exception:
+                           menu.rules_en(comps), [i for i, c in enumerate(comps, 1) if c and c.nadoba == "plate"],
+                           [c.gramy_norma if c else None for c in comps])
+    except Exception as exc:
+        log.warning("meal context unavailable, the prompt goes without it: %r", exc)
         return None
 
 
@@ -274,8 +282,9 @@ def _prepare(image: bytes | str | Image.Image, max_edge: int) -> bytes:
     return jpeg_bytes(resize_long(load_image(image), max_edge), quality=88)
 
 
-def combine(recipes: list, replies: list[dict]) -> tuple[list[dict], list[str]]:
-    """Per-item median over model replies. Returns item rows and warnings."""
+def combine(recipes: list, replies: list[dict], fallback: float | None = None) -> tuple[list[dict], list[str]]:
+    """Per-item median over model replies. Returns item rows and warnings. An item no reply estimated
+    takes `fallback` (v2: the model's whole-tray estimate) or counts as untouched; the nurse confirms either."""
     warnings: list[str] = []
     rows = []
     for i, r in enumerate(recipes, 1):
@@ -287,9 +296,13 @@ def combine(recipes: list, replies: list[dict]) -> tuple[list[dict], list[str]]:
         if values:
             frac = statistics.median(values)
             spread = max(values) - min(values)
-        else:
+        elif fallback is None:
             frac, spread = 1.0, 0.0
             warnings.append(f"model gave no estimate for '{display_name(name)}'; assumed untouched")
+        else:
+            frac, spread = fallback, 0.0
+            warnings.append(f"model gave no estimate for '{display_name(name)}'; used the whole-tray estimate "
+                            f"{fallback:.2f}")
         conf = "low" if not values or "low" in confs else ("medium" if "medium" in confs else "high")
         note = next((e.get("note", "") for e in found if intake.clamp_fraction(e.get("fraction_left")) == frac),
                     found[0].get("note", "") if found else "")
@@ -376,21 +389,43 @@ def _v2_items(reply: dict, n: int) -> tuple[list[dict], list[str]]:
     return items, list(dict.fromkeys(problems))
 
 
+RETRY_NOTE = """
+Your previous answer could not be used: {problems}.
+Answer again with every key item_1 ... item_{n} exactly once and each fraction_left between 0.0 and 1.0.
+"""
+
+
 def _ask_v2(backend, prompt: str, before: bytes, after: bytes, n: int, crops, warnings: list[str]) -> dict:
-    """v2: ask with the tray's schema; a missing, doubled or out-of-range item -> ask once more. Still not
-    complete: the valid items stay and the rest fall to combine()'s 'assumed untouched' + needs_confirmation;
+    """v2: ask with the tray's schema; a missing, doubled or out-of-range item -> ask once more, telling the
+    model what was wrong. A complete second answer is used as it is. Still not complete: the valid items of
+    both answers stay (the later one wins) and the rest fall to combine()'s fallback + needs_confirmation;
     no valid item at all -> RuntimeError, as v1 when the model gives no parseable answer."""
     schema = reply_model_v2(n)
+    kept: dict[int, dict] = {}
+    ask = prompt
     for _ in range(2):
-        reply = _ask(backend, prompt, before, after, schema=schema, crops=crops)
+        reply = _ask(backend, ask, before, after, schema=schema, crops=crops)
         items, problems = _v2_items(reply, n)
         if not problems:
-            break
-    else:
-        if not items:
-            raise RuntimeError("leftover model returned no parseable answer")
+            return {**reply, "items": items}
+        kept.update({item["index"]: item for item in items})
+        ask = prompt + RETRY_NOTE.format(problems="; ".join(problems), n=n)
+    if not kept:
+        raise RuntimeError("leftover model returned no parseable answer")
+    if len(kept) < n:
         warnings.append("model answer incomplete after a retry: " + "; ".join(problems))
-    return {**reply, "items": items}
+    else:
+        warnings.append("model answer completed from two attempts")
+    return {**reply, "items": [kept[i] for i in sorted(kept)]}
+
+
+NO_EXTRA_FOOD = {"", "none", "no", "nothing", "n/a", "na", "-", "none seen", "no extra food"}
+
+
+def _extra_food(replies: list[dict]) -> str:
+    """What the replies name as food outside the menu, without the ways of saying 'nothing'."""
+    seen = [str(r.get("extra_food_seen") or "").strip() for r in replies]
+    return "; ".join(dict.fromkeys(s for s in seen if s.lower().rstrip(".") not in NO_EXTRA_FOOD))
 
 
 def _check_hints(rows: list[dict], hints: list[dict]) -> list[str]:
@@ -417,7 +452,8 @@ def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: i
     edge = max_edge or config.LEFTOVER_MAX_EDGE
     b, a = _prepare(before, edge), _prepare(after, edge)
     v2 = _setting("LEFTOVER_PROMPT", "v2", ("v1", "v2")) == "v2"
-    prompt = build_prompt_v2(recipes, _meal_context(recipes)) if v2 else build_prompt(recipes)
+    context = _meal_context(recipes) if v2 else None
+    prompt = build_prompt_v2(recipes, context) if v2 else build_prompt(recipes)
     hints = None
     preprocess = os.getenv("LEFTOVER_PREPROCESS", "").strip().lower() == "vision"
     check = _setting("LEFTOVER_HINTS", "prompt", ("prompt", "check")) == "check"
@@ -435,7 +471,10 @@ def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: i
         replies = [_ask_v2(backend, prompt, b, a, len(recipes), crops, retried) for _ in range(samples)]
     else:
         replies = [_ask(backend, prompt, b, a, crops=crops) for _ in range(samples)]
-    rows, warnings = combine(recipes, replies)
+    overall = [intake.clamp_fraction(r["overall_fraction_left"]) for r in replies
+               if r.get("overall_fraction_left") is not None]
+    # v2: an item the model left out takes its whole-tray estimate, a better guess than "untouched"
+    rows, warnings = combine(recipes, replies, fallback=round(statistics.median(overall), 3) if v2 and overall else None)
     warnings[:0] = list(dict.fromkeys(retried))
     if preprocess and hints is None:
         warnings.append("local vision preprocessing unavailable")
@@ -445,12 +484,12 @@ def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: i
         warnings.append("container close-ups unavailable")
 
     same_tray = sum(bool(r.get("same_tray", True)) for r in replies) * 2 > len(replies) - 1  # majority (ties: same)
-    overall = [intake.clamp_fraction(r["overall_fraction_left"]) for r in replies
-               if r.get("overall_fraction_left") is not None]
     extra = "; ".join(dict.fromkeys(r.get("extra_food_seen", "").strip() for r in replies if r.get("extra_food_seen")))
 
     if not same_tray:
         warnings.append("BEFORE and AFTER look like different trays")
+    if v2 and _extra_food(replies):  # the menu may not match the tray; how often models fill this is not measured
+        warnings.append("food in the photos that is not on the menu: " + _extra_food(replies))
     low = [display_name(r["name"]) for r in rows if r["confidence"] == "low"]
     if low:
         warnings.append("low confidence: " + ", ".join(low))
@@ -458,7 +497,9 @@ def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: i
     if unsteady:
         warnings.append("estimates disagree between samples: " + ", ".join(unsteady))
     inconsistent = False
-    weights = [(r.get("portion") or {}).get("amount") for r in rows]
+    # weights: the kitchen's grams where the context table has the item, else the portion in the recipe name
+    grams = [*(context.grams if context else []), *[None] * len(rows)]
+    weights = [g or (r.get("portion") or {}).get("amount") for g, r in zip(grams, rows)]
     if v2 and overall and all(weights):  # an item without a known portion: no fair weighting, skip
         item_mean = sum(w * r["fraction_left"] for w, r in zip(weights, rows)) / sum(weights)
         inconsistent = abs(statistics.median(overall) - item_mean) > MAX_GAP
@@ -469,14 +510,18 @@ def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: i
     totals = intake.eaten(recipes, [r["fraction_left"] for r in rows])
     for row, eaten_row in zip(rows, totals["items"]):
         row.update({k: eaten_row[k] for k in intake.NUTRIENTS})  # eaten amounts per item
+    needs_confirmation = bool(not same_tray or low or unsteady or inconsistent
+                              or any(not r["estimated"] for r in rows))
+    log.info("leftovers: prompt %s, meal context %s/%d items, %d warning(s), needs_confirmation=%s",
+             "v2" if v2 else "v1", sum(bool(line) for line in context.lines) if context else 0, len(rows),
+             len(warnings), needs_confirmation)
     return LeftoverResult(
         items=rows,
         overall_fraction_left=round(statistics.median(overall), 3) if overall else None,
         same_tray=same_tray,
         extra_food_seen=extra,
         intake={k: v for k, v in totals.items() if k != "items"},
-        needs_confirmation=bool(not same_tray or low or unsteady or inconsistent
-                                or any(not r["estimated"] for r in rows)),
+        needs_confirmation=needs_confirmation,
         warnings=warnings,
         model=getattr(backend, "name", type(backend).__name__),
         samples=samples,
