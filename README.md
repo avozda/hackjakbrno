@@ -63,6 +63,29 @@ make eval-tags    # accuracy on the 14 kitchen photos (TAG_MODEL_URL/TAG_MODEL p
 
 Evaluation on the 14 photos × 3 versions (original, rotated 90°, downscaled to 1000 px): diet, meal and date are all correct on 14/14 original and 14/14 rotated photos, and 13/14 at 1000 px (measured with the plate check run on every image). FHIR round trip: 14/14. Typical time is about 5 s per tray on an M4. It is only 14 photos from one phone, so re-check on photos from the ward.
 
+## Before/after photos → what was eaten (implemented, eval pending)
+
+After the meal, the nurse scans the wristband again; the app finds the tray still waiting for its after photo, shows the before photo as a framing guide and uploads the after photo.
+
+1. **Hosted vision LLM** (`LEFTOVER_MODEL`, Gemini by default; `openai:…` / `anthropic:…` also work) gets both photos and the tray's menu items, each with a kind (`soup`: fill level, `countable`/`bread`: count pieces, `loose`: area and height) and the normal portion from `gramaz-pokrmu.csv`. It returns **fraction left per item** plus confidence; it never sees nutrient values (`app/tray/leftovers.py`, `app/tray/items.py`).
+2. **Python does the arithmetic**: eaten = Σ (1 − fraction left) × recipe energy/protein/carbs/fat (`app/tray/intake.py`). `LEFTOVER_SAMPLES=3` takes the per-item median.
+3. Low confidence, samples disagreeing, or "different tray" → `needs_confirmation`. The app shows each item with quarter buttons (eaten 0 · ¼ · ½ · ¾ · all), low-confidence rows highlighted; **Confirm** stores the corrected values.
+4. **FHIR R4**: an `Observation` (`urn:stoptusinapp:observation|meal-intake`) per tray, eaten nutrients and % of served as components, one component per item's fraction left, `basedOn` the `NutritionOrder`, `derivedFrom` both photos; `preliminary` from the model, `final` once confirmed. Low intake = 2 of the last 3 meals at ≤ 50 % of served energy.
+
+API: `GET /v1/patients/{id}/open-tray`, `POST /v1/photos/{before_doc}/after`, `GET|PUT /v1/photos/{after_doc}/leftovers`, `GET /v1/photos/{doc}/image`, `GET /v1/patients/{id}/intake`.
+
+**Evaluation** (no real leftover photos exist yet, so the after photos are made):
+
+```sh
+make synthetic-afters   # 14 photos × scenarios (none / all / half / protein_left / soup_only|bread_only / random), drawn by
+                        # LEFTOVER_IMAGE_MODEL, + real pairs: same menu on another tray, different menus; resumable
+make review-afters      # open data/leftovers/review.html: fix each label to what the AFTER image shows, download labels.csv
+make eval-leftovers     # MAE of fraction left, right quarter, bias, kcal/protein error vs baselines (eyeball, 50 %, ate all)
+make eval-leftovers ARGS="--model openai:gpt-5.2 --samples 3"   # compare providers / sampling (answers cached per pair)
+```
+
+Generated after photos are not real leftovers, and Gemini grading Gemini's edits flatters it: check with a second provider and treat the numbers as a pipeline check, not clinical accuracy.
+
 ## Contents
 
 | Path | What |

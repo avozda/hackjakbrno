@@ -2,6 +2,8 @@
 
 Resolves wristband codes to FHIR Patients, stores tray photos in IRIS and reads each photo's
 tray tag in the background (app/api/tray.py); the app polls GET /v1/photos/{id}/tray.
+An after-meal photo of the same tray is compared with it in the background (app/api/leftovers.py);
+the app polls GET /v1/photos/{after}/leftovers and the nurse confirms with PUT.
 
 Run: `make api` locally, or the Dockerfile on Railway (see docs/deploy.md).
 """
@@ -11,12 +13,12 @@ import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
-from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from app import config
-from app.api import fhir, tray
+from app.api import fhir, leftovers, tray
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("api")
@@ -33,15 +35,16 @@ def sniff_image_type(data: bytes) -> str | None:
 
 
 async def resume_unfinished_tasks() -> None:
-    """Re-run tray Tasks a previous api process left unfinished."""
-    try:
-        ids = await asyncio.to_thread(tray.unfinished_task_ids)
-    except Exception as exc:  # IRIS not up yet: not fatal, new uploads still work
-        log.warning("could not look for unfinished tray tasks: %s", exc)
-        return
-    for task_id in ids:
-        log.info("resuming Task/%s", task_id)
-        await asyncio.to_thread(tray.process_task, task_id)
+    """Re-run tray and leftovers Tasks a previous api process left unfinished."""
+    for module in (tray, leftovers):
+        try:
+            ids = await asyncio.to_thread(module.unfinished_task_ids)
+        except Exception as exc:  # IRIS not up yet: not fatal, new uploads still work
+            log.warning("could not look for unfinished %s tasks: %s", module.__name__, exc)
+            continue
+        for task_id in ids:
+            log.info("resuming Task/%s", task_id)
+            await asyncio.to_thread(module.process_task, task_id)
 
 
 @asynccontextmanager
@@ -85,6 +88,32 @@ class PhotoOut(BaseModel):
     tray: TrayStatus
 
 
+class LeftoverStatus(BaseModel):
+    status: str  # FHIR Task.status of the leftover estimate
+    task_id: str | None = None
+    updated_at: str | None = None
+    result: dict | None = None  # items (fraction_left, confidence, eaten nutrients), intake, warnings
+    error: str | None = None
+
+
+class AfterPhotoOut(BaseModel):
+    patient_id: str
+    before_document_reference_id: str
+    document_reference_id: str
+    size: int
+    created_at: str
+    leftovers: LeftoverStatus
+
+
+class OpenTrayOut(BaseModel):
+    before_document_reference_id: str | None = None
+    tray: TrayStatus | None = None
+
+
+class CorrectionIn(BaseModel):
+    fractions_left: list[float]  # one per item, in the order of result.items
+
+
 @app.exception_handler(fhir.FhirError)
 async def fhir_error(_: Request, exc: fhir.FhirError):
     log.error("FHIR error: %s", exc)
@@ -105,11 +134,7 @@ async def resolve_patient(body: ResolveRequest, request: Request):
     return PatientOut(patient_id=patient["id"], code=code)
 
 
-@app.post("/v1/patients/{patient_id}/photos", response_model=PhotoOut, status_code=201)
-async def upload_photo(
-    patient_id: str, request: Request, background: BackgroundTasks, file: UploadFile = File(...)
-):
-    """Multipart image upload -> Binary + DocumentReference + Task in IRIS; tag read in background."""
+async def read_photo(file: UploadFile) -> tuple[bytes, str]:
     data = await file.read(config.MAX_PHOTO_BYTES + 1)
     if len(data) > config.MAX_PHOTO_BYTES:
         raise HTTPException(413, f"Photo larger than {config.MAX_PHOTO_BYTES} bytes")
@@ -119,6 +144,15 @@ async def upload_photo(
     content_type = sniff_image_type(data)
     if content_type not in ALLOWED_TYPES:
         raise HTTPException(415, f"Unsupported image type (client said {file.content_type or 'nothing'})")
+    return data, content_type
+
+
+@app.post("/v1/patients/{patient_id}/photos", response_model=PhotoOut, status_code=201)
+async def upload_photo(
+    patient_id: str, request: Request, background: BackgroundTasks, file: UploadFile = File(...)
+):
+    """Multipart image upload -> Binary + DocumentReference + Task in IRIS; tag read in background."""
+    data, content_type = await read_photo(file)
 
     http = request.app.state.fhir
     patient = await fhir.get_patient(http, patient_id)
@@ -149,3 +183,96 @@ async def tray_status(document_reference_id: str, request: Request):
     if task is None:
         raise HTTPException(404, f"No tray job for DocumentReference/{document_reference_id}")
     return TrayStatus(**tray.task_view(task))
+
+
+# --- After-meal photo -> leftovers ------------------------------------------------------------
+
+
+@app.get("/v1/patients/{patient_id}/open-tray", response_model=OpenTrayOut)
+async def open_tray(patient_id: str, request: Request):
+    """Newest menu-matched before photo of this patient that has no after photo yet (or nulls)."""
+    http = request.app.state.fhir
+    if await fhir.get_patient(http, patient_id) is None:
+        raise HTTPException(404, f"Patient/{patient_id} not found")
+    trays, lefts = await asyncio.gather(fhir.patient_tasks(http, patient_id, fhir.TASK_CODE),
+                                        fhir.patient_tasks(http, patient_id, fhir.LEFTOVERS_CODE))
+    task = leftovers.pick_open_tray(trays, lefts)
+    if task is None:
+        return OpenTrayOut()
+    return OpenTrayOut(before_document_reference_id=task["focus"]["reference"].split("/")[-1],
+                       tray=TrayStatus(**tray.task_view(task)))
+
+
+@app.post("/v1/photos/{before_document_reference_id}/after", response_model=AfterPhotoOut, status_code=201)
+async def upload_after_photo(
+    before_document_reference_id: str, request: Request, background: BackgroundTasks, file: UploadFile = File(...)
+):
+    """After-meal photo of a tray whose before photo was matched to the menu; leftovers estimated in background."""
+    data, content_type = await read_photo(file)
+    http = request.app.state.fhir
+    before_task = await fhir.get_tray_task(http, before_document_reference_id)
+    if before_task is None:
+        raise HTTPException(404, f"No tray job for DocumentReference/{before_document_reference_id}")
+    match = tray.task_view(before_task).get("result")
+    if before_task.get("status") != "completed" or not match:
+        raise HTTPException(409, "The before photo is still being read; try again in a moment")
+    if not match.get("recipes"):
+        raise HTTPException(409, "The before photo was not matched to menu items")
+    patient_id = before_task["for"]["reference"].split("/")[-1]
+    patient = await fhir.get_patient(http, patient_id)
+    if patient is None:
+        raise HTTPException(404, f"Patient/{patient_id} not found")
+
+    _, document = await fhir.store_plate_photo(http, patient, data, content_type, file.filename or "after.jpg",
+                                               after_of=before_document_reference_id)
+    task = await fhir.create_leftovers_task(http, patient_id, document["id"], before_document_reference_id)
+    background.add_task(leftovers.process_task, task["id"])
+    log.info("stored after photo DocumentReference/%s, queued Task/%s", document["id"], task["id"])
+    return AfterPhotoOut(
+        patient_id=patient_id,
+        before_document_reference_id=before_document_reference_id,
+        document_reference_id=document["id"],
+        size=len(data),
+        created_at=datetime.now(timezone.utc).isoformat(),
+        leftovers=LeftoverStatus(**leftovers.task_view(task)),
+    )
+
+
+@app.get("/v1/photos/{document_reference_id}/leftovers", response_model=LeftoverStatus)
+async def leftovers_status(document_reference_id: str, request: Request):
+    """Poll until status is completed (result) or failed (error)."""
+    task = await fhir.get_leftovers_task(request.app.state.fhir, document_reference_id)
+    if task is None:
+        raise HTTPException(404, f"No leftovers job for DocumentReference/{document_reference_id}")
+    return LeftoverStatus(**leftovers.task_view(task))
+
+
+@app.put("/v1/photos/{document_reference_id}/leftovers", response_model=LeftoverStatus)
+async def correct_leftovers(document_reference_id: str, body: CorrectionIn):
+    """Nurse-confirmed fraction left per item: recomputes intake and finalises the Observation."""
+    try:
+        data = await asyncio.to_thread(leftovers.correct, document_reference_id, body.fractions_left)
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    return LeftoverStatus(status="completed", result=data)
+
+
+@app.get("/v1/photos/{document_reference_id}/image")
+async def photo_image(document_reference_id: str, request: Request):
+    """The stored photo itself (the app shows the before photo as a framing guide)."""
+    found = await fhir.get_photo(request.app.state.fhir, document_reference_id)
+    if found is None:
+        raise HTTPException(404, f"DocumentReference/{document_reference_id} not found")
+    data, content_type = found
+    return Response(content=data, media_type=content_type, headers={"Cache-Control": "private, max-age=3600"})
+
+
+@app.get("/v1/patients/{patient_id}/intake")
+async def patient_intake(patient_id: str):
+    """Daily eaten energy/protein and the low-intake flag from the patient's intake Observations."""
+    from app.tray import fhir_store
+
+    observations = await asyncio.to_thread(fhir_store.intake_observations, patient_id)
+    return leftovers.intake_summary(observations)

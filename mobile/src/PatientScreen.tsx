@@ -1,8 +1,25 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { uploadPlatePhoto, waitForTray, type Patient, type TrayMatch } from './api';
+import {
+  confirmLeftovers,
+  getIntake,
+  getOpenTray,
+  photoImageUrl,
+  uploadAfterPhoto,
+  uploadPlatePhoto,
+  waitForLeftovers,
+  waitForTray,
+  type IntakeSummary,
+  type LeftoverResult,
+  type Patient,
+  type TrayMatch,
+} from './api';
+import { LeftoversCard } from './Leftovers';
 import { capturePlatePhoto } from './photo';
+
+// A served tray whose after-meal photo is still missing.
+type OpenTray = { beforeId: string; tray: TrayMatch };
 
 type Props = { patient: Patient; onDone: () => void };
 
@@ -16,6 +33,70 @@ export function PatientScreen({ patient, onDone }: Props) {
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const [previewUri, setPreviewUri] = useState<string | null>(null);
   const [tray, setTray] = useState<TrayMatch | null>(null);
+  const [openTray, setOpenTray] = useState<OpenTray | null>(null);
+  const [leftovers, setLeftovers] = useState<{ afterId: string; result: LeftoverResult; recipes: TrayMatch['recipes'] } | null>(null);
+  const [intake, setIntake] = useState<IntakeSummary | null>(null);
+
+  // After a fresh wristband scan: is there a served tray waiting for its after photo?
+  useEffect(() => {
+    getOpenTray(patient.patient_id)
+      .then((o) => {
+        if (o.before_document_reference_id && o.tray?.result)
+          setOpenTray({ beforeId: o.before_document_reference_id, tray: o.tray.result });
+      })
+      .catch((e) => console.warn('open tray lookup failed', e));
+    getIntake(patient.patient_id)
+      .then(setIntake)
+      .catch((e) => console.warn('intake lookup failed', e));
+  }, [patient.patient_id]);
+
+  function refreshIntake() {
+    getIntake(patient.patient_id)
+      .then(setIntake)
+      .catch((e) => console.warn('intake lookup failed', e));
+  }
+
+  async function takeAfterPhoto() {
+    if (!openTray) return;
+    try {
+      const photo = await capturePlatePhoto();
+      if (!photo) return;
+      setPreviewUri(photo.previewUri);
+      setTray(null);
+      setStatus({ kind: 'busy', message: 'Uploading after photo…' });
+      const stored = await uploadAfterPhoto(openTray.beforeId, photo);
+      setStatus({ kind: 'busy', message: 'Estimating what was eaten…' });
+      const result = await waitForLeftovers(stored.document_reference_id);
+      if (result.status === 'failed' || !result.result) {
+        throw new Error(`Leftover estimate failed: ${result.error ?? 'unknown error'}`);
+      }
+      setLeftovers({ afterId: stored.document_reference_id, result: result.result, recipes: openTray.tray.recipes });
+      setOpenTray(null);
+      setStatus(
+        result.result.needs_confirmation
+          ? { kind: 'error', message: 'Please check the highlighted items' }
+          : { kind: 'done', message: 'Estimated — confirm or correct' },
+      );
+      refreshIntake();
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      console.error('After photo failed:', message);
+      setStatus({ kind: 'error', message });
+    }
+  }
+
+  async function confirm(fractionsLeft: number[]) {
+    if (!leftovers) return;
+    try {
+      setStatus({ kind: 'busy', message: 'Saving…' });
+      const saved = await confirmLeftovers(leftovers.afterId, fractionsLeft);
+      if (saved.result) setLeftovers({ ...leftovers, result: saved.result });
+      setStatus({ kind: 'done', message: 'Saved to the patient record' });
+      refreshIntake();
+    } catch (e) {
+      setStatus({ kind: 'error', message: e instanceof Error ? e.message : String(e) });
+    }
+  }
 
   async function takeTrayPhoto() {
     try {
@@ -23,6 +104,7 @@ export function PatientScreen({ patient, onDone }: Props) {
       if (!photo) return;
       setPreviewUri(photo.previewUri);
       setTray(null);
+      setLeftovers(null);
 
       setStatus({ kind: 'busy', message: 'Uploading…' });
       const stored = await uploadPlatePhoto(patient.patient_id, photo);
@@ -38,6 +120,7 @@ export function PatientScreen({ patient, onDone }: Props) {
         throw new Error(`Tag reading failed: ${result.error ?? 'unknown error'}`);
       }
       setTray(result.result);
+      if (result.result.ok) setOpenTray({ beforeId: stored.document_reference_id, tray: result.result });
       setStatus(
         result.result.ok
           ? { kind: 'done', message: 'Tray matched to the menu' }
@@ -53,7 +136,7 @@ export function PatientScreen({ patient, onDone }: Props) {
   const busy = status.kind === 'busy';
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.container}>
       <View style={styles.profile}>
         <Silhouette />
         <Text style={styles.label}>Patient</Text>
@@ -65,14 +148,48 @@ export function PatientScreen({ patient, onDone }: Props) {
 
       {previewUri && <Image source={{ uri: previewUri }} style={styles.preview} />}
 
+      {intake && intake.recent_meals.length > 0 && <IntakeLine intake={intake} />}
+
       {tray && <TrayResult tray={tray} />}
+
+      {leftovers && (
+        <LeftoversCard
+          key={leftovers.afterId + String(leftovers.result.confirmed)}
+          result={leftovers.result}
+          recipes={leftovers.recipes}
+          busy={busy}
+          onConfirm={confirm}
+        />
+      )}
+
+      {openTray && !busy && (
+        <View style={styles.guide}>
+          <Image source={{ uri: photoImageUrl(openTray.beforeId) }} style={styles.guideImage} />
+          <Text style={styles.guideText}>
+            Served: {MEALS[openTray.tray.tag.meal ?? ''] ?? openTray.tray.tag.meal} {openTray.tray.tag.date}.{'\n'}
+            Take the after photo from the same angle.
+          </Text>
+        </View>
+      )}
+
+      {openTray && (
+        <Pressable
+          onPress={takeAfterPhoto}
+          disabled={busy}
+          style={({ pressed }) => [styles.button, styles.afterButton, (pressed || busy) && styles.dimmed]}
+        >
+          <Text style={styles.buttonText}>Photo after the meal</Text>
+        </Pressable>
+      )}
 
       <Pressable
         onPress={takeTrayPhoto}
         disabled={busy}
-        style={({ pressed }) => [styles.button, (pressed || busy) && styles.dimmed]}
+        style={({ pressed }) => [openTray ? styles.secondary : styles.button, (pressed || busy) && styles.dimmed]}
       >
-        <Text style={styles.buttonText}>Take tray photo</Text>
+        <Text style={openTray ? styles.secondaryText : styles.buttonText}>
+          {openTray ? 'New tray (before the meal)' : 'Take tray photo'}
+        </Text>
       </Pressable>
 
       <View style={styles.statusRow}>
@@ -85,6 +202,18 @@ export function PatientScreen({ patient, onDone }: Props) {
       <Pressable onPress={onDone} disabled={busy} style={({ pressed }) => pressed && styles.dimmed}>
         <Text style={styles.link}>Scan another wristband</Text>
       </Pressable>
+    </ScrollView>
+  );
+}
+
+function IntakeLine({ intake }: { intake: IntakeSummary }) {
+  const meals = intake.recent_meals
+    .map((m) => (m.energy_percent == null ? '?' : `${Math.round(m.energy_percent)}%`))
+    .join(' · ');
+  return (
+    <View style={[styles.intake, intake.low_intake && styles.intakeLow]}>
+      <Text style={styles.intakeText}>Last meals (energy eaten): {meals}</Text>
+      {intake.low_intake && <Text style={styles.intakeAlert}>⚠ Low intake — notify nurse / nutrition therapist</Text>}
     </View>
   );
 }
@@ -143,7 +272,18 @@ const silhouette = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 },
+  screen: { flex: 1, backgroundColor: '#fff' },
+  container: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24, paddingTop: 56 },
+  afterButton: { backgroundColor: '#1a7f37' },
+  secondary: { paddingVertical: 10, paddingHorizontal: 24, borderRadius: 999, borderWidth: 1, borderColor: '#1f6feb' },
+  secondaryText: { color: '#1f6feb', fontSize: 15, fontWeight: '600' },
+  guide: { alignSelf: 'stretch', flexDirection: 'row', gap: 12, alignItems: 'center' },
+  guideImage: { width: 96, height: 128, borderRadius: 8, backgroundColor: '#f2f2f2' },
+  guideText: { flex: 1, color: '#444', fontSize: 14 },
+  intake: { alignSelf: 'stretch', borderRadius: 10, padding: 10, backgroundColor: '#f6f8fa' },
+  intakeLow: { backgroundColor: '#ffebe9' },
+  intakeText: { fontSize: 13, color: '#333' },
+  intakeAlert: { fontSize: 14, color: '#c62828', fontWeight: '600', marginTop: 2 },
   profile: { alignItems: 'center', gap: 6 },
   label: { marginTop: 8, color: '#666', fontSize: 14, textTransform: 'uppercase', letterSpacing: 1 },
   code: { fontSize: 18, fontWeight: '600', fontVariant: ['tabular-nums'], textAlign: 'center' },

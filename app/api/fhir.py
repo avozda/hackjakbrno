@@ -83,9 +83,13 @@ async def get_patient(http: httpx.AsyncClient, patient_id: str) -> Resource | No
 
 
 async def store_plate_photo(
-    http: httpx.AsyncClient, patient: Resource, data: bytes, content_type: str, filename: str
+    http: httpx.AsyncClient, patient: Resource, data: bytes, content_type: str, filename: str,
+    after_of: str | None = None,
 ) -> tuple[Resource, Resource]:
-    """Store the image (Binary), then its metadata (DocumentReference). Returns both."""
+    """Store the image (Binary), then its metadata (DocumentReference). Returns both.
+
+    `after_of`: DocumentReference id of the same tray's before-meal photo (this is the after photo).
+    """
     binary = await _create(
         http,
         {"resourceType": "Binary", "contentType": content_type, "data": base64.b64encode(data).decode()},
@@ -101,8 +105,10 @@ async def store_plate_photo(
                 "reference": f"Patient/{patient['id']}",
                 **({"identifier": {"system": WRISTBAND_SYSTEM, "value": code}} if code else {}),
             },
-            "type": {"text": "Plate photo"},
-            "description": "Plate photo",
+            "type": {"text": "Plate photo after meal" if after_of else "Plate photo"},
+            "description": "Plate photo after meal" if after_of else "Plate photo",
+            **({"relatesTo": [{"code": "appends", "target": {"reference": f"DocumentReference/{after_of}"}}]}
+               if after_of else {}),
             "date": now,
             "content": [
                 {
@@ -154,3 +160,69 @@ async def get_tray_task(http: httpx.AsyncClient, document_id: str) -> Resource |
         raise FhirError(f"Task search failed: HTTP {res.status_code} {res.text[:300]}")
     entries = res.json().get("entry") or []
     return entries[0]["resource"] if entries else None
+
+
+# --- Leftover jobs: one Task per after-meal photo ----------------------------------------------
+# Task.focus = after photo, Task.input "before-photo" = the before photo; result JSON in
+# Task.output "leftovers" (+ the intake Observation). app/api/leftovers.py does the work.
+
+LEFTOVERS_CODE = "tray-leftovers"
+LEFTOVERS_ID_SYSTEM = "urn:stoptusinapp:leftovers-task"  # identifier value = after DocumentReference id
+LEFTOVERS_OF_SYSTEM = "urn:stoptusinapp:leftovers-of"  # identifier value = before DocumentReference id
+
+
+def leftovers_task(patient_id: str, after_doc_id: str, before_doc_id: str) -> Resource:
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return {
+        "resourceType": "Task",
+        "identifier": [{"system": LEFTOVERS_ID_SYSTEM, "value": after_doc_id},
+                       {"system": LEFTOVERS_OF_SYSTEM, "value": before_doc_id}],
+        "status": "requested",
+        "intent": "order",
+        "code": {"coding": [{"system": TASK_SYSTEM, "code": LEFTOVERS_CODE}], "text": "Estimate leftovers"},
+        "focus": {"reference": f"DocumentReference/{after_doc_id}"},
+        "for": {"reference": f"Patient/{patient_id}"},
+        "input": [{"type": {"text": "before-photo"},
+                   "valueReference": {"reference": f"DocumentReference/{before_doc_id}"}}],
+        "authoredOn": now,
+        "lastModified": now,
+    }
+
+
+async def create_leftovers_task(http: httpx.AsyncClient, patient_id: str, after_doc_id: str,
+                                before_doc_id: str) -> Resource:
+    return await _create(http, leftovers_task(patient_id, after_doc_id, before_doc_id))
+
+
+async def _search(http: httpx.AsyncClient, rtype: str, params: dict) -> list[Resource]:
+    res = await http.get(rtype, params=params)
+    if res.status_code != 200:
+        raise FhirError(f"{rtype} search failed: HTTP {res.status_code} {res.text[:300]}")
+    return [e["resource"] for e in res.json().get("entry") or []]
+
+
+async def get_leftovers_task(http: httpx.AsyncClient, after_doc_id: str) -> Resource | None:
+    found = await _search(http, "Task", {"identifier": f"{LEFTOVERS_ID_SYSTEM}|{after_doc_id}"})
+    return found[0] if found else None
+
+
+async def patient_tasks(http: httpx.AsyncClient, patient_id: str, code: str) -> list[Resource]:
+    """A patient's tray Tasks of one kind (TASK_CODE or LEFTOVERS_CODE), newest first."""
+    found = await _search(http, "Task", {"patient": f"Patient/{patient_id}", "code": f"{TASK_SYSTEM}|{code}",
+                                         "_count": 100})
+    return sorted(found, key=lambda t: t.get("authoredOn") or "", reverse=True)
+
+
+async def get_photo(http: httpx.AsyncClient, document_id: str) -> tuple[bytes, str] | None:
+    """Image bytes + content type of a stored plate photo."""
+    res = await http.get(f"DocumentReference/{document_id}")
+    if res.status_code in (404, 410):
+        return None
+    if res.status_code != 200:
+        raise FhirError(f"GET DocumentReference/{document_id} failed: HTTP {res.status_code}")
+    url = res.json()["content"][0]["attachment"]["url"]
+    res = await http.get(url.split("/_history")[0])
+    if res.status_code != 200:
+        raise FhirError(f"GET {url} failed: HTTP {res.status_code}")
+    binary = res.json()
+    return base64.b64decode(binary["data"]), binary.get("contentType", "image/jpeg")

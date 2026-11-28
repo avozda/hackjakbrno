@@ -40,3 +40,15 @@ TAG_MODEL = os.getenv("TAG_MODEL", "qwen3-vl:2b-instruct")
 TAG_MODEL_API_KEY = os.getenv("TAG_MODEL_API_KEY", "")
 # Long enough to cover a Modal cold start (vLLM loading the model).
 TAG_MODEL_TIMEOUT = float(os.getenv("TAG_MODEL_TIMEOUT", "300"))
+
+# --- Leftover estimation (before/after tray photos -> fraction left per menu item) ---
+# Hosted vision LLM. A bare name is a Gemini model; "openai:<model>" / "anthropic:<model>" pick
+# another LangChain provider (its package and API key must be installed / set).
+LEFTOVER_MODEL = os.getenv("LEFTOVER_MODEL") or CHAT_MODEL
+# Calls per tray; >1 takes the per-item median (steadier, N times the cost).
+LEFTOVER_SAMPLES = int(os.getenv("LEFTOVER_SAMPLES", "1"))
+# Long edge of the images sent to the model.
+LEFTOVER_MAX_EDGE = int(os.getenv("LEFTOVER_MAX_EDGE", "1280"))
+LEFTOVER_TIMEOUT = float(os.getenv("LEFTOVER_TIMEOUT", "120"))  # seconds per model call
+# Image-editing model that draws synthetic "after the meal" photos for the evaluation.
+LEFTOVER_IMAGE_MODEL = os.getenv("LEFTOVER_IMAGE_MODEL", "gemini-3.1-flash-image")
