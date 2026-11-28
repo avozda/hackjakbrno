@@ -48,15 +48,35 @@ def splits(rows: list[dict[str, str]]) -> dict[str, set[str]]:
     return {"test": set(clean[1::4]), "dev": set(clean[3::4])}
 
 
+def _cv_models_ok(head, reg) -> bool:  # type: ignore[no-untyped-def]
+    """Both files load. Several sessions run evaluations at once; an interleaved write left a
+    regressor LightGBM could not parse (28. 11.)."""
+    import lightgbm as lgb
+
+    try:
+        np.load(head)["w"]
+        lgb.Booster(model_file=str(reg))
+        return True
+    except Exception:
+        return False
+
+
 def ensure_cv_models(excluded: set[str]) -> None:
-    """Food head + regressor without the dev and test days; refit only when the split changes."""
+    """Food head + regressor without the dev and test days; refit when the split changes or a file
+    does not load. Written to a temporary file first and moved into place (atomic on one disk), so
+    a concurrent reader never sees half a model."""
     head = REPO / "models" / "food_head_flic_cv.npz"
     reg = REPO / "models" / "amount_lgbm_flic_cv.txt"
     side = REPO / "models" / "flic_cv_excluded.json"
     want = sorted(excluded)
-    if not (head.exists() and reg.exists() and side.exists() and json.loads(side.read_text()) == want):
-        train_food_head.fit(excluded, head)
-        train_amount.fit(excluded, reg)
+    fresh = head.exists() and reg.exists() and side.exists() and json.loads(side.read_text()) == want
+    if not (fresh and _cv_models_ok(head, reg)):
+        tag = f".tmp{os.getpid()}"
+        tmp_head, tmp_reg = head.with_name(head.stem + tag + head.suffix), reg.with_name(reg.stem + tag + reg.suffix)
+        train_food_head.fit(excluded, tmp_head)
+        train_amount.fit(excluded, tmp_reg)
+        os.replace(tmp_head, head)
+        os.replace(tmp_reg, reg)
         side.write_text(json.dumps(want))
     food.HEAD_PATH = head
     amount.MODEL_PATH = reg

@@ -93,6 +93,75 @@ def test_plate_gone_from_the_tray_stays_unpaired() -> None:
     assert got[2] == 1 and len(got) == 2 and set(got) & {0, 1}
 
 
+def test_bowl_and_cup_labels_of_one_compartment_still_pair() -> None:
+    # FNUSA WA0012 (synthetic after): the apple's round compartment came as "bowl" before and "cup"
+    # after; with a bite taken the looks differ more (1 - cos = 0.41) and the label penalty pushed
+    # the pair over the threshold -> reported as cleared away, 0 % left instead of 23 %
+    apple = _look(12)
+    bitten = _noisy(apple, 13, 1.2)
+    cos = float(apple @ bitten / (np.linalg.norm(apple) * np.linalg.norm(bitten)))
+    assert 0.3 < 1 - cos < 0.65  # a clearly changed look
+    before = [_cont("bowl", (0, 0, 200, 200))]
+    after = [_cont("cup", (5, 5, 195, 195))]
+    w = containers.PairingWeights(unmatched=(1 - cos) + 0.15)  # leaves room for size, not for a label penalty
+    assert containers.match_by_content(before, [apple], after, [bitten], 720.0, None, w) == {0: 0}
+    plate = [_cont("plate", (5, 5, 195, 195))]  # a different kind of container still costs extra
+    assert containers.match_by_content(before, [apple], plate, [bitten], 720.0, None, w) == {}
+
+
+def _fake_models(monkeypatch: pytest.MonkeyPatch, after_containers: list[containers.Container]) -> None:
+    """analyze() without model weights: two items (soup in a bowl on the left, yogurt in a box on
+    the right); 'food features' are derived from the crop's grey level, so a leftover keeps its look."""
+    from app.vision import align, amount, food
+
+    before_cs = [_cont("bowl", (0, 0, 300, 400)), _cont("box", (300, 0, 600, 400))]
+    monkeypatch.setattr(containers, "find_containers", lambda img, extra=None: before_cs if img[0, 0, 0] == 50 and img[0, 599, 0] == 150 else after_containers)
+    monkeypatch.setattr(containers, "free_food", lambda img, known, *a, **k: [])
+    monkeypatch.setattr(align, "register", lambda b, a: align.Registration(np.eye(3), 0, False))
+
+    def food_grid(cr):  # type: ignore[no-untyped-def]
+        f = np.zeros((4, 4, 8), np.float32)
+        f[..., int(cr.img.mean()) // 40] = 1.0
+        return f, np.ones((4, 4), bool), np.ones(cr.img.shape[:2], bool)
+
+    monkeypatch.setattr(pipeline, "_food_grid", food_grid)
+    monkeypatch.setattr(components, "assign_before", lambda img, f, g, prompts: (np.zeros((4, 4), np.int32), f.reshape(-1, 8)[:1]))
+    monkeypatch.setattr(components, "siglip_scores", lambda crops, prompts: np.eye(len(crops), len(prompts), dtype=np.float32) * 5)
+    monkeypatch.setattr(food, "food_prob", lambda img, side=448: np.ones(img.shape[:2], np.float32))
+    monkeypatch.setattr(amount, "remaining", lambda o: (0.5, "lgbm"))
+
+
+def _photos() -> tuple[np.ndarray, np.ndarray]:
+    before = np.zeros((*SHAPE, 3), np.uint8)
+    before[:, :300], before[:, 300:] = 50, 150
+    after = np.zeros((*SHAPE, 3), np.uint8)
+    after[:, :300] = 50  # the bowl with leftovers is there, the yogurt box was cleared away
+    return before, after
+
+
+def test_container_cleared_away_counts_as_eaten_with_low_confidence(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(pipeline, "PAIRING", "content")
+    _fake_models(monkeypatch, [_cont("bowl", (0, 0, 300, 400))])
+    comps = [Component("soup", "tekute", "bowl", "soup", 400, 4, 0, 0), Component("yogurt", "kase", "box", "yogurt", 300, 9, 0, 0)]
+    res = pipeline.analyze(*_photos(), comps)
+    soup, yog = res.components
+    assert soup.method.startswith("soup") and soup.remaining is not None
+    assert (yog.remaining, yog.eaten, yog.method, yog.confidence) == (0.0, 1.0, "container_gone", "nizka")
+    assert yog.energy_kj_eaten == 300 and yog.protein_g_eaten == 9
+    assert any("bere se jako dojedená" in w for w in res.warnings)
+
+
+def test_nothing_paired_stays_unknown(monkeypatch: pytest.MonkeyPatch) -> None:
+    # an after photo without any container (wrong or empty photo) must not turn into "all eaten"
+    monkeypatch.setattr(pipeline, "PAIRING", "content")
+    _fake_models(monkeypatch, [])
+    comps = [Component("soup", "tekute", "bowl", "soup", 400, 4, 0, 0), Component("yogurt", "kase", "box", "yogurt", 300, 9, 0, 0)]
+    res = pipeline.analyze(*_photos(), comps)
+    for c in res.components:
+        assert (c.remaining, c.eaten, c.confidence, c.method) == (None, None, "neurceno", "container_missing")
+    assert res.energy_kj_eaten == 0.0
+
+
 def test_item_is_not_given_the_plate_reserved_for_plate_components(monkeypatch: pytest.MonkeyPatch) -> None:
     # FNUSA WA0012: SigLIP likes the big bread plate for "butter" (0.2) far more than the butter
     # itself (-5.2); butter won the plate, was then dropped as "plate kept for plate components"

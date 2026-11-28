@@ -372,11 +372,25 @@ def analyze(before: Img, after: Img, comps: list[Component], debug: list[Img] | 
 
         ia = pairs.get(ib)
         if ia is None:
-            warnings.append(f"Nádobu ({cb[ib].kind}) se nepodařilo najít na fotce po jídle.")
-            for j in comp_idx:
+            # Content pairing left this container without a partner while the rest of the tray paired:
+            # nothing in the after photo looks like its food and no empty container was left for it.
+            # It was cleared away or stacked under another plate. On the 62 FLIC dev trays all 26 such
+            # containers held <= 8 % of the portion, so it counts as eaten, with low confidence for the
+            # nurse to check. With nothing paired at all (another tray, an empty photo) it stays unknown.
+            gone = PAIRING == "content" and bool(pairs)
+            if gone:
+                warnings.append(f"Nádoba ({cb[ib].kind}) na fotce po chybí, bere se jako dojedená a odložená. Zkontrolujte.")
+            else:
+                warnings.append(f"Nádobu ({cb[ib].kind}) se nepodařilo najít na fotce po jídle.")
+            for k, j in enumerate(comp_idx):
                 c = comps[j]
-                results[j] = ComponentResult(c.recipe, c.form, cb[ib].kind, None, None, "container_missing", None, None,
-                                             confidence="neurceno")
+                ab = float((pix_b == k).sum()) / crb.norm
+                if gone and ab > 0:
+                    results[j] = ComponentResult(c.recipe, c.form, cb[ib].kind, 0.0, 1.0, "container_gone",
+                                                 c.energy_kj, c.protein_g, ab, 0.0, confidence="nizka")
+                else:
+                    results[j] = ComponentResult(c.recipe, c.form, cb[ib].kind, None, None, "container_missing", None,
+                                                 None, confidence="neurceno")
             continue
         cra, (fa, ga, pa) = _grid(after, ca[ia], ("a", ia), grids)
         prior = _carried_labels(lab_b, crb, cra, ga.shape, reg.H) if reg.ok and ib not in shifted else None

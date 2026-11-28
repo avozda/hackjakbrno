@@ -294,10 +294,20 @@ class PairingWeights:
 
     app: float = 1.0  # x (1 - cosine) of the mean food features inside the two containers
     app_empty: float = 0.35  # appearance cost when the after container holds no food
-    pos: float = 1.0  # x distance (/ image diagonal) between the homography-carried and the detected centre
+    # x distance (/ image diagonal) between the homography-carried and the detected centre. Off: on
+    # the 62 FLIC dev trays the homography follows the tray while the plates move on it; pairs with
+    # leftovers matched right 60/62 without it, 50/62 at 1.0, 35/62 at 2.0
+    pos: float = 0.0
     size: float = 0.5  # x |log area ratio|
     kind: float = 0.3  # detector label differs
     unmatched: float = 0.8  # cost of leaving a before container without a partner (gone from the tray)
+
+
+ROUND = frozenset({"bowl", "cup"})  # the detector names one round bowl or compartment either way
+
+
+def _same_family(a: str, b: str) -> bool:
+    return a == b or "free" in (a, b) or (a in ROUND and b in ROUND)
 
 
 def match_by_content(
@@ -340,7 +350,7 @@ def match_by_content(
                 app = w.app * (1.0 - float(unit(fb) @ unit(fa)))
             pos = w.pos * float(np.hypot(*(cb - np.asarray(a.center)))) / img_diag if H is not None else 0.0
             size = w.size * abs(float(np.log((a.area + 1) / (b.area + 1))))
-            kind = 0.0 if a.kind == b.kind or "free" in (a.kind, b.kind) else w.kind
+            kind = 0.0 if _same_family(a.kind, b.kind) else w.kind
             cost[i, j] = app + pos + size + kind
     # dummy columns: every before container may stay unpaired at cost `unmatched`
     full = np.hstack([cost, np.full((nb, nb), w.unmatched)])
