@@ -281,7 +281,9 @@ class LlmBackend:
 
         self.name = model or config.LEFTOVER_MODEL
         temp = config.LEFTOVER_TEMPERATURE if temperature is None else temperature
-        self._base = vision_model(self.name, timeout=config.LEFTOVER_TIMEOUT, max_retries=1, temperature=temp)
+        extra = {"thinking_level": config.LEFTOVER_THINKING} if config.LEFTOVER_THINKING else {}
+        self._base = vision_model(self.name, timeout=config.LEFTOVER_TIMEOUT, max_retries=1, temperature=temp,
+                                  **extra)
         self._llm = self._base.with_structured_output(LeftoverReply)
 
     def ask(self, prompt: str, before: bytes, after: bytes, schema: type[BaseModel] | None = None,

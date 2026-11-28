@@ -43,6 +43,8 @@ LEFTOVER_SAMPLES = int(os.getenv("LEFTOVER_SAMPLES", "1"))
 # Long edge of the images sent to the model.
 LEFTOVER_MAX_EDGE = int(os.getenv("LEFTOVER_MAX_EDGE", "1280"))
 LEFTOVER_TIMEOUT = float(os.getenv("LEFTOVER_TIMEOUT", "120"))  # seconds per model call
+# Gemini 3+ thinking level (minimal/low/medium/high); empty = the model's default (high, slowest).
+LEFTOVER_THINKING = os.getenv("LEFTOVER_THINKING", "").strip().lower()
 # Image-editing model that draws synthetic "after the meal" photos for the evaluation.
 LEFTOVER_IMAGE_MODEL = os.getenv("LEFTOVER_IMAGE_MODEL", "gemini-3.1-flash-image")
 

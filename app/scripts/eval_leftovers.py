@@ -93,6 +93,8 @@ def main() -> None:
     keep = keep[: args.limit or None]
 
     run = f"{args.model.replace(':', '_').replace('/', '_')}__s{args.samples}"
+    if config.LEFTOVER_THINKING:
+        run += f"__think-{config.LEFTOVER_THINKING}"
     cache = Path(args.out) / run
     cache.mkdir(parents=True, exist_ok=True)
     backend = None

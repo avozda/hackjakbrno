@@ -29,7 +29,7 @@ Hackathon project built on InterSystems IRIS for Health (FHIR R4 server, SQL, ve
 | Credentials | `SuperUser` / `SYS` (local dev only) |
 | Namespace | `FHIRSERVER` (FHIR repo + tutorial SQL tables `Sample.*`) |
 | Python | `.venv` (3.12, uv). Run with `.venv/bin/python` |
-| LLM | Google Gemini via `GOOGLE_API_KEY`; models set by `CHAT_MODEL` / `EMBEDDING_MODEL` / `EMBEDDING_DIM` in `.env`. Leftovers: `LEFTOVER_MODEL` (default `CHAT_MODEL`; `openai:`/`anthropic:` prefix for other providers), `LEFTOVER_SAMPLES`, `LEFTOVER_IMAGE_MODEL` (synthetic eval photos). Free-tier Gemini is ~20 requests/day per model: not enough for the eval |
+| LLM | Google Gemini via `GOOGLE_API_KEY`; models set by `CHAT_MODEL` / `EMBEDDING_MODEL` / `EMBEDDING_DIM` in `.env`. Leftovers: `LEFTOVER_MODEL` (default `CHAT_MODEL`; `openai:`/`anthropic:` prefix for other providers), `LEFTOVER_SAMPLES`, `LEFTOVER_THINKING` (Gemini thinking level; `low` cuts latency, `minimal` unsupported on gemini-4-hydrogen), `LEFTOVER_IMAGE_MODEL` (synthetic eval photos). Free-tier Gemini is ~20 requests/day per model: not enough for the eval |
 | Tray tag model | Local Ollama (`brew install ollama`, `make ollama-model`, default `TAG_MODEL_URL=http://localhost:11434/v1`) or our vLLM on Modal (deployed) |
 | Deployed | Railway project `hackjakbrno` (`api` public, `iris` private + 5 GB volume, `europe-west4`); Modal app `tag-model`. See `docs/deploy.md` |
 

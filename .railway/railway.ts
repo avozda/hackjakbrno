@@ -60,6 +60,7 @@ export default defineRailway(() => {
       CHAT_MODEL: "gemini-4-hydrogen",
       LEFTOVER_MODEL: "gemini-4-hydrogen", // before/after leftover estimation
       LEFTOVER_SAMPLES: "3", // 3 parallel samples: median smooths variance + flags uncertain items via spread
+      LEFTOVER_THINKING: "low", // p90 16 s -> 7 s on the 21-pair eval (3 samples), no accuracy loss seen
       // Secrets: never in this file. Set once with `railway variables --service api --set KEY=...`.
       TAG_MODEL_API_KEY: preserve(), // optional: only used when TAG_MODEL_URL points at Modal vLLM
       GOOGLE_API_KEY: preserve(),
