@@ -1,9 +1,13 @@
 import { File } from 'expo-file-system';
 
 import { API_URL } from './config';
+import { simulatedFetch } from './dev/netSim';
 
 // Client for the api service (app/api/main.py). The server resolves wristbands to FHIR
 // Patients, stores photos in IRIS and reads each photo's tray tag in the background.
+
+// Every api call goes through this; in development the debug menu can make it a bad network.
+const fetch = simulatedFetch;
 
 export type Patient = { patient_id: string; code: string };
 

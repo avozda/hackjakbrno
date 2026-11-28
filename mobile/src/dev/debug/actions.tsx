@@ -10,6 +10,7 @@ import { API_URL } from '../../config';
 import { loadPairedPatient, saveIntroSeen, savePairedPatient, saveRole, shortCode, type Role } from '../../storage';
 import { devServer } from '../DevBridge';
 import { FakeMealForm } from './FakeMealForm';
+import { NetworkForm } from './NetworkForm';
 import { debugHooks } from './hooks';
 import { PatientQr } from './PatientQr';
 
@@ -93,6 +94,12 @@ function randomCode(): string {
 }
 
 export const DEBUG_ACTIONS: DebugAction[] = [
+  {
+    section: 'Síť',
+    title: 'Simulovat špatnou síť',
+    description: 'Pomalá, výpadková, nemocniční Wi-Fi, zaseknutá nebo offline; jen volání api',
+    run: () => <NetworkForm />,
+  },
   {
     section: 'Pacient',
     title: 'QR náramku',
