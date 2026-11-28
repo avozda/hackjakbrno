@@ -1,7 +1,7 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
 import { Button, Card, Spinner, Typography } from 'heroui-native';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Image, Linking, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -40,12 +40,7 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit, intro }: Pr
   // onBarcodeScanned fires many times per second while a code is in view.
   const handling = useRef(false);
 
-  // An error about a wrong code should not linger once the camera has moved on.
-  useEffect(() => {
-    if (!error) return;
-    const timer = setTimeout(() => setError(null), 4000);
-    return () => clearTimeout(timer);
-  }, [error]);
+  // An error stays until the next scan replaces it: 4 s was too short to read for some patients.
 
   async function onScanned({ data }: BarcodeScanningResult) {
     if (handling.current) return;

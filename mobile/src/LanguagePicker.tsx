@@ -57,7 +57,7 @@ export function LanguageScreen({ onDone }: { onDone: () => void }) {
         }
       >
         <View className="items-center pt-2">
-          <Mascot size={96} />
+          <Mascot size={72} />
         </View>
         <View className="gap-1">
           <Typography.Heading type="h3">{tIn(first, 'lang.title')}</Typography.Heading>

@@ -228,6 +228,7 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
         <PatientResultView
           status={step.status}
           afterUri={step.photo.previewUri}
+        beforeUri={photoImageUrl(step.beforeId)}
           message={step.message}
           onRetry={() => sendAfter(step.beforeId, step.meal, step.photo)}
           onRetake={() => takeAfter(step.beforeId, step.meal)}

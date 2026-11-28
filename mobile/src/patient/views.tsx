@@ -83,7 +83,6 @@ export function PatientHomeView({ patient, waiting, meals, busy, error, refreshi
         <View className="flex-row items-center gap-3">
           <View className="flex-1 gap-1">
             <Typography.Heading type="h3">{waiting ? t('patient.enjoy') : t('patient.hello')}</Typography.Heading>
-            <Typography color="muted">{waiting ? t('patient.enjoySub') : t('patient.helloSub')}</Typography>
           </View>
           {/* with a spoon while eating, with a phone when a photo is next */}
           <Mascot mood={waiting ? 'default' : 'photo'} size={88} />
@@ -204,7 +203,7 @@ function useStepMotion(state: StepState) {
 
 function StepRow({ n, state, title, text, line = false, thumb, onThumb }: StepRowProps) {
   const motion = useStepMotion(state);
-  const circle = state === 'done' ? 'bg-muted' : state === 'active' ? 'bg-accent' : 'bg-surface-secondary';
+  const circle = state === 'done' ? 'bg-success' : state === 'active' ? 'bg-accent' : 'bg-surface-secondary';
   return (
     <View className="flex-row gap-3" accessibilityLabel={`${n}. ${title}. ${state === 'done' ? `${t('common.done')}. ` : ''}${text}`}>
       <View className="items-center">
@@ -219,7 +218,7 @@ function StepRow({ n, state, title, text, line = false, thumb, onThumb }: StepRo
         </Animated.View>
         {line && (
           <Animated.View
-            className={`my-1 w-0.5 flex-1 rounded-full ${state === 'done' ? 'bg-muted' : 'bg-border'}`}
+            className={`my-1 w-0.5 flex-1 rounded-full ${state === 'done' ? 'bg-success' : 'bg-border'}`}
             style={[{ transformOrigin: 'top' }, motion.lineStyle]}
           />
         )}
@@ -252,8 +251,11 @@ function SentPhotos({ viewing, onClose }: { viewing: Viewing | null; onClose: ()
         <View className="flex-1 bg-background">
           <TopBar title={viewing?.title} onBack={onClose} />
           <Page>
-            {viewing?.beforeId && <SentPhoto label={t('common.photoBefore')} id={viewing.beforeId} />}
-            {viewing?.afterId && <SentPhoto label={t('common.photoAfter')} id={viewing.afterId} />}
+            {/* side by side, so both fit on the screen and can be compared */}
+            <View className="flex-row gap-2">
+              {viewing?.beforeId && <SentPhoto label={t('common.photoBefore')} id={viewing.beforeId} />}
+              {viewing?.afterId && <SentPhoto label={t('common.photoAfter')} id={viewing.afterId} />}
+            </View>
           </Page>
         </View>
       </EdgeSwipeBack>
@@ -263,7 +265,7 @@ function SentPhotos({ viewing, onClose }: { viewing: Viewing | null; onClose: ()
 
 function SentPhoto({ label, id }: { label: string; id: string }) {
   return (
-    <View className="gap-2">
+    <View className="max-w-[50%] flex-1 gap-2">
       <Typography type="body-sm" weight="semibold" color="muted" className="px-1">
         {label}
       </Typography>
@@ -293,6 +295,7 @@ function PatientMealRow({ meal, onPress }: { meal: IntakeMeal; onPress: () => vo
 type ResultProps = {
   status: 'sending' | 'sent' | 'failed';
   afterUri: string | null;
+  beforeUri?: string | null; // shown next to the after photo once sent
   message?: string | null; // why it failed
   onRetry: () => void; // send the same photo again
   onRetake: () => void;
@@ -301,7 +304,7 @@ type ResultProps = {
 
 // After the after photo: did it arrive? If not, the photo can be sent again; leaving is safe,
 // the home page keeps offering the after photo.
-export function PatientResultView({ status, afterUri, message, onRetry, onRetake, onHome }: ResultProps) {
+export function PatientResultView({ status, afterUri, beforeUri, message, onRetry, onRetake, onHome }: ResultProps) {
   const footer =
     status === 'sent' ? (
       <Button size="lg" onPress={onHome}>
@@ -326,14 +329,10 @@ export function PatientResultView({ status, afterUri, message, onRetry, onRetake
       <TopBar />
       <Page scroll={false} footer={footer}>
         <View className="items-center justify-center gap-4 pt-20">
-          {status === 'sending' && (
-            <>
-              <Mascot mood="thinking" size={144} />
-              <Spinner size="sm" />
-            </>
-          )}
+          {status === 'sending' && <Mascot mood="thinking" size={144} />}
           {status === 'sent' && <Mascot mood="happy" size={144} />}
-          {status === 'failed' && <Mascot mood="worried" size={144} />}
+          {/* no worried face for the patient: a failed upload is not their fault */}
+          {status === 'failed' && <Mascot size={144} />}
           <Typography.Heading type="h3" align="center" accessibilityRole="alert">
             {status === 'sending' ? t('patient.sendingPhoto') : status === 'sent' ? t('patient.sent') : t('patient.sendFailed')}
           </Typography.Heading>
@@ -342,7 +341,15 @@ export function PatientResultView({ status, afterUri, message, onRetry, onRetake
               {message ?? t('patient.tryLater')}
             </Typography>
           )}
-          {afterUri && <Image source={{ uri: afterUri }} className="size-24 rounded-2xl" accessibilityLabel={t('common.photoAfter')} />}
+          {status === 'sent' && (
+            <Typography color="muted" align="center">
+              {t('patient.nextTime')}
+            </Typography>
+          )}
+          <View className="flex-row justify-center gap-2">
+            {status === 'sent' && beforeUri && <Image source={{ uri: beforeUri }} className="size-24 rounded-2xl bg-surface-secondary" accessibilityLabel={t('common.photoBefore')} />}
+            {afterUri && <Image source={{ uri: afterUri }} className="size-24 rounded-2xl" accessibilityLabel={t('common.photoAfter')} />}
+          </View>
         </View>
       </Page>
     </View>
