@@ -58,18 +58,32 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       .catch(() => undefined);
   }
 
-  // Wrong tray in a review: photograph the wrong photo again first, then drop the old estimate.
+  // Wrong tray in a review. 'after': photograph it again first, then drop the old estimate.
+  // 'discard': the before photo was the wrong meal (it can't be retaken after eating): drop both.
   const retake: Retake = async (which, beforeId, afterId) => {
     try {
-      const tray = which === 'after' ? (await getTrayStatus(beforeId)).result : null;
-      if (which === 'after' && !tray) throw new Error(t('review.unavailable'));
-      const photo = await capturePlatePhoto(
-        which === 'after' ? { ghostUri: photoImageUrl(beforeId), title: t('common.photoAfter') } : { title: t('common.photoBefore') },
-      );
+      if (which === 'discard') {
+        const sure = await new Promise<boolean>((resolve) =>
+          NativeAlert.alert(t('review.discardMeal'), t('review.discardMealText'), [
+            { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
+            { text: t('review.discardMeal'), style: 'destructive', onPress: () => resolve(true) },
+          ]),
+        );
+        if (!sure) return;
+        await discardAfterPhoto(afterId, 'before');
+        setReview(null);
+        setStart(null);
+        setScreen('meals');
+        data.reload();
+        return;
+      }
+      const tray = (await getTrayStatus(beforeId)).result;
+      if (!tray) throw new Error(t('review.unavailable'));
+      const photo = await capturePlatePhoto({ ghostUri: photoImageUrl(beforeId), title: t('common.photoAfter') });
       if (!photo) return;
-      await discardAfterPhoto(afterId, which);
+      await discardAfterPhoto(afterId, 'after');
       setReview(null);
-      setStart(tray ? { kind: 'after', photo, beforeId, tray } : { kind: 'before', photo });
+      setStart({ kind: 'after', photo, beforeId, tray });
       setFlow((n) => n + 1);
     } catch (e) {
       NativeAlert.alert(friendlyError(e));

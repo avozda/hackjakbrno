@@ -16,7 +16,9 @@ import { MacroCard } from './MacroCard';
 // `readOnly`: a confirmed meal opened as a detail (photos, grams, nutrients), nothing to confirm.
 export type ReviewTarget = { beforeId: string; afterId: string; readOnly?: boolean; title?: string };
 
-export type Retake = (which: 'before' | 'after', beforeId: string, afterId: string) => void;
+// 'after': photograph the after photo again; 'discard': the before photo was the wrong meal and can't
+// be retaken after eating, so the whole meal is dropped.
+export type Retake = (which: 'discard' | 'after', beforeId: string, afterId: string) => void;
 
 // Opens an existing estimate (e.g. photos the patient sent) so the nurse can confirm or
 // correct it in grams.
@@ -80,18 +82,17 @@ export function ReviewScreen({ patient, target, onClose, onRetake }: Props) {
 }
 
 // The model thinks the two photos show different trays (e.g. the wrong meal photographed):
-// retake whichever photo was wrong; the wrong estimate is dropped on the server.
-export function DifferentTray({ onRetake }: { onRetake: (which: 'before' | 'after') => void }) {
+// retake the after photo, or drop the meal when the before photo was the wrong one.
+export function DifferentTray({ onRetake }: { onRetake: (which: 'discard' | 'after') => void }) {
   return (
     <View className="gap-2">
       <Notice status="warning">{t('review.differentTray')}</Notice>
-      <Button variant="secondary" onPress={() => onRetake('before')}>
-        <Icon name="camera" />
-        <Button.Label>{t('review.retakeBefore')}</Button.Label>
-      </Button>
       <Button variant="secondary" onPress={() => onRetake('after')}>
         <Icon name="camera" />
         <Button.Label>{t('review.retakeAfter')}</Button.Label>
+      </Button>
+      <Button variant="ghost" onPress={() => onRetake('discard')}>
+        {t('review.discardMeal')}
       </Button>
     </View>
   );

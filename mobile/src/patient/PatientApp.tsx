@@ -1,7 +1,16 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
 
-import { photoImageUrl, uploadAfterPhoto, uploadPlatePhoto, waitForTray, type IntakeMeal, type Patient } from '../api';
+import {
+  discardAfterPhoto,
+  photoImageUrl,
+  uploadAfterPhoto,
+  uploadPlatePhoto,
+  waitForLeftovers,
+  waitForTray,
+  type IntakeMeal,
+  type Patient,
+} from '../api';
 import { useDebugHook } from '../dev/debug/hooks';
 import { t } from '../i18n';
 import { MascotLoading } from '../Mascot';
@@ -21,7 +30,16 @@ type Step =
   | { name: 'pair' }
   | { name: 'home' }
   | { name: 'profile' }
-  | { name: 'result'; beforeId: string; meal: string | null; photo: CapturedPhoto; status: 'sending' | 'sent' | 'failed'; message?: string };
+  | {
+      name: 'result';
+      beforeId: string;
+      meal: string | null;
+      photo: CapturedPhoto;
+      status: 'sending' | 'sent' | 'failed';
+      message?: string;
+      afterId?: string;
+      differentTray?: boolean; // the model thinks the after photo shows another tray
+    };
 
 type Waiting = { beforeId: string; meal: string | null };
 
@@ -139,7 +157,15 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       setSentMeals((list) => [sent, ...list.filter((m) => m.before_document_reference_id !== beforeId)]);
       setFinishedId(beforeId);
       setJustSent(null);
-      setStep({ name: 'result', beforeId, meal, photo, status: 'sent' });
+      const afterId = after.document_reference_id;
+      setStep({ name: 'result', beforeId, meal, photo, status: 'sent', afterId });
+      // A quiet check while the patient still looks at "sent": a different tray gets a small warning.
+      waitForLeftovers(afterId)
+        .then((r) => {
+          if (r.result?.same_tray !== false) return;
+          setStep((s) => (s.name === 'result' && s.afterId === afterId ? { ...s, differentTray: true } : s));
+        })
+        .catch(() => undefined);
     } catch (e) {
       setStep({ name: 'result', beforeId, meal, photo, status: 'failed', message: friendlyError(e) });
       failed();
@@ -156,6 +182,19 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
     const sending = photo ? sendAfter(beforeId, meal, photo) : null; // switches to the result screen at once
     setBusy(null);
     await sending;
+  }
+
+  // The after photo showed another tray: take it again, then drop the wrong estimate and send.
+  async function retakeWrongAfter(beforeId: string, afterId: string, meal: string | null) {
+    const photo = await capturePlatePhoto({ ghostUri: photoImageUrl(beforeId), title: t('common.photoAfter') }).catch(() => null);
+    if (!photo) return;
+    try {
+      await discardAfterPhoto(afterId, 'after');
+    } catch (e) {
+      setStep({ name: 'result', beforeId, meal, photo, status: 'failed', message: friendlyError(e) });
+      return;
+    }
+    await sendAfter(beforeId, meal, photo);
   }
 
   function home() {
@@ -202,6 +241,8 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
         message={step.message}
         onRetry={() => sendAfter(step.beforeId, step.meal, step.photo)}
         onRetake={() => takeAfter(step.beforeId, step.meal)}
+        differentTray={!!step.differentTray}
+        onRetakeWrong={() => step.afterId && retakeWrongAfter(step.beforeId, step.afterId, step.meal)}
         onHome={home}
       />
     );

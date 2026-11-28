@@ -212,17 +212,27 @@ type ResultProps = {
   message?: string | null; // why it failed
   onRetry: () => void; // send the same photo again
   onRetake: () => void;
+  differentTray?: boolean; // the model thinks the after photo shows another tray
+  onRetakeWrong?: () => void;
   onHome: () => void;
 };
 
 // After the after photo: did it arrive? If not, the photo can be sent again; leaving is safe,
 // the home page keeps offering the after photo.
-export function PatientResultView({ status, afterUri, message, onRetry, onRetake, onHome }: ResultProps) {
+export function PatientResultView({ status, afterUri, message, onRetry, onRetake, differentTray, onRetakeWrong, onHome }: ResultProps) {
   const footer =
     status === 'sent' ? (
-      <Button size="lg" onPress={onHome}>
-        {t('common.done')}
-      </Button>
+      <>
+        {differentTray && onRetakeWrong && (
+          <Button variant="secondary" onPress={onRetakeWrong}>
+            <Icon name="camera" tone="foreground" />
+            <Button.Label>{t('common.retake')}</Button.Label>
+          </Button>
+        )}
+        <Button size="lg" onPress={onHome}>
+          {t('common.done')}
+        </Button>
+      </>
     ) : status === 'failed' ? (
       <>
         <Button size="lg" onPress={onRetry}>
@@ -259,6 +269,7 @@ export function PatientResultView({ status, afterUri, message, onRetry, onRetake
             </Typography>
           )}
           {afterUri && <Image source={{ uri: afterUri }} className="size-24 rounded-2xl" accessibilityLabel={t('common.photoAfter')} />}
+          {status === 'sent' && differentTray && <Notice status="warning">{t('patient.differentTray')}</Notice>}
         </View>
       </Page>
     </View>
