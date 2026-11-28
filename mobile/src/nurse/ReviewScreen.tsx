@@ -20,7 +20,6 @@ export function ReviewScreen({ patient, target, onClose }: { patient: Patient; t
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [zoom, setZoom] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.all([getLeftovers(target.afterId), getTrayStatus(target.beforeId)])
@@ -48,25 +47,11 @@ export function ReviewScreen({ patient, target, onClose }: { patient: Patient; t
     }
   }
 
-  const photos = [
-    { id: target.beforeId, label: 'Foto před jídlem', short: 'Před jídlem' },
-    { id: target.afterId, label: 'Foto po jídle', short: 'Po jídle' },
-  ];
-
   return (
     <View className="flex-1 bg-background">
       <TopBar onBack={onClose} title={target.title ?? `${target.readOnly ? 'Detail jídla' : 'Kontrola'} · ${shortCode(patient.code)}`} />
       <Page footer={saved ? <Button size="lg" onPress={onClose}>Hotovo</Button> : undefined}>
-        <View className="flex-row gap-2">
-          {photos.map((p) => (
-            <Pressable key={p.id} className="flex-1" onPress={() => setZoom(photoImageUrl(p.id))} accessibilityRole="imagebutton" accessibilityLabel={p.label}>
-              <Image source={{ uri: photoImageUrl(p.id) }} className="h-32 w-full rounded-xl bg-surface-secondary" />
-              <Typography type="body-xs" color="muted" align="center" className="pt-1">
-                {p.short}
-              </Typography>
-            </Pressable>
-          ))}
-        </View>
+        <PhotoPair before={photoImageUrl(target.beforeId)} after={photoImageUrl(target.afterId)} />
         {error && <Notice status="danger">{error}</Notice>}
         {!data && !error && (
           <View className="items-center py-8">
@@ -78,6 +63,27 @@ export function ReviewScreen({ patient, target, onClose }: { patient: Patient; t
         )}
         {data && (saved || target.readOnly) && <MacroCard intake={data.result.intake} />}
       </Page>
+    </View>
+  );
+}
+
+// Before / after tray photos side by side; tap one to see it full screen.
+export function PhotoPair({ before, after }: { before: string; after: string }) {
+  const [zoom, setZoom] = useState<string | null>(null);
+  const photos = [
+    { uri: before, label: 'Foto před jídlem', short: 'Před jídlem' },
+    { uri: after, label: 'Foto po jídle', short: 'Po jídle' },
+  ];
+  return (
+    <View className="flex-row gap-2">
+      {photos.map((p) => (
+        <Pressable key={p.label} className="flex-1" onPress={() => setZoom(p.uri)} accessibilityRole="imagebutton" accessibilityLabel={p.label}>
+          <Image source={{ uri: p.uri }} className="h-32 w-full rounded-xl bg-surface-secondary" />
+          <Typography type="body-xs" color="muted" align="center" className="pt-1">
+            {p.short}
+          </Typography>
+        </Pressable>
+      ))}
       <Modal visible={!!zoom} animationType="fade" onRequestClose={() => setZoom(null)} transparent>
         <Pressable className="flex-1 items-center justify-center bg-black" onPress={() => setZoom(null)} accessibilityLabel="Zavřít fotku">
           {zoom && <Image source={{ uri: zoom }} resizeMode="contain" className="h-full w-full" />}

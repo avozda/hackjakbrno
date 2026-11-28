@@ -8,6 +8,7 @@ import { LeftoversReview } from '../nurse/LeftoversReview';
 import { MacroCard } from '../nurse/MacroCard';
 import { NurseTabs } from '../nurse/NurseApp';
 import { PatientInfo } from '../nurse/PatientInfo';
+import { PhotoPair } from '../nurse/ReviewScreen';
 import { PatientAfterView, PatientDoneView, PatientHomeView } from '../patient/views';
 import { RoleScreen } from '../RoleScreen';
 
@@ -86,6 +87,8 @@ export const FIXTURES: { name: string; element: ReactNode }[] = [
   { name: '05b-nurse-kontrola-edit', element: framed('Kontrola · …984e', <LeftoversReview result={estimate} recipes={recipes} busy={false} onConfirm={noop} initialOpen={2} />) },
   { name: '06-nurse-kontrola-saved', element: framed('Kontrola · …984e', <LeftoversReview result={{ ...estimate, confirmed: true }} recipes={recipes} busy={false} />) },
   { name: '06b-nurse-detail', element: framed('Oběd · so 28. 11.', <><LeftoversReview result={{ ...estimate, confirmed: true }} recipes={recipes} busy={false} hideTotals /><MacroCard intake={detailIntake} /></>) },
+  // Example meal detail; the photos are placeholder dog pictures (Dog CEO API), not trays.
+  { name: '06c-nurse-detail-photos', element: framed('Oběd · so 28. 11.', <><PhotoPair before="https://images.dog.ceo/breeds/tervuren/maverick.jpg" after="https://images.dog.ceo/breeds/otterhound/n02091635_2277.jpg" /><LeftoversReview result={{ ...estimate, confirmed: true }} recipes={recipes} busy={false} hideTotals /><MacroCard intake={detailIntake} /></>) },
   { name: '07-nurse-pacient', element: <PatientInfo patient={patient} onBack={noop} onScanAnother={noop} onSwitchRole={noop} /> },
   { name: '08-patient-home', element: <PatientHomeView patient={patient} busy={null} error={null} onPhoto={noop} onChangeWristband={noop} onSwitchRole={noop} /> },
   { name: '09-patient-home-error', element: <PatientHomeView patient={patient} busy={null} error="Na fotce není čitelný štítek. Vyfoťte celý podnos i se štítkem." onPhoto={noop} onChangeWristband={noop} onSwitchRole={noop} /> },
