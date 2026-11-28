@@ -10,6 +10,8 @@ feature space (food keeps its look while being eaten). The nurse can override in
 
 from __future__ import annotations
 
+import os
+
 import numpy as np
 from numpy.typing import NDArray
 from PIL import Image
@@ -80,24 +82,40 @@ def assign_before(
 
 
 POSITION_BONUS = 0.15  # cosine-similarity units: food mostly stays where it was served
+# Patches whose raw cosine similarity to every BEFORE food centroid falls below this are rejected as
+# foreign objects / debris (napkin, cutlery, bone, peel) instead of being forced onto a dish.
+MIN_AFTER_SIM = float(os.environ.get("VISION_MIN_AFTER_SIM", "0.25"))
 
 
 def assign_after(
-    feats: NDArray[np.float32], food: Grid, centroids: NDArray[np.float32], prior: NDArray[np.int32] | None = None
+    feats: NDArray[np.float32],
+    food: Grid,
+    centroids: NDArray[np.float32],
+    prior: NDArray[np.int32] | None = None,
+    min_sim: float | None = None,
 ) -> NDArray[np.int32]:
     """Nearest before-centroid per food patch; prior = before labels carried into this grid by
-    the tray homography (-1 = unknown) adds a bonus for staying in place."""
+    the tray homography (-1 = unknown) adds a bonus for staying in place. Patches dissimilar to
+    every BEFORE centroid (< min_sim) stay -1 (rejected as non-food debris)."""
     lab = np.full(food.shape, -1, np.int32)
     ys, xs = np.nonzero(food)
     if len(ys) == 0:
         return lab
     f = feats[ys, xs].astype(np.float32)
     f = f / (np.linalg.norm(f, axis=1, keepdims=True) + 1e-6)
-    c = centroids / (np.linalg.norm(centroids, axis=1, keepdims=True) + 1e-6)
-    s = f @ c.T
+    cnorm = np.linalg.norm(centroids, axis=1, keepdims=True)
+    c = centroids / (cnorm + 1e-6)
+    raw = f @ c.T
+    s = raw.copy()
     if prior is not None:
         p = prior[ys, xs]
         has = p >= 0
         s[np.nonzero(has)[0], p[has]] += POSITION_BONUS
-    lab[ys, xs] = np.argmax(s, axis=1)
+    best = np.argmax(s, axis=1)
+    thr = MIN_AFTER_SIM if min_sim is None else min_sim
+    if thr > 0 and float(cnorm.max()) > 1e-6:
+        keep = raw[np.arange(len(best)), best] >= thr
+        lab[ys[keep], xs[keep]] = best[keep]
+    else:
+        lab[ys, xs] = best
     return lab

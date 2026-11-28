@@ -67,7 +67,7 @@ def process_task(task_id: str, backend=None) -> None:
         patient_id = _ref_id(task["for"]["reference"], "Patient")
         match = tray_match_for(s, before_id)
         result = leftovers.estimate_leftovers(_photo_bytes(s, before_id), _photo_bytes(s, after_id),
-                                              match["recipes"], backend=backend)
+                                              match["recipes"], backend=backend, tag=match.get("tag"))
         data = result.dict()
         obs = fhir_store.save_intake_observation(fhir_store.intake_observation(
             patient_id, after_id, before_id, data, tag=match.get("tag"),
@@ -101,6 +101,10 @@ def correct(after_id: str, fractions_left: list[float]) -> dict:
         raise ValueError(f"expected {len(data['items'])} fractions, got {len(fractions_left)}")
     before_id = before_doc_id(task)
     match = tray_match_for(s, before_id)
+    # Preserve the original model prediction before applying nurse corrections (audit / active learning).
+    data.setdefault("model_items", [dict(item) for item in data["items"]])
+    if "intake" in data:
+        data.setdefault("model_intake", dict(data["intake"]))
     data.update(leftovers.recompute(match["recipes"], data["items"], fractions_left))
     data["needs_confirmation"] = False
     data["confirmed"] = True

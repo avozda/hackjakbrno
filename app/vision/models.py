@@ -18,6 +18,7 @@ MODEL_IDS: dict[str, str] = {
     "siglip": "google/siglip-base-patch16-224",
     "gdino": "IDEA-Research/grounding-dino-tiny",
     "sam2": "facebook/sam2.1-hiera-tiny",
+    "depth": "depth-anything/Depth-Anything-V2-Small-hf",
 }
 
 
@@ -74,3 +75,12 @@ def sam2() -> tuple[Any, Any]:
     hf_logging.set_verbosity_error()  # checkpoint is sam2_video; the image part matches
     repo = MODEL_IDS["sam2"]
     return Sam2Processor.from_pretrained(repo, **_kw()), Sam2Model.from_pretrained(repo, **_kw()).eval()
+
+
+@lru_cache(maxsize=1)
+def depth() -> tuple[Any, Any]:
+    _setup_torch()
+    from transformers import AutoImageProcessor, AutoModelForDepthEstimation
+
+    repo = MODEL_IDS["depth"]
+    return AutoImageProcessor.from_pretrained(repo, **_kw()), AutoModelForDepthEstimation.from_pretrained(repo, **_kw()).eval()

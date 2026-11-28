@@ -12,7 +12,7 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.optimize import linear_sum_assignment
 
-from app.vision import align, amount, components, containers, food
+from app.vision import align, amount, components, containers, food, geometry
 from app.vision.geometry import blur_score
 from app.vision.menu import Component
 
@@ -61,6 +61,9 @@ class Analysis:
     energy_kj_eaten_hi: float | None = None
     protein_g_eaten_lo: float | None = None
     protein_g_eaten_hi: float | None = None
+    # Paired container boxes in full-photo coords (reused by hints.leftover_hints_and_crops to avoid
+    # running Grounding DINO + SAM 2 twice).
+    paired_boxes: list[dict[str, object]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, object]:
         return asdict(self)
@@ -82,11 +85,26 @@ class _Crop:
     img: Img
     mask: NDArray[np.bool_]  # container mask inside the crop
     norm: float  # pixel area that counts as 1.0 (rim disc or container area)
-    x0: int = 0  # crop origin in the full photo
+    x0: int = 0  # crop origin in the full photo (used when M is None)
     y0: int = 0
+    M: NDArray[np.float64] | None = None  # 2x3 affine full-photo -> rectified crop (if rectified)
+
+
+def _rectify_enabled() -> bool:
+    return os.environ.get("VISION_RECTIFY", "1").strip() != "0"
 
 
 def _crop(img: Img, c: containers.Container, pad: float = 0.06) -> _Crop:
+    if _rectify_enabled() and c.ellipse is not None and c.ellipse.a > 10 and c.ellipse.b > 10 and c.ellipse.ratio >= 0.35:
+        r = geometry.CANON_R
+        pad_r = round(r * (1.0 + pad))
+        M = geometry.ellipse_to_circle(c.ellipse, r=r)
+        M[:, 2] += (pad_r - r)
+        size = 2 * pad_r
+        warped = cv2.warpAffine(img, M, (size, size), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+        m_dil = cv2.dilate(c.mask.astype(np.uint8), np.ones((15, 15), np.uint8))
+        wmask = cv2.warpAffine(m_dil, M, (size, size), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT).astype(bool)
+        return _Crop(warped, wmask, float(np.pi * r * r), 0, 0, M)
     h, w = img.shape[:2]
     x0, y0, x1, y1 = c.box
     px, py = (x1 - x0) * pad, (y1 - y0) * pad
@@ -103,12 +121,24 @@ def _carried_labels(
     gh, gw = gshape
     ah, aw = cra.img.shape[:2]
     yy, xx = np.mgrid[0:gh, 0:gw]
-    pts = np.stack([(xx + 0.5) * aw / gw + cra.x0, (yy + 0.5) * ah / gh + cra.y0], -1).reshape(-1, 1, 2)
+    cx, cy = (xx + 0.5) * aw / gw, (yy + 0.5) * ah / gh
+    if cra.M is not None:
+        Ma_inv = cv2.invertAffineTransform(cra.M)
+        ax = Ma_inv[0, 0] * cx + Ma_inv[0, 1] * cy + Ma_inv[0, 2]
+        ay = Ma_inv[1, 0] * cx + Ma_inv[1, 1] * cy + Ma_inv[1, 2]
+    else:
+        ax, ay = cx + cra.x0, cy + cra.y0
+    pts = np.stack([ax, ay], -1).reshape(-1, 1, 2)
     back = cv2.perspectiveTransform(pts.astype(np.float64), np.linalg.inv(H)).reshape(gh, gw, 2)
     bh, bw = crb.img.shape[:2]
     bgh, bgw = lab_b.shape
-    gx = np.floor((back[..., 0] - crb.x0) / bw * bgw).astype(int)
-    gy = np.floor((back[..., 1] - crb.y0) / bh * bgh).astype(int)
+    if crb.M is not None:
+        bx = crb.M[0, 0] * back[..., 0] + crb.M[0, 1] * back[..., 1] + crb.M[0, 2]
+        by = crb.M[1, 0] * back[..., 0] + crb.M[1, 1] * back[..., 1] + crb.M[1, 2]
+    else:
+        bx, by = back[..., 0] - crb.x0, back[..., 1] - crb.y0
+    gx = np.floor(bx / bw * bgw).astype(int)
+    gy = np.floor(by / bh * bgh).astype(int)
     inside = (gx >= 0) & (gx < bgw) & (gy >= 0) & (gy < bgh)
     out = np.full((gh, gw), -1, np.int32)
     out[inside] = lab_b[gy[inside], gx[inside]]
@@ -119,7 +149,10 @@ def _food_grid(cr: _Crop) -> tuple[NDArray[np.float32], NDArray[np.bool_], NDArr
     feats = food.patch_features(cr.img)
     gh, gw = feats.shape[:2]
     prob = food.food_prob_from_features(feats, cr.img.shape[:2])
-    pix = (prob > 0.5) & cr.mask
+    if os.environ.get("VISION_SAM_REFINE", "1").strip() != "0":
+        pix = food.refine_food_mask(cr.img, prob, cr.mask, threshold=0.5)
+    else:
+        pix = (prob > 0.5) & cr.mask
     grid = cv2.resize(pix.astype(np.float32), (gw, gh), interpolation=cv2.INTER_AREA) > 0.5
     return feats, grid, pix
 
@@ -346,6 +379,30 @@ def _apply_food_r1(
         )
 
 
+# Clinical safety for containers missing in the AFTER photo:
+# "unknown" (default for hospitals): never assume 100 % eaten when a bowl/fruit/yogurt may have been
+# moved to the bedside table; return None + neurceno so the nurse confirms.
+# "eaten": FLIC cafeteria heuristic (stacked/cleared plates counted as 0.0 left, low confidence).
+CONTAINER_GONE_POLICY = os.environ.get("VISION_CONTAINER_GONE", "unknown").strip().lower()
+_DEPTH_OK: bool | None = None
+
+
+def _crop_depth(img: Img) -> NDArray[np.float32] | None:
+    """Monocular depth map for a container crop via Depth Anything V2 Small (None if unavailable)."""
+    global _DEPTH_OK
+    if os.environ.get("VISION_DEPTH", "1").strip() == "0" or _DEPTH_OK is False:
+        return None
+    try:
+        from app.vision import depth
+
+        d = depth.estimate_depth(img)
+        _DEPTH_OK = True
+        return d
+    except Exception:
+        _DEPTH_OK = False
+        return None
+
+
 # Soup level: "color" = surface by its colour (amount.liquid_surface), "food" = the food-head mask
 # (earlier; on synthetic FNUSA bowls it covered random patches and read ~100 % at half level).
 SOUP_SURFACE = os.environ.get("VISION_SOUP_SURFACE", "color")
@@ -506,6 +563,7 @@ def analyze(before: Img, after: Img, comps: list[Component], debug: list[Img] | 
     by_container = _assign_to_containers(before, cb, comps)
 
     results: dict[int, ComponentResult] = {}
+    paired_boxes: list[dict[str, object]] = []
     for ib, comp_idx in by_container.items():
         crb, (fb, gb, pb) = _grid(before, cb[ib], ("b", ib), grids)
         sub = [comps[j] for j in comp_idx]
@@ -514,33 +572,42 @@ def analyze(before: Img, after: Img, comps: list[Component], debug: list[Img] | 
 
         ia = pairs.get(ib)
         if ia is None:
-            # Content pairing left this container without a partner while the rest of the tray paired:
-            # nothing in the after photo looks like its food and no empty container was left for it.
-            # It was cleared away or stacked under another plate. On the 62 FLIC dev trays all 26 such
-            # containers held <= 8 % of the portion, so it counts as eaten, with low confidence for the
-            # nurse to check. With nothing paired at all (another tray, an empty photo) it stays unknown.
+            # Content pairing left this container without a partner while the rest of the tray paired.
+            # On hospital wards patients often move a bowl, yogurt or fruit to the bedside table, so
+            # by default (CONTAINER_GONE_POLICY="unknown") we NEVER assume 100 % eaten (which would
+            # overestimate intake and hide malnutrition). Set VISION_CONTAINER_GONE=eaten for canteen
+            # benchmarks where cleared plates are always empty.
             gone = PAIRING == "content" and bool(pairs)
-            if gone:
+            assume_eaten = gone and CONTAINER_GONE_POLICY == "eaten"
+            if assume_eaten:
                 warnings.append(f"Nádoba ({cb[ib].kind}) na fotce po chybí, bere se jako dojedená a odložená. Zkontrolujte.")
+            elif gone:
+                warnings.append(f"Nádoba ({cb[ib].kind}) na fotce po chybí — ověřte, zda pacient jídlo snědl nebo odložil stranou.")
             else:
                 warnings.append(f"Nádobu ({cb[ib].kind}) se nepodařilo najít na fotce po jídle.")
             for k, j in enumerate(comp_idx):
                 c = comps[j]
                 ab = float((pix_b == k).sum()) / crb.norm
-                if gone and ab > 0:
+                if assume_eaten and ab > 0:
                     est = amount.finalize(0.0, _forma(c), amount.pipeline_source(), None, c.recipe)
                     results[j] = ComponentResult(c.recipe, c.form, cb[ib].kind, 0.0, 1.0, "container_gone",
                                                  c.energy_kj, c.protein_g, ab, 0.0, confidence="nizka",
                                                  remaining_lo=est.lo, remaining_hi=est.hi, forma=_forma(c))
                 else:
-                    results[j] = ComponentResult(c.recipe, c.form, cb[ib].kind, None, None, "container_missing", None,
-                                                 None, confidence="neurceno")
+                    method = "container_gone" if gone and ab > 0 else "container_missing"
+                    results[j] = ComponentResult(c.recipe, c.form, cb[ib].kind, None, None, method, None,
+                                                 None, ab, 0.0, confidence="neurceno", forma=_forma(c))
             continue
+        paired_boxes.append({"items": [j + 1 for j in sorted(comp_idx)],
+                             "before_box": cb[ib].box, "after_box": ca[ia].box, "area": cb[ib].area})
         cra, (fa, ga, pa) = _grid(after, ca[ia], ("a", ia), grids)
         prior = _carried_labels(lab_b, crb, cra, ga.shape, reg.H) if reg.ok and ib not in shifted else None
         lab_a = components.assign_after(fa, ga, cents, prior)
         pix_a = _pixel_labels(lab_a, pa)
         gray_b, gray_a = cv2.cvtColor(crb.img, cv2.COLOR_RGB2GRAY), cv2.cvtColor(cra.img, cv2.COLOR_RGB2GRAY)
+        need_depth = any(_forma(comps[j]) == "hromada" for j in comp_idx)
+        depth_b = _crop_depth(crb.img) if need_depth else None
+        depth_a = _crop_depth(cra.img) if depth_b is not None else None
         if debug is not None:
             ob, oa = _overlay(crb, pix_b), _overlay(cra, pix_a)
             h = 360
@@ -549,6 +616,12 @@ def analyze(before: Img, after: Img, comps: list[Component], debug: list[Img] | 
         for k, j in enumerate(comp_idx):
             c = comps[j]
             mb, ma = pix_b == k, pix_a == k
+            vb = va = hb = ha = 0.0
+            if depth_b is not None and depth_a is not None and _forma(c) == "hromada":
+                from app.vision import depth as _depth_mod
+
+                vb, hb, _ = _depth_mod.food_volume_stats(depth_b, mb, crb.mask)
+                va, ha, _ = _depth_mod.food_volume_stats(depth_a, ma, cra.mask)
             obs = amount.PairObs(
                 form=c.form, container=cb[ib].kind,
                 area_before=float(mb.sum()) / crb.norm, area_after=float(ma.sum()) / cra.norm,
@@ -556,6 +629,7 @@ def analyze(before: Img, after: Img, comps: list[Component], debug: list[Img] | 
                 feat_after=fa[lab_a == k].mean(0) if (lab_a == k).any() else None,
                 pieces_before=amount.n_pieces(mb), pieces_after=amount.n_pieces(ma),
                 tex_before=amount.texture(gray_b, mb), tex_after=amount.texture(gray_a, ma),
+                vol_before=vb, vol_after=va, height_before=hb, height_after=ha,
             )
             if obs.area_before > 0 and SOUP_SURFACE == "color" and _forma(c) == "tekute":
                 obs = _soup_surface_obs(obs, crb, cra, mb, ma)
@@ -586,6 +660,7 @@ def analyze(before: Img, after: Img, comps: list[Component], debug: list[Img] | 
         protein_g_served=sum(c.protein_g for c in comps),
         warnings=warnings,
         energy_kj_eaten_lo=ends[0], energy_kj_eaten_hi=ends[1], protein_g_eaten_lo=ends[2], protein_g_eaten_hi=ends[3],
+        paired_boxes=paired_boxes,
     )
 
 

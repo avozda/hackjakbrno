@@ -45,6 +45,8 @@ TAG_MODEL_TIMEOUT = float(os.getenv("TAG_MODEL_TIMEOUT", "300"))
 # Hosted vision LLM. A bare name is a Gemini model; "openai:<model>" / "anthropic:<model>" pick
 # another LangChain provider (its package and API key must be installed / set).
 LEFTOVER_MODEL = os.getenv("LEFTOVER_MODEL") or CHAT_MODEL
+# Sampling temperature for leftover estimation (0.0 = deterministic on single-sample runs).
+LEFTOVER_TEMPERATURE = float(os.getenv("LEFTOVER_TEMPERATURE", "0.0"))
 # Calls per tray; >1 takes the per-item median (steadier, N times the cost).
 LEFTOVER_SAMPLES = int(os.getenv("LEFTOVER_SAMPLES", "1"))
 # Long edge of the images sent to the model.

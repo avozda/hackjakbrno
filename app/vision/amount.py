@@ -28,7 +28,7 @@ def _model_path(v: str) -> Path:
     return Path(v) if ("/" in v or "\\" in v) else REPO_ROOT / "models" / v
 
 
-MODEL_PATH = _model_path(os.environ.get("VISION_AMOUNT_MODEL", "amount_lgbm.txt"))
+MODEL_PATH = _model_path(os.environ.get("VISION_AMOUNT_MODEL", "amount_lgbm_v2.txt"))
 
 
 @dataclass
@@ -45,12 +45,23 @@ class PairObs:
     pieces_after: int = 0
     tex_before: float = 0.0  # std of gray inside the mask (texture / thickness cue)
     tex_after: float = 0.0
+    # Optional monocular 3D depth volume & height above container plane (app.vision.depth).
+    vol_before: float = 0.0
+    vol_after: float = 0.0
+    height_before: float = 0.0
+    height_after: float = 0.0
 
 
 def area_ratio(o: PairObs) -> float:
     if o.area_before <= 0:
         return 0.0
     return float(np.clip(o.area_after / o.area_before, 0.0, 1.5))
+
+
+def depth_volume_ratio(o: PairObs) -> float | None:
+    if o.vol_before <= 1e-4:
+        return None
+    return float(np.clip(o.vol_after / o.vol_before, 0.0, 1.5))
 
 
 def n_pieces(mask: Mask, min_px: int = 30) -> int:
@@ -165,20 +176,46 @@ def liquid_surface(img: NDArray[np.uint8], region: Mask, model: tuple[NDArray[np
     return filled.astype(bool) & region
 
 
+def soup_curve() -> list[tuple[float, float]] | None:
+    """Empirical monotonic calibration curve [(area_ratio, volume_share), ...] from models/soup.json."""
+    import json
+
+    if os.environ.get("VISION_SOUP_BOTTOM") or not SOUP_PATH.exists():
+        return None
+    data = json.loads(SOUP_PATH.read_text(encoding="utf-8"))
+    pts = data.get("curve")
+    if not isinstance(pts, list) or len(pts) < 2:
+        return None
+    parsed = sorted((float(x), float(y)) for x, y in pts)
+    return parsed
+
+
 def soup_remaining(o: PairObs) -> tuple[float, str]:
+    ar = area_ratio(o)
+    curve = soup_curve()
+    if curve is not None:
+        xs = [p[0] for p in curve]
+        ys = [p[1] for p in curve]
+        return float(np.clip(np.interp(ar, xs, ys), 0.0, 1.0)), "soup_curve_calibrated"
     b, src = soup_bottom()
-    return soup_share(area_ratio(o), b), f"soup_b{b:.2f}_{src}"
+    return soup_share(ar, b), f"soup_b{b:.2f}_{src}"
 
 
 def remaining(o: PairObs) -> tuple[float, str]:
-    """(r, method). Falls back to the area ratio when no trained model is present."""
+    """(r, method). Falls back to the area ratio when no trained model is present.
+    When monocular 3D volume is measured on a heap (sypke/kase), blends 3D volume ratio with 2D."""
     if o.area_after <= 0:
         return 0.0, "empty"
     b = _booster()
     if b is None:
-        return min(area_ratio(o), 1.0), "area_ratio"
-    r = float(b.predict(features(o)[None])[0])
-    return float(np.clip(r, 0.0, 1.0)), "lgbm"
+        r, method = min(area_ratio(o), 1.0), "area_ratio"
+    else:
+        r, method = float(np.clip(float(b.predict(features(o)[None])[0]), 0.0, 1.0)), "lgbm"
+    vr = depth_volume_ratio(o)
+    if vr is not None and o.form in ("sypke", "kase"):
+        r = float(np.clip(0.65 * r + 0.35 * min(vr, 1.0), 0.0, 1.0))
+        method = f"{method}+depth"
+    return r, method
 
 
 # ---------------------------------------------------------------------------------------------

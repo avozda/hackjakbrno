@@ -20,6 +20,25 @@ CONFIDENCES = ("ok", "nizka", "neurceno")
 CONFIDENCE_EN = {"ok": "normal", "nizka": "low"}
 
 
+def _hints_from_analysis(recipes: list[Any], res: Any) -> list[dict[str, Any]] | None:
+    if len(res.components) != len(recipes):
+        log.warning("vision hints: %d results for %d recipes", len(res.components), len(recipes))
+        return None
+    out = []
+    for r, c in zip(recipes, res.components):  # pipeline keeps the components' order
+        name = r["name"] if isinstance(r, dict) else r.name
+        conf = c.confidence if c.confidence in CONFIDENCES else "nizka"
+        left = None if c.remaining is None or conf == "neurceno" else round(min(1.0, max(0.0, float(c.remaining))), 3)
+        row: dict[str, Any] = {"name": name, "fraction_left": left,
+                               "confidence": "neurceno" if left is None else conf,
+                               "method": str(c.method)}
+        forma = getattr(c, "forma", "")
+        if forma:
+            row["forma"] = forma
+        out.append(row)
+    return out
+
+
 def leftover_hints(before_jpeg: bytes, after_jpeg: bytes, recipes: list[Any]) -> list[dict[str, Any]] | None:
     """recipes: app.tray.menu.Recipe objects or their .dict() (as estimate_leftovers gets them)."""
     try:
@@ -30,20 +49,34 @@ def leftover_hints(before_jpeg: bytes, after_jpeg: bytes, recipes: list[Any]) ->
 
         comps = components_from_recipes(recipes)
         res = pipeline.analyze(pipeline.load_rgb(before_jpeg), pipeline.load_rgb(after_jpeg), comps)
-        if len(res.components) != len(comps):
-            log.warning("vision hints: %d results for %d recipes", len(res.components), len(comps))
-            return None
-        out = []
-        for r, c in zip(recipes, res.components):  # pipeline keeps the components' order
-            name = r["name"] if isinstance(r, dict) else r.name
-            conf = c.confidence if c.confidence in CONFIDENCES else "nizka"
-            left = None if c.remaining is None or conf == "neurceno" else round(min(1.0, max(0.0, float(c.remaining))), 3)
-            out.append({"name": name, "fraction_left": left, "confidence": "neurceno" if left is None else conf,
-                        "method": str(c.method)})
-        return out
+        return _hints_from_analysis(recipes, res)
     except Exception:
         log.warning("vision hints failed", exc_info=True)
         return None
+
+
+def leftover_hints_and_crops(
+    before_jpeg: bytes, after_jpeg: bytes, recipes: list[Any]
+) -> tuple[list[dict[str, Any]] | None, list[dict[str, Any]] | None]:
+    """Single-pass pipeline run returning both per-item hints and paired container close-ups."""
+    try:
+        if not recipes:
+            return None, None
+        from app.vision import pipeline
+        from app.vision.inference_adapter import components_from_recipes
+
+        comps = components_from_recipes(recipes)
+        before, after = pipeline.load_rgb(before_jpeg), pipeline.load_rgb(after_jpeg)
+        res = pipeline.analyze(before, after, comps)
+        hints = _hints_from_analysis(recipes, res)
+        paired = sorted(getattr(res, "paired_boxes", None) or [], key=lambda p: -float(p.get("area", 0.0)))
+        crops = [{"items": list(p["items"]),
+                  "before": _crop_jpeg(before, p["before_box"]),
+                  "after": _crop_jpeg(after, p["after_box"])} for p in paired[:CROP_MAX]]
+        return hints, (crops or None)
+    except Exception:
+        log.warning("vision hints+crops failed", exc_info=True)
+        return None, None
 
 
 def context_block(recipes: list[Any]) -> str:

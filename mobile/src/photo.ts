@@ -51,7 +51,7 @@ export async function capturePlatePhoto(source?: PhotoSource): Promise<CapturedP
   const image = await ImageManipulator.manipulate(asset.uri)
     .resize(landscape ? { width: Math.min(MAX_EDGE, asset.width) } : { height: Math.min(MAX_EDGE, asset.height) })
     .renderAsync();
-  const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.7 });
+  const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.88 });
 
   return {
     uri: saved.uri,

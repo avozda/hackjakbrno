@@ -158,10 +158,20 @@ def test_before_after_poll_and_correct(fake):
         # nurse: actually ate half the meat
         c = client.put(f"/v1/photos/{after_id}/leftovers", json={"fractions_left": [0.5, 0.0]})
         assert c.status_code == 200, c.text
-        assert c.json()["result"]["intake"]["eaten"]["protein_g"] == pytest.approx(3.80 + 27.99 / 2, abs=0.01)
+        body = c.json()["result"]
+        assert body["intake"]["eaten"]["protein_g"] == pytest.approx(3.80 + 27.99 / 2, abs=0.01)
+        # Original model prediction is preserved immutably for audit / active learning.
+        assert [i["fraction_left"] for i in body["model_items"]] == [1.0, 0.0]
+        assert body["model_intake"]["eaten"]["protein_g"] == pytest.approx(3.80)
         obs = fake.db[("Observation", res["fhir"]["observation"])]
         assert obs["status"] == "final" and obs["method"]["text"] == "nurse-confirmed"
         assert client.get(f"/v1/photos/{after_id}/leftovers").json()["result"]["confirmed"] is True
+
+        # A second nurse correction transitions the Observation to amended and keeps model_items intact.
+        c2 = client.put(f"/v1/photos/{after_id}/leftovers", json={"fractions_left": [0.25, 0.0]})
+        assert c2.status_code == 200
+        assert [i["fraction_left"] for i in c2.json()["result"]["model_items"]] == [1.0, 0.0]
+        assert fake.db[("Observation", res["fhir"]["observation"])]["status"] == "amended"
 
         assert client.put(f"/v1/photos/{after_id}/leftovers", json={"fractions_left": [1]}).status_code == 409
 

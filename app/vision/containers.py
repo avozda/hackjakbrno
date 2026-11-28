@@ -201,8 +201,10 @@ def find_containers(img: Img, extra: list[str] | None = None) -> list[Container]
     out: list[Container] = []
     for (kind, box, score), m in zip(dets, masks):
         # SAM often returns only the visible container surface (the rim around the food):
-        # the container region is its filled convex hull
-        out.append(Container(kind, box, score, filled_hull(m), fit_ellipse(m) if kind in ("plate", "bowl", "cup") else None))
+        # the container region is its filled convex hull, and fitting the rim ellipse to the
+        # filled hull avoids distortion from partial/broken rims.
+        hull = filled_hull(m)
+        out.append(Container(kind, box, score, hull, fit_ellipse(hull) if kind in ("plate", "bowl", "cup") else None))
     return out
 
 

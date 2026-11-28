@@ -139,16 +139,26 @@ def _photos() -> tuple[np.ndarray, np.ndarray]:
     return before, after
 
 
-def test_container_cleared_away_counts_as_eaten_with_low_confidence(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_container_cleared_away_stays_unknown_by_default_and_can_opt_in_to_eaten(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(pipeline, "PAIRING", "content")
     _fake_models(monkeypatch, [_cont("bowl", (0, 0, 300, 400))])
     comps = [Component("soup", "tekute", "bowl", "soup", 400, 4, 0, 0), Component("yogurt", "kase", "box", "yogurt", 300, 9, 0, 0)]
+    # Hospital default ("unknown"): never assume 100 % eaten when a container may have been set aside.
+    monkeypatch.setattr(pipeline, "CONTAINER_GONE_POLICY", "unknown")
     res = pipeline.analyze(*_photos(), comps)
     soup, yog = res.components
     assert soup.method.startswith("soup") and soup.remaining is not None
-    assert (yog.remaining, yog.eaten, yog.method, yog.confidence) == (0.0, 1.0, "container_gone", "nizka")
-    assert yog.energy_kj_eaten == 300 and yog.protein_g_eaten == 9
-    assert any("bere se jako dojedená" in w for w in res.warnings)
+    assert (yog.remaining, yog.eaten, yog.method, yog.confidence) == (None, None, "container_gone", "neurceno")
+    assert yog.energy_kj_eaten is None and yog.protein_g_eaten is None
+    assert any("odložil stranou" in w for w in res.warnings)
+
+    # Canteen opt-in ("eaten"): counts missing container as eaten with low confidence.
+    monkeypatch.setattr(pipeline, "CONTAINER_GONE_POLICY", "eaten")
+    res_eaten = pipeline.analyze(*_photos(), comps)
+    _, yog_eaten = res_eaten.components
+    assert (yog_eaten.remaining, yog_eaten.eaten, yog_eaten.method, yog_eaten.confidence) == (0.0, 1.0, "container_gone", "nizka")
+    assert yog_eaten.energy_kj_eaten == 300 and yog_eaten.protein_g_eaten == 9
+    assert any("bere se jako dojedená" in w for w in res_eaten.warnings)
 
 
 def test_nothing_paired_stays_unknown(monkeypatch: pytest.MonkeyPatch) -> None:

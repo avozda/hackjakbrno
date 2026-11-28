@@ -38,7 +38,7 @@ from typing import Any, Literal
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
-from app.tray import intake
+from app.tray import align_pair, intake
 from app.tray.items import BREAD, COUNTABLE, LOOSE, SOUP, display_name, item_kind, planned_portion, planned_portion_amount
 from app.tray.tag_reader import jpeg_bytes, load_image, resize_long
 
@@ -49,6 +49,10 @@ MAX_SPREAD = 0.25
 # v2: overall estimate vs the portion-weighted item mean; LEFTOVER_HINTS=check: model vs local measurement.
 # A gap above this -> ask the nurse.
 MAX_GAP = 0.30
+# LEFTOVER_HINTS=hybrid: clinical-impact thresholds for escalating a model vs local disagreement.
+HYBRID_MIN_KJ = 150.0
+HYBRID_MIN_PROTEIN_G = 5.0
+HYBRID_MIN_SHARE = 0.08
 
 
 class ItemEstimate(BaseModel):
@@ -240,15 +244,39 @@ class LeftoverResult:
         return d
 
 
+def _meal_context_with_tag(recipes: list, tag: dict | None) -> MealContext | None:
+    """Apply tray-tag context (e.g. diet 2 = diet 4 dishes with substituted bread) onto _meal_context."""
+    ctx = _meal_context(recipes)
+    if ctx is None or not tag or str(tag.get("diet", "")).strip() != "2":
+        return ctx
+    try:
+        menu = importlib.import_module("app.vision.menu")
+        comps = menu.components_for_recipes(recipes)
+    except Exception:
+        return ctx
+    lines = list(ctx.lines)
+    swapped = False
+    for i, c in enumerate(comps):
+        if c is not None and c.kategorie == "pecivo" and lines[i] is not None:
+            swapped = True
+            lines[i] = lines[i].replace(c.prompt, "bread slices or bread roll", 1)
+    rules = list(ctx.rules)
+    if swapped:
+        rules.append("label diet 2 uses diet 4 dishes with substituted bread (e.g. rye slices instead of rolls); "
+                     "judge the actual bread served on the tray.")
+    return MealContext(lines=lines, rules=rules, shared_plate=ctx.shared_plate, grams=ctx.grams)
+
+
 class LlmBackend:
     """LangChain vision chat model with structured output (see app.llm.vision_model)."""
 
-    def __init__(self, model: str | None = None):
+    def __init__(self, model: str | None = None, temperature: float | None = None):
         from app import config
         from app.llm import vision_model
 
         self.name = model or config.LEFTOVER_MODEL
-        self._base = vision_model(self.name, timeout=config.LEFTOVER_TIMEOUT, max_retries=1)
+        temp = config.LEFTOVER_TEMPERATURE if temperature is None else temperature
+        self._base = vision_model(self.name, timeout=config.LEFTOVER_TIMEOUT, max_retries=1, temperature=temp)
         self._llm = self._base.with_structured_output(LeftoverReply)
 
     def ask(self, prompt: str, before: bytes, after: bytes, schema: type[BaseModel] | None = None,
@@ -428,6 +456,20 @@ def _extra_food(replies: list[dict]) -> str:
     return "; ".join(dict.fromkeys(s for s in seen if s.lower().rstrip(".") not in NO_EXTRA_FOOD))
 
 
+def _preprocess_and_crops(before: bytes, after: bytes, recipes: list) -> tuple[list[dict] | None, str, list[dict] | None]:
+    """Single-pass local vision pipeline returning both hints and paired container close-ups."""
+    try:
+        hints_mod = importlib.import_module("app.vision.hints")
+        if hasattr(hints_mod, "leftover_hints_and_crops"):
+            hints, crops = hints_mod.leftover_hints_and_crops(before, after, recipes)
+            block = hints_mod.prompt_block(hints) if hints else ""
+            return (hints or None), block, (crops or None)
+    except Exception:
+        return None, "", None
+    hints, block = _preprocess(before, after, recipes)
+    return hints, block, _crops(before, after, recipes)
+
+
 def _check_hints(rows: list[dict], hints: list[dict]) -> list[str]:
     """LEFTOVER_HINTS=check: the local measurement stayed out of the prompt; where it and the model differ by
     more than MAX_GAP the item becomes low confidence (-> needs_confirmation). Hints follow the recipe order."""
@@ -441,27 +483,72 @@ def _check_hints(rows: list[dict], hints: list[dict]) -> list[str]:
     return warnings
 
 
+def _recipe_val(recipe: Any, key: str) -> float:
+    return float((recipe.get(key) if isinstance(recipe, dict) else getattr(recipe, key, 0.0)) or 0.0)
+
+
+def _hybrid_hints(rows: list[dict], hints: list[dict], recipes: list) -> list[str]:
+    """LEFTOVER_HINTS=hybrid: form-aware blend of VLM + local CV (heaps with confident local measurement)
+    and clinical-impact-weighted disagreement escalation (kJ / protein g at stake, not a flat gap on garnish)."""
+    warnings = []
+    total_kj = sum(_recipe_val(r, "energy_kj") for r in recipes)
+    for row, hint, rec in zip(rows, hints, recipes):
+        local = hint.get("fraction_left")
+        if local is None or not row["estimated"]:
+            continue
+        vlm_val = row["fraction_left"]
+        gap = abs(vlm_val - local)
+        forma = hint.get("forma", "")
+        method = str(hint.get("method", ""))
+        # Blend only on heaps where local CV has a narrow calibrated interval ("ok").
+        if forma == "hromada" and hint.get("confidence") == "ok" and gap <= MAX_GAP:
+            w_local = 0.5 if "depth" in method else 0.35
+            row["fraction_left"] = round((1.0 - w_local) * vlm_val + w_local * local, 3)
+        if gap > MAX_GAP:
+            kj = _recipe_val(rec, "energy_kj")
+            prot = _recipe_val(rec, "protein_g")
+            delta_kj = gap * kj
+            delta_prot = gap * prot
+            impactful = (total_kj <= 0 or delta_kj >= HYBRID_MIN_KJ or delta_prot >= HYBRID_MIN_PROTEIN_G
+                         or (total_kj > 0 and delta_kj / total_kj >= HYBRID_MIN_SHARE))
+            if impactful:
+                row["confidence"] = "low"
+                warnings.append(f"model and local measurement disagree on '{display_name(row['name'])}': "
+                                f"model {vlm_val:.2f}, local {local:.2f}")
+    return warnings
+
+
 def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: int | None = None,
-                       max_edge: int | None = None) -> LeftoverResult:
+                       max_edge: int | None = None, tag: dict | None = None) -> LeftoverResult:
     from app import config
 
     if not recipes:
         raise ValueError("no menu items for this tray")
-    backend = backend or LlmBackend()
     samples = max(1, samples or config.LEFTOVER_SAMPLES)
+    if backend is None:
+        temp = 0.2 if (samples > 1 and "LEFTOVER_TEMPERATURE" not in os.environ) else None
+        backend = LlmBackend(temperature=temp)
     edge = max_edge or config.LEFTOVER_MAX_EDGE
     b, a = _prepare(before, edge), _prepare(after, edge)
     v2 = _setting("LEFTOVER_PROMPT", "v2", ("v1", "v2")) == "v2"
-    context = _meal_context(recipes) if v2 else None
+    if v2 and os.getenv("LEFTOVER_ALIGN", "1").strip() != "0":
+        a, _ = align_pair.align_after_to_before(b, a)
+    context = (_meal_context_with_tag(recipes, tag) if tag is not None else _meal_context(recipes)) if v2 else None
     prompt = build_prompt_v2(recipes, context) if v2 else build_prompt(recipes)
     hints = None
+    crops = None
     preprocess = os.getenv("LEFTOVER_PREPROCESS", "").strip().lower() == "vision"
-    check = _setting("LEFTOVER_HINTS", "prompt", ("prompt", "check")) == "check"
-    if preprocess:
-        hints, block = _preprocess(b, a, recipes)
-        prompt += "" if check else block
+    hints_mode = _setting("LEFTOVER_HINTS", "prompt", ("prompt", "check", "hybrid"))
     want_crops = os.getenv("LEFTOVER_CROPS", "").strip() == "1"
-    crops = _crops(b, a, recipes) if want_crops else None
+    if preprocess and want_crops:
+        hints, block, crops = _preprocess_and_crops(b, a, recipes)
+        prompt += "" if hints_mode in ("check", "hybrid") else block
+    else:
+        if preprocess:
+            hints, block = _preprocess(b, a, recipes)
+            prompt += "" if hints_mode in ("check", "hybrid") else block
+        if want_crops:
+            crops = _crops(b, a, recipes)
     if crops:
         prompt += CROPS_NOTE
 
@@ -478,8 +565,10 @@ def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: i
     warnings[:0] = list(dict.fromkeys(retried))
     if preprocess and hints is None:
         warnings.append("local vision preprocessing unavailable")
-    if check and hints:
+    if hints_mode == "check" and hints:
         warnings += _check_hints(rows, hints)
+    elif hints_mode == "hybrid" and hints:
+        warnings += _hybrid_hints(rows, hints, recipes)
     if want_crops and not crops:
         warnings.append("container close-ups unavailable")
 

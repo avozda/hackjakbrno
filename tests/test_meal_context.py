@@ -63,12 +63,24 @@ def test_diet9_second_meals_ride_on_first_tray(table):
     ("*ROHLIK_rohlík 2ks", "pecivo", "kusy"),
     ("*CHLEB_chléb 0,12", "pecivo", "kusy"),
     ("*sýr Eidam 50g kg", "balene", "kusy"),
+    ("*sýr Eidam 50g ks", "balene", "kusy"),
+    ("*šunka vakuovaná 0,10", "balene", "kusy"),
+    ("*salám šunkový zauzený", "balene", "kusy"),
+    ("*šunka mini 50g", "balene", "balene"),
+    ("*žemlovka s tvarohem a jablky D", "smisene", "hromada"),
+    ("*vepřové maso - pečené(k zelenině)-D", "maso", "kusy"),
     ("*jablko", "ovoce", "celek"),
     ("salát okurkový - N", "zelenina", "hromada"),
     ("*MLEKO_mléko svačina", "napoj", "tekute"),
 ])
 def test_category_rules(name, kat, forma):
     assert b.category(name) == (kat, forma)
+
+
+def test_fixed_prompt_disambiguations():
+    assert menu.describe("*pomazánka z rybího filé N") == "fish spread"
+    assert menu.describe("*pečené filé na bylinkách D") == "baked fish fillet with herbs"
+    assert menu.describe("*CHLEB FINSKÝ_chléb") == "dark rye bread slices"
 
 
 @pytest.mark.parametrize(("text", "meat", "grams"), [

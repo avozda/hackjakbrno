@@ -85,6 +85,12 @@ DETAIL_PROMPTS: list[tuple[str, str]] = [
     (r"polévka cibulov", "onion soup"),
     (r"polévka charčo", "spicy beef and rice soup"),
     (r"polévka zeleninov", "vegetable soup with buckwheat"),
+    # spreads (must come before "filé" so "pomazánka z rybího filé" is a spread, not a baked fillet)
+    (r"pomazánka hermelín", "camembert cheese spread"),
+    (r"pomazánka mrkv", "orange carrot spread"),
+    (r"pomazánka tvarohová", "quark spread with red pepper"),
+    (r"pomazánka z rybího", "fish spread"),
+    (r"pomazánka zakarpat", "yellow cheese spread with paprika"),
     # mixed dishes and mains
     (r"rizot", "risotto with pork, vegetables and cheese"),
     (r"špecle s ", "spaetzle with peas, tomato sauce and tuna"),
@@ -124,12 +130,6 @@ DETAIL_PROMPTS: list[tuple[str, str]] = [
     (r"salát feferonkov", "pepper salad with peas and cheese"),
     (r"salát rajčatov", "tomato salad"),
     (r"salát z čínského", "chinese cabbage salad"),
-    # spreads
-    (r"pomazánka hermelín", "camembert cheese spread"),
-    (r"pomazánka mrkv", "orange carrot spread"),
-    (r"pomazánka tvarohová", "quark spread with red pepper"),
-    (r"pomazánka z rybího", "fish spread"),
-    (r"pomazánka zakarpat", "yellow cheese spread with paprika"),
     # packaged and cold items
     (r"máslo pomazánkové", "spreadable butter tub"),
     (r"máslo flora", "margarine portion cup"),
@@ -151,7 +151,7 @@ DETAIL_PROMPTS: list[tuple[str, str]] = [
     (r"šunk", "sliced pink ham"),
     # bread
     (r"chléb slunečnic|chlebsl", "sunflower seed bread slices"),
-    (r"chléb finsk", "dark rye bread slices"),
+    (r"chl[eé]b finsk", "dark rye bread slices"),
     (r"toust", "white toast bread slices"),
     (r"chléb|chleb", "slices of rye bread"),
     (r"konti", "soft white rolls"),

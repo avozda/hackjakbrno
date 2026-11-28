@@ -71,16 +71,17 @@ CATEGORY_RULES: list[tuple[str, str, str]] = [
     (r"polévk|vývar", "polevka", "tekute"),
     (r"mléko|mleko|čaj|káv|kakao|nápoj|džus", "napoj", "tekute"),
     (r"kompot", "ovoce", "tekute"),
-    (r"jablk|hrušk|banán|mandarink|pomeranč|kiwi", "ovoce", "celek"),
     (r"rizot|nákyp|žemlovk|špecle s |těstovinový salát", "smisene", "hromada"),
     (r"palačink", "smisene", "kusy"),
+    (r"jablk|hrušk|banán|mandarink|pomeranč|kiwi", "ovoce", "celek"),
     (r"pomazánka", "smisene", "hromada"),
     (r"frikas|guláš|perkelt|ragú|svíčkov|na kmíně|játra|haše", "maso", "hromada"),
     (r"omáčk", "omacka", "hromada"),
-    (r"salát|kapust|špenát|zelenin", "zelenina", "hromada"),
+    (r"salát|kapust|špenát", "zelenina", "hromada"),
     (r"kaše|rýž|těstovin|špecle|kus-kus|kuskus|nudle", "priloha", "hromada"),
     (r"brambor|knedlík", "priloha", "kusy"),
     (r"řízek|plátek|filé|pečen|kuř|krůt|vepř|hověz|žebír|steak|sekan|karban", "maso", "kusy"),
+    (r"zelenin", "zelenina", "hromada"),
     (r"máslo|flora|džem|med\b|med 1|jogurt|tvaroh|sýr|lučina|žervé|šunk|salám", "balene", "balene"),
     (r"chléb|chleb|toust|rohlík|rohlik|konti|banketk|dalamán|kaiserk|loupáč|vánočk|suk|housk", "pecivo", "celek"),
 ]
@@ -92,8 +93,8 @@ def category(recipe: str) -> tuple[str, str]:
         if re.search(pattern, name):
             if kat == "pecivo" and (piece_count(name) > 1 or re.search(r"chléb|chleb|toust", name)):
                 forma = "kusy"  # slices of bread or several rolls
-            if kat == "balene" and re.search(r"\bkg\b|0,05 kg", name):
-                forma = "kusy"  # sliced from a block, not a portion pack
+            if kat == "balene" and re.search(r"\bkg\b|0,05 kg|sýr eidam|salám|šunka vakuovan", name):
+                forma = "kusy"  # sliced deli/cheese, not a sealed single-serving portion pack
             return kat, forma
     return "smisene", "hromada"
 

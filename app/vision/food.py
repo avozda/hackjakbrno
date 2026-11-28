@@ -61,3 +61,65 @@ def food_prob_from_features(f: NDArray[np.float32], shape: tuple[int, int]) -> N
 def food_prob(img: NDArray[np.uint8], side: int = 448) -> NDArray[np.float32]:
     """Food probability at full image resolution."""
     return food_prob_from_features(patch_features(img, side), img.shape[:2])
+
+
+def _sample_points(mask: NDArray[np.bool_], score: NDArray[np.float32], k: int, highest: bool = True) -> list[list[float]]:
+    """Pick up to k well-separated (x, y) prompt points from `mask` ordered by `score`."""
+    ys, xs = np.nonzero(mask)
+    if len(xs) == 0:
+        return []
+    vals = score[ys, xs]
+    order = np.argsort(-vals if highest else vals)
+    min_dist2 = (0.12 * max(mask.shape)) ** 2
+    pts: list[list[float]] = []
+    for idx in order:
+        x, y = float(xs[idx]), float(ys[idx])
+        if all((x - px) ** 2 + (y - py) ** 2 >= min_dist2 for px, py in pts):
+            pts.append([x, y])
+            if len(pts) >= k:
+                break
+    return pts
+
+
+def refine_food_mask(
+    img: NDArray[np.uint8],
+    prob: NDArray[np.float32],
+    container_mask: NDArray[np.bool_],
+    threshold: float = 0.5,
+) -> NDArray[np.bool_]:
+    """Refine the coarse 14px-stride food-head mask using SAM 2 point prompts inside `container_mask`.
+
+    Samples high-confidence food peaks as positive points and clean container surface as negative points.
+    Falls back to `(prob > threshold) & container_mask` if weights are unavailable or if SAM 2 leaks onto
+    the whole plate (IoU guard).
+    """
+    base = (prob > threshold) & container_mask
+    if int(base.sum()) < 40:
+        return base
+    pos = _sample_points((prob >= 0.75) & container_mask, prob, k=4, highest=True)
+    if not pos:
+        pos = _sample_points(base, prob, k=2, highest=True)
+    neg = _sample_points((prob <= 0.15) & container_mask, prob, k=4, highest=False)
+    if not pos or not neg:
+        return base
+    try:
+        import torch
+        from PIL import Image
+
+        proc, model = models.sam2()
+        points = [[pos + neg]]
+        labels = [[[1] * len(pos) + [0] * len(neg)]]
+        inp = proc(images=Image.fromarray(img), input_points=points, input_labels=labels, return_tensors="pt")
+        with torch.no_grad():
+            out = model(**inp, multimask_output=False)
+        refined = proc.post_process_masks(out.pred_masks.cpu(), inp["original_sizes"], max_sprinkle_area=80)[0][0, 0]
+        cand = refined.numpy().astype(bool) & container_mask
+    except Exception:
+        return base
+    inter = int((cand & base).sum())
+    union = int((cand | base).sum())
+    iou = inter / union if union else 0.0
+    cover = float(cand.sum()) / max(1, int(container_mask.sum()))
+    if iou < 0.45 or cover > 0.96:
+        return base
+    return cand
