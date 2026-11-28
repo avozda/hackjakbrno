@@ -5,7 +5,8 @@ import { captureScreen } from 'react-native-view-shot';
 
 import { resolvePatient } from '../api';
 import { runBack } from '../backGesture';
-import { saveRole } from '../storage';
+import { getLang, setLang } from '../i18n';
+import { saveIntroSeen, saveRole } from '../storage';
 import { debugHooks } from './debug/hooks';
 import { FIXTURES } from './fixtures';
 
@@ -16,7 +17,7 @@ import { FIXTURES } from './fixtures';
 //   {"action":"show","name":"04-…"}          keep one sample screen up (scrollable) until {"action":"hide"}
 //   {"action":"tour","only":[…]}           sample screens one by one, tap right = next, left third = back, loops until hide
 //   {"action":"reload"}                       reload the app (when Fast Refresh has disconnected)
-//   {"action":"role","name":"nurse"}          switch the view (nurse / patient) and remount
+//   {"action":"role","name":"nurse"}          switch the view (nurse / patient), skip language + intro, remount
 //   {"action":"openPatient","name":"<code>"}   nurse view: open the patient with this wristband code
 //   {"action":"back"}                         what the edge swipe / Android back does (src/backGesture.tsx)
 // Nothing here runs in a production build (App.tsx only mounts it when __DEV__).
@@ -61,6 +62,8 @@ export function DevBridge({ children }: { children: ReactNode }) {
         setTour(null);
         setFixture(null);
       } else if (command.action === 'role' && (command.name === 'nurse' || command.name === 'patient')) {
+        setLang(getLang()); // past the first-launch screens too: language, intro
+        await saveIntroSeen();
         await saveRole(command.name);
         debugHooks.restart?.();
       } else if (command.action === 'openPatient' && command.name) {
