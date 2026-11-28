@@ -23,6 +23,7 @@ import { shortCode } from '../storage';
 import { dishName, friendlyError, shortDate, trayIssue } from '../text';
 import { KJ_PER_KCAL } from './intake';
 import { LeftoversReview } from './LeftoversReview';
+import { PhotoPair } from './ReviewScreen';
 
 export const MEALS: Record<string, string> = { Sn: 'Snídaně', Př: 'Přesnídávka', Ob: 'Oběd', Sv: 'Svačina', Ve: 'Večeře', V2: '2. večeře' };
 
@@ -174,6 +175,9 @@ export function TrayFlow({ patient, start, onClose }: { patient: Patient; start:
     <View className="flex-1 bg-background">
       <TopBar onBack={onClose} title={`${title} · ${shortCode(patient.code)}`} />
       <Page footer={footer}>
+        {(state.name === 'review' || state.name === 'saved') && current.kind === 'after' && (
+          <PhotoPair before={photoImageUrl(current.beforeId)} after={current.photo.previewUri} />
+        )}
         {state.name !== 'review' && state.name !== 'saved' && (
           <Pressable onPress={() => setZoom(true)} accessibilityRole="imagebutton" accessibilityLabel="Zobrazit celou fotku">
             <Image source={{ uri: current.photo.previewUri }} className="h-64 w-full rounded-2xl bg-surface-secondary" />

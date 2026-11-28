@@ -1,6 +1,6 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
-import { Button, Chip, Spinner, Typography } from 'heroui-native';
+import { Button, Spinner, Typography } from 'heroui-native';
 import { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -42,7 +42,7 @@ function TrayCameraView({ request, onDone }: { request: TrayCameraRequest; onDon
   const [permission, requestPermission] = useCameraPermissions();
   const [ready, setReady] = useState(false);
   const [taking, setTaking] = useState(false);
-  const [showGhost, setShowGhost] = useState(true);
+  const [showGhost, setShowGhost] = useState(false); // the overlay is opt-in: it hides the live picture
   const [error, setError] = useState<string | null>(null);
   const cameraRef = useRef<CameraView>(null);
   const insets = useSafeAreaInsets();
@@ -90,9 +90,11 @@ function TrayCameraView({ request, onDone }: { request: TrayCameraRequest; onDon
   }
 
   const hasGhost = !!request.ghostUri;
-  const hint = hasGhost
+  const hint = hasGhost && showGhost
     ? 'Zarovnejte podnos podle průhledné předlohy před jídlem'
-    : 'Vyfoťte celý podnos shora i se štítkem';
+    : hasGhost
+      ? 'Vyfoťte stejný podnos shora i se zbytky'
+      : 'Vyfoťte celý podnos shora i se štítkem';
 
   return (
     <View className="flex-1 bg-black">
@@ -131,9 +133,9 @@ function TrayCameraView({ request, onDone }: { request: TrayCameraRequest; onDon
             <Button.Label>Zrušit</Button.Label>
           </Button>
           {hasGhost && (
-            <Chip size="sm" variant="primary" onPress={() => setShowGhost((v) => !v)}>
-              <Chip.Label>{showGhost ? 'Předloha zapnuta' : 'Předloha vypnuta'}</Chip.Label>
-            </Chip>
+            <Button size="sm" variant="secondary" onPress={() => setShowGhost((v) => !v)}>
+              <Button.Label>{showGhost ? 'Skrýt předlohu' : 'Zobrazit předlohu'}</Button.Label>
+            </Button>
           )}
         </View>
         <View className="mt-3 flex-row items-center gap-2 self-center rounded-full bg-black/65 py-1 pl-1.5 pr-4">
