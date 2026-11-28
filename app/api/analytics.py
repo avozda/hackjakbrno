@@ -4,7 +4,17 @@ joined with the hospital kitchen tables (`Kitchen.Recipe`, `Kitchen.MealContext`
 from __future__ import annotations
 
 from app.config import iris_connection
+from app.api.fhir import WRISTBAND_SYSTEM
 from app.tray.fhir_store import FLAG_CODE, ITEM_SYSTEM, OBS_CODE
+
+
+def _wristband_codes(cur) -> dict[str, str]:
+    """Patient id -> wristband code from the projected Patient table; the app labels patients by it."""
+    try:
+        cur.execute("SELECT Key, WristbandCode FROM IntakeSQL.Patient WHERE WristbandSystem = ?", [WRISTBAND_SYSTEM])
+        return {str(r[0]).split("/")[-1]: r[1] for r in cur.fetchall() if r[0] and r[1]}
+    except Exception:
+        return {}
 
 
 def kitchen_waste_summary(conn=None, limit: int = 50) -> list[dict]:
@@ -99,6 +109,9 @@ def ward_overview(conn=None) -> dict:
             }
             for r in cur.fetchall()
         ]
+        codes = _wristband_codes(cur)
+        for p in patients:
+            p["code"] = codes.get(p["patient_id"])
         return {
             "source": "IRIS FHIR SQL Builder (IntakeSQL.*)",
             "patients_tracked": len(patients),
@@ -127,7 +140,7 @@ def alert_history(conn=None, limit: int = 50) -> list[dict]:
             ORDER BY ID DESC
             """
         )
-        return [
+        alerts = [
             {
                 "id": int(r[0]),
                 "patient_id": r[1],
@@ -142,6 +155,10 @@ def alert_history(conn=None, limit: int = 50) -> list[dict]:
             }
             for r in cur.fetchall()
         ]
+        codes = _wristband_codes(cur) if alerts else {}
+        for a in alerts:
+            a["code"] = codes.get(str(a["patient_id"]).split("/")[-1])
+        return alerts
     finally:
         if own:
             conn.close()

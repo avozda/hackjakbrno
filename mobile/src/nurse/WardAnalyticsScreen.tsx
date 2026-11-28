@@ -13,6 +13,7 @@ import {
 } from '../api';
 import { Notice, Page, TopBar } from '../layout';
 import { MascotEmpty, MascotLoading } from '../Mascot';
+import { shortCode } from '../storage';
 import { dishName, friendlyError } from '../text';
 import { formatDay, formatTime, LOW_PERCENT } from './intake';
 
@@ -197,11 +198,11 @@ function WardSection({
                 <ListGroup.Item
                   key={pid ?? String(idx)}
                   disabled={!pid || !onSelectPatient}
-                  onPress={pid && onSelectPatient ? () => onSelectPatient({ patient_id: pid, code: `#${pid}` }) : undefined}
+                  onPress={pid && onSelectPatient ? () => onSelectPatient({ patient_id: pid, code: p.code ?? `#${pid}` }) : undefined}
                 >
                   <ListGroup.ItemContent className="gap-1.5">
                     <View className="flex-row items-center gap-2">
-                      <ListGroup.ItemTitle>Pacient #{pid ?? '?'}</ListGroup.ItemTitle>
+                      <ListGroup.ItemTitle>Pacient {p.code ? shortCode(p.code) : `#${pid ?? '?'}`}</ListGroup.ItemTitle>
                       {p.low_intake_flag && (
                         <Chip size="sm" color="warning" variant="soft">
                           Upozornění
@@ -242,7 +243,7 @@ function WardSection({
               <ListGroup.Item key={a.id} disabled>
                 <ListGroup.ItemContent className="gap-1">
                   <View className="flex-row items-center gap-2">
-                    <ListGroup.ItemTitle>Pacient #{a.patient_id}</ListGroup.ItemTitle>
+                    <ListGroup.ItemTitle>Pacient {a.code ? shortCode(a.code) : `#${a.patient_id}`}</ListGroup.ItemTitle>
                     <Chip size="sm" color={a.active ? 'warning' : 'success'} variant="soft">
                       {a.active ? 'Aktivní' : 'Vyřešeno'}
                     </Chip>

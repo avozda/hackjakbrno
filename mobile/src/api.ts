@@ -212,6 +212,7 @@ export type IntakeSummary = {
 
 export type WardPatient = {
   patient_id: string | null;
+  code?: string | null; // wristband code; missing on older servers
   meals: number;
   avg_energy_percent: number | null;
   low_meals: number;
@@ -246,6 +247,7 @@ export type KitchenWasteResponse = {
 export type AlertEvent = {
   id: number;
   patient_id: string;
+  code?: string | null;
   observation_id: string | null;
   flag_id: string | null;
   active: boolean;

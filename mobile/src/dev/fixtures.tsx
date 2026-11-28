@@ -122,7 +122,7 @@ export const FIXTURES: { name: string; element: ReactNode }[] = [
           patients_flagged: 1,
           unconfirmed_total: 2,
           patients: [
-            { patient_id: '6', meals: 5, avg_energy_percent: 42, low_meals: 3, last_meal_at: at(0, 12), low_intake_flag: true, unconfirmed_meals: 1 },
+            { patient_id: '6', code: '1a2279ba201639edf13d9cf9c0bd984e', meals: 5, avg_energy_percent: 42, low_meals: 3, last_meal_at: at(0, 12), low_intake_flag: true, unconfirmed_meals: 1 },
             { patient_id: '14', meals: 4, avg_energy_percent: 68, low_meals: 1, last_meal_at: at(0, 12), low_intake_flag: false, unconfirmed_meals: 1 },
             { patient_id: '22', meals: 3, avg_energy_percent: 88, low_meals: 0, last_meal_at: at(0, 7), low_intake_flag: false, unconfirmed_meals: 0 },
           ],
