@@ -32,7 +32,7 @@ import re
 import statistics
 import time
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
@@ -528,6 +528,36 @@ def _hybrid_hints(rows: list[dict], hints: list[dict], recipes: list) -> list[st
     return warnings
 
 
+def _quorum(run, samples: int, quorum: int | None, grace: float) -> list:
+    """Run `run` `samples` times in parallel; return once `quorum` runs succeeded plus up to `grace` seconds
+    for the rest, so one slow model call does not hold the whole tray. Calls still running are abandoned
+    (their threads finish in the background, the answer is dropped). A failed run only counts against the
+    quorum: when the quorum can no longer be reached, the first failure is raised."""
+    need = min(samples, max(1, quorum or samples // 2 + 1))
+    pool = ThreadPoolExecutor(max_workers=samples)
+    try:
+        pending = {pool.submit(run) for _ in range(samples)}
+        done_ok, errors = [], []
+        deadline = None
+        while pending:
+            timeout = None if deadline is None else max(0.0, deadline - time.monotonic())
+            done, pending = wait(pending, timeout=timeout, return_when=FIRST_COMPLETED)
+            if not done:  # grace period over
+                break
+            for f in done:
+                (errors if f.exception() else done_ok).append(f)
+            if len(done_ok) + len(pending) < need:
+                raise errors[0].exception()
+            if deadline is None and len(done_ok) >= need:
+                deadline = time.monotonic() + grace
+        if pending:
+            log.info("leftovers: used %d of %d samples, %d still running after a %.1fs grace",
+                     len(done_ok), samples, len(pending), grace)
+        return [f.result() for f in done_ok]
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
 def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: int | None = None,
                        max_edge: int | None = None, tag: dict | None = None) -> LeftoverResult:
     from app import config
@@ -582,9 +612,7 @@ def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: i
         replies = [reply]
         retried.extend(sample_retried)
     else:
-        with ThreadPoolExecutor(max_workers=min(samples, 4)) as pool:
-            futs = [pool.submit(_run_sample) for _ in range(samples)]
-            results = [f.result() for f in futs]
+        results = _quorum(_run_sample, samples, config.LEFTOVER_QUORUM, config.LEFTOVER_GRACE)
         replies = [r for r, _ in results]
         for _, sample_retried in results:
             retried.extend(sample_retried)
@@ -644,7 +672,7 @@ def estimate_leftovers(before, after, recipes: list, *, backend=None, samples: i
         needs_confirmation=needs_confirmation,
         warnings=warnings,
         model=getattr(backend, "name", type(backend).__name__),
-        samples=samples,
+        samples=len(replies),
         seconds=round(time.time() - t0, 1),
         raw=replies,
         preprocess=hints,

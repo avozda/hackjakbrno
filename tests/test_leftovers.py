@@ -193,3 +193,41 @@ def test_stored_items_without_portions_get_them_when_read():
     assert rows[1]["portion"] == {"amount": 120.0, "unit": "g"}
     assert rows[2]["portion"] is None
     assert "portion" not in items[0]  # the stored rows are not touched
+
+
+def _timed_runs(delays):
+    """run() for _quorum: each call takes the next delay (seconds) and returns it; a delay of None raises."""
+    import itertools
+    import threading
+    import time
+    lock, it = threading.Lock(), itertools.count()
+
+    def run():
+        with lock:
+            d = delays[next(it)]
+        if d is None:
+            raise RuntimeError("model call failed")
+        time.sleep(d)
+        return d
+    return run
+
+
+def test_quorum_does_not_wait_for_the_slowest_call():
+    import time
+    t0 = time.monotonic()
+    out = leftovers._quorum(_timed_runs([0.05, 0.1, 5.0]), 3, None, grace=0.2)
+    assert sorted(out) == [0.05, 0.1] and time.monotonic() - t0 < 1.0
+
+
+def test_quorum_takes_late_calls_within_the_grace():
+    assert sorted(leftovers._quorum(_timed_runs([0.01, 0.02, 0.1]), 3, None, grace=1.0)) == [0.01, 0.02, 0.1]
+
+
+def test_quorum_survives_one_failure_and_raises_when_unreachable():
+    assert sorted(leftovers._quorum(_timed_runs([None, 0.01, 0.02]), 3, None, grace=0.5)) == [0.01, 0.02]
+    with pytest.raises(RuntimeError, match="failed"):
+        leftovers._quorum(_timed_runs([None, None, 0.01]), 3, None, grace=0.5)
+
+
+def test_quorum_equal_to_samples_waits_for_all():
+    assert sorted(leftovers._quorum(_timed_runs([0.01, 0.01, 0.3]), 3, 3, grace=0.0)) == [0.01, 0.01, 0.3]

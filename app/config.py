@@ -40,6 +40,10 @@ LEFTOVER_MODEL = os.getenv("LEFTOVER_MODEL") or CHAT_MODEL
 LEFTOVER_TEMPERATURE = float(os.getenv("LEFTOVER_TEMPERATURE", "0.0"))
 # Calls per tray; >1 takes the per-item median (steadier, N times the cost).
 LEFTOVER_SAMPLES = int(os.getenv("LEFTOVER_SAMPLES", "1"))
+# With samples > 1: answer once this many calls are back (default: a majority, 2 of 3) plus up to
+# LEFTOVER_GRACE seconds for the rest, so the slowest call does not set the latency. = samples waits for all.
+LEFTOVER_QUORUM = int(os.getenv("LEFTOVER_QUORUM", "0")) or None
+LEFTOVER_GRACE = float(os.getenv("LEFTOVER_GRACE", "2"))
 # Long edge of the images sent to the model.
 LEFTOVER_MAX_EDGE = int(os.getenv("LEFTOVER_MAX_EDGE", "1280"))
 LEFTOVER_TIMEOUT = float(os.getenv("LEFTOVER_TIMEOUT", "120"))  # seconds per model call
