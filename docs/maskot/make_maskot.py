@@ -11,6 +11,9 @@ One definition of the shapes, every output generated from it:
 - docs/maskot/porcik-<mood>[-dark].svg, porcik-dot.svg, porcik-icon.svg, nahled.html (preview sheet)
 - mobile/src/mascotSvg.ts   (SVG templates for src/Mascot.tsx; generated, do not edit by hand)
 - mobile/assets/*.png       (app icon, Android adaptive icon layers, favicon)
+- wristband/porcik-dot.svg  (wordmark dot on the wristband page)
+
+The pitch deck (docs/pitch) links the SVG files in docs/maskot directly.
 
 Colours follow the tokens in mobile/global.css (accent, warning, border, background); slate is the
 colour of the FNUSA tray. The dark background is a guess: the app is light-only for now.
@@ -368,6 +371,8 @@ def main() -> None:
         HERE / "porcik-icon.svg": icon_plate(red),
         HERE / "nahled.html": preview(),
         MOBILE / "src" / "mascotSvg.ts": mascot_ts(),
+        # `make wristband` serves only wristband/, so the page needs its own copy of the dot
+        HERE.parent.parent / "wristband" / "porcik-dot.svg": dot(LIGHT),
     }
     for mood in MOODS:
         text[HERE / f"porcik-{mood}.svg"] = mascot(mood, LIGHT)

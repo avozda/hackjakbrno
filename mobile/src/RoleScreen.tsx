@@ -13,7 +13,7 @@ export function RoleScreen({ onChoose }: { onChoose: (role: Role) => void }) {
       <TopBar />
       <Page>
         <View className="items-center pt-2">
-          <Mascot size={168} />
+          <Mascot size={96} />
         </View>
         <Typography.Heading type="h3">Kdo aplikaci používá?</Typography.Heading>
         <ListGroup>

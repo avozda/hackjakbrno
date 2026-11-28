@@ -57,6 +57,13 @@ section {
   margin-bottom: 28px;
 }
 
+/* tečka slovní značky = maskot Porcík (docs/maskot) */
+.dot { display: inline-block; width: 0.42em; height: 0.42em; margin-left: 0.05em; vertical-align: baseline; }
+.brand .dot { width: 0.6em; height: 0.6em; margin-left: 0.08em; }
+
+/* celá postava maskota v pravém horním rohu slidu */
+.mascot { position: absolute; top: 72px; right: 128px; width: 184px; height: 184px; }
+
 h2 {
   font-size: 64px;
   font-weight: 700;
@@ -179,7 +186,7 @@ h3 {
 <body>
 <section id="titul" class="cover" data-transition="fade">
 <div class="col grow">
-<h1 class="cover-word">porce.</h1>
+<h1 class="cover-word">porce<img class="dot" src="../maskot/porcik-dot.svg" alt=""></h1>
 <p class="cover-claim">Kolik toho pacient snědl.<br>Ze dvou fotek, po složkách.</p>
 <p class="cover-meta">Stoptusin · Hack jak Brno 2026 · výzva FNUSA</p>
 </div>
@@ -187,7 +194,7 @@ h3 {
 <aside>Jsme Stoptusin a tohle je porce. Aplikace, která ze dvou fotek podnosu spočítá, kolik energie a bílkovin pacient opravdu snědl. Problém jste slyšeli v zadání, ukážeme rovnou řešení. (15 s)</aside>
 </section>
 <section id="postup" data-transition="fade">
-<p class="brand">porce.</p>
+<p class="brand">porce<img class="dot" src="../maskot/porcik-dot.svg" alt=""></p>
 <h2>Dvě fotky. Fotí ten, kdo podnos stejně drží.</h2>
 <div class="row" style="gap:40px">
 <div class="col grow">
@@ -216,7 +223,7 @@ h3 {
 <aside>Sestra naskenuje náramek a vyfotí podnos před jídlem. Ze štítku diety systém pozná, co na podnosu je. Po jídle druhá fotka, odhad snědeného u každé složky a sestra ho potvrdí nebo opraví. Výsledek je energie a bílkoviny za den a upozornění, když pacient ve dvou ze tří posledních jídel sní polovinu nebo méně. (55 s)</aside>
 </section>
 <section id="duvera" data-transition="fade">
-<p class="brand">porce.</p>
+<p class="brand">porce<img class="dot" src="../maskot/porcik-dot.svg" alt=""></p>
 <h2>Model odhaduje jen množství. Zbytek hlídáme my.</h2>
 <div class="row" style="gap:20px">
 <div class="card grow">
@@ -248,7 +255,8 @@ h3 {
 <aside>Modelu nevěříme naslepo. Před odhadem mu řekneme, co kuchyně na podnos dala a v jakém množství. Model vrací jen zbylý podíl každé složky, živiny počítá náš kód z receptur. Po odhadu odpověď kontrolujeme a nejistý podnos jde sestře. Otevřeně: dnes odhaduje Gemini v cloudu, cílem je lokální model v nemocnici. (55 s)</aside>
 </section>
 <section id="cisla" data-transition="fade">
-<p class="brand">porce.</p>
+<p class="brand">porce<img class="dot" src="../maskot/porcik-dot.svg" alt=""></p>
+<img class="mascot" src="../maskot/porcik-default.svg" alt="">
 <h2>Co máme změřeno</h2>
 <div class="row">
 <div class="card" style="flex:1.25; min-width:0">

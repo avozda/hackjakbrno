@@ -70,9 +70,12 @@ export function PatientHomeView({ patient, waiting, meals, busy, error, refreshi
             Moje jídla
           </Typography>
           {meals.length === 0 ? (
-            <Typography color="muted" className="px-1">
-              Zatím žádná jídla.
-            </Typography>
+            <View className="items-center gap-1 py-4">
+              <Mascot size={72} />
+              <Typography color="muted" align="center">
+                Zatím žádná jídla.
+              </Typography>
+            </View>
           ) : (
             <ListGroup>
               {meals.map((m) => (
