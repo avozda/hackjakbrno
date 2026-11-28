@@ -75,6 +75,7 @@ export const FIXTURES: { name: string; element: ReactNode }[] = [
   { name: '03-nurse-prehled-empty', element: <NurseTabs patient={patient} data={{ ...base, intake: { days: [], recent_meals: [], meals: [], low_intake: false, rule: '' } }} screen="overview" capturing={false} onScreen={noop} onNew={noop} onAfterPhoto={noop} onReview={noop} /> },
   { name: '04-nurse-jidla', element: <NurseTabs patient={patient} data={waiting} screen="meals" capturing={false} onScreen={noop} onNew={noop} onAfterPhoto={noop} onReview={noop} /> },
   { name: '05-nurse-kontrola', element: framed('Kontrola · …984e', <LeftoversReview result={estimate} recipes={recipes} busy={false} onConfirm={noop} />) },
+  { name: '05b-nurse-kontrola-edit', element: framed('Kontrola · …984e', <LeftoversReview result={estimate} recipes={recipes} busy={false} onConfirm={noop} initialOpen={2} />) },
   { name: '06-nurse-kontrola-saved', element: framed('Kontrola · …984e', <LeftoversReview result={{ ...estimate, confirmed: true }} recipes={recipes} busy={false} />) },
   { name: '07-nurse-pacient', element: <PatientInfo patient={patient} onBack={noop} onScanAnother={noop} onSwitchRole={noop} /> },
   { name: '08-patient-home', element: <PatientHomeView patient={patient} busy={null} error={null} onPhoto={noop} onChangeWristband={noop} onSwitchRole={noop} /> },

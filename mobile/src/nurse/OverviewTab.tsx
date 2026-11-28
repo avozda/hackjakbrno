@@ -1,15 +1,17 @@
 import { Card, Spinner, Typography } from 'heroui-native';
-import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
+import type { IntakeMeal } from '../api';
 import { Notice, Page } from '../layout';
-import { formatDay, formatTime, isToday, KJ_PER_KCAL, LOW_PERCENT, LOW_RULE, mealsNewestFirst, type PatientData } from './intake';
+import { formatTime, isToday, KJ_PER_KCAL, LOW_PERCENT, LOW_RULE, mealsNewestFirst, type PatientData } from './intake';
 
-const PLOT = 140; // px for 100 %
+const PLOT = 150; // px for 100 %
+const TOP = 18; // room above 100 % for the value label
+const AXIS = 40; // width of the % axis labels
+const weekday = new Intl.DateTimeFormat('cs-CZ', { weekday: 'short' });
 
 export function OverviewTab({ data }: { data: PatientData }) {
   const { intake, error, loading, refreshing, reload } = data;
-  const [picked, setPicked] = useState<number | null>(null);
 
   if (loading) {
     return (
@@ -21,8 +23,6 @@ export function OverviewTab({ data }: { data: PatientData }) {
 
   const today = intake?.days.find((d) => isToday(d.date));
   const meals = mealsNewestFirst(intake).slice(0, 8).reverse(); // chronological, newest on the right
-  const selIndex = picked != null && picked < meals.length ? picked : meals.length - 1;
-  const sel = meals[selIndex];
 
   return (
     <Page refreshing={refreshing} onRefresh={reload}>
@@ -46,57 +46,15 @@ export function OverviewTab({ data }: { data: PatientData }) {
       <Card>
         <Card.Body className="gap-3">
           <View>
-            <Card.Title>Poslední jídla</Card.Title>
-            <Card.Description>% energie z podané porce</Card.Description>
+            <Card.Title>Kolik z porce pacient snědl</Card.Title>
+            <Card.Description>Energie v % podané porce · posledních {meals.length || 8} jídel</Card.Description>
           </View>
           {meals.length === 0 ? (
             <Typography color="muted">Zatím nic. Začněte fotkou podnosu tlačítkem +.</Typography>
           ) : (
             <>
-              {sel && (
-                <View className="rounded-xl bg-surface-secondary px-3 py-2">
-                  <Typography weight="semibold">
-                    {formatDay(sel.at)} {formatTime(sel.at)} · {sel.energy_percent == null ? '?' : `${Math.round(sel.energy_percent)} %`}
-                  </Typography>
-                  <Typography type="body-sm" color="muted">
-                    Bílkoviny {sel.protein_percent == null ? '?' : `${Math.round(sel.protein_percent)} %`} ·{' '}
-                    {sel.status === 'final' ? 'potvrzeno' : 'odhad'}
-                  </Typography>
-                </View>
-              )}
-              <View style={{ height: PLOT + 18 }}>
-                <View className="absolute left-0 right-0 border-t border-dashed border-warning" style={{ bottom: (PLOT * LOW_PERCENT) / 100 }} />
-                <View className="absolute left-0 right-0 border-t border-border" style={{ bottom: PLOT }} />
-                <View className="absolute bottom-0 left-0 right-0 flex-row items-end gap-2" style={{ height: PLOT + 18 }}>
-                  {meals.map((m, i) => {
-                    const pct = m.energy_percent ?? 0;
-                    const low = m.energy_percent != null && pct <= LOW_PERCENT;
-                    const selected = selIndex === i;
-                    return (
-                      <Pressable
-                        key={m.at + i}
-                        onPress={() => setPicked(i)}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected }}
-                        accessibilityLabel={`${formatDay(m.at)} ${formatTime(m.at)}: ${Math.round(pct)} %${low ? ', pod hranicí' : ''}`}
-                        className="flex-1 items-center justify-end gap-1"
-                        style={{ height: PLOT + 18 }}
-                      >
-                        {(low || selected) && (
-                          <Typography type="body-xs" weight="semibold">
-                            {Math.round(pct)}
-                          </Typography>
-                        )}
-                        <View
-                          className={`w-full max-w-8 rounded-t-md ${low ? 'bg-warning' : 'bg-muted'} ${selected ? 'opacity-100' : 'opacity-60'}`}
-                          style={{ height: Math.max(4, (PLOT * Math.min(pct, 110)) / 100) }}
-                        />
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-              <View className="flex-row gap-4">
+              <MealChart meals={meals} />
+              <View className="flex-row gap-4" style={{ paddingLeft: AXIS }}>
                 <Legend className="bg-muted" label={`nad ${LOW_PERCENT} %`} />
                 <Legend className="bg-warning" label={`${LOW_PERCENT} % a méně`} />
               </View>
@@ -105,6 +63,61 @@ export function OverviewTab({ data }: { data: PatientData }) {
         </Card.Body>
       </Card>
     </Page>
+  );
+}
+
+// Bars = share of the served energy eaten per meal. Y axis in % (0 / 50 / 100, the dashed line is
+// the low-intake threshold), X axis = the meal and its day, oldest on the left.
+function MealChart({ meals }: { meals: IntakeMeal[] }) {
+  const summary = meals
+    .map((m) => `${m.meal ?? formatTime(m.at)} ${weekday.format(new Date(m.at))}: ${m.energy_percent == null ? 'neznámo' : `${Math.round(m.energy_percent)} %`}`)
+    .join(', ');
+  return (
+    <View accessible accessibilityRole="image" accessibilityLabel={`Graf snědené energie v procentech porce. ${summary}`}>
+      <View className="flex-row" style={{ height: PLOT + TOP }}>
+        <View style={{ width: AXIS }}>
+          {[100, LOW_PERCENT, 0].map((tick) => (
+            <Typography key={tick} type="body-xs" color="muted" className="absolute right-2" style={{ bottom: (PLOT * tick) / 100 - 7 }}>
+              {tick} %
+            </Typography>
+          ))}
+        </View>
+        <View className="flex-1">
+          <View className="absolute left-0 right-0 border-t border-border" style={{ bottom: PLOT }} />
+          <View className="absolute left-0 right-0 border-t border-dashed border-warning" style={{ bottom: (PLOT * LOW_PERCENT) / 100 }} />
+          <View className="absolute bottom-0 left-0 right-0 border-t border-separator" />
+          <View className="absolute bottom-0 left-0 right-0 flex-row items-end gap-1.5" style={{ height: PLOT + TOP }}>
+            {meals.map((m, i) => {
+              const pct = m.energy_percent;
+              const low = pct != null && pct <= LOW_PERCENT;
+              return (
+                <View key={m.at + i} className="flex-1 items-center justify-end gap-0.5">
+                  <Typography type="body-xs" weight="semibold">
+                    {pct == null ? '?' : Math.round(pct)}
+                  </Typography>
+                  <View
+                    className={`w-full max-w-8 rounded-t-md ${low ? 'bg-warning' : 'bg-muted'}`}
+                    style={{ height: Math.max(2, (PLOT * Math.min(pct ?? 0, 100)) / 100) }}
+                  />
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      </View>
+      <View className="flex-row gap-1.5 pt-1.5" style={{ paddingLeft: AXIS }}>
+        {meals.map((m, i) => (
+          <View key={m.at + i} className="flex-1 items-center">
+            <Typography type="body-xs" weight="semibold">
+              {m.meal ?? formatTime(m.at)}
+            </Typography>
+            <Typography type="body-xs" color="muted">
+              {weekday.format(new Date(m.at))}
+            </Typography>
+          </View>
+        ))}
+      </View>
+    </View>
   );
 }
 

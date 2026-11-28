@@ -2,7 +2,7 @@ import { useThemeColor } from 'heroui-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 // Small stroke icons (the set used in the design canvas). HeroUI ships no icon set.
-export type IconName = 'home' | 'list' | 'plus' | 'camera' | 'check' | 'back' | 'chevron' | 'qr' | 'user';
+export type IconName = 'home' | 'list' | 'plus' | 'minus' | 'camera' | 'check' | 'back' | 'chevron' | 'qr' | 'user';
 
 // `tone` names a theme colour, so icons follow light/dark mode (e.g. 'accent-foreground' on a primary button).
 type Props = { name: IconName; size?: number; tone?: 'foreground' | 'accent-foreground' | 'accent' | 'success' | 'muted' };
@@ -25,6 +25,7 @@ export function Icon({ name, size = 20, tone = 'foreground' }: Props) {
         </>
       )}
       {name === 'plus' && <Path d="M12 5v14M5 12h14" {...common} strokeWidth={2.4} />}
+      {name === 'minus' && <Path d="M5 12h14" {...common} strokeWidth={2.4} />}
       {name === 'camera' && (
         <>
           <Path d="M3 8a2 2 0 0 1 2-2h3l2-2h4l2 2h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" {...common} />

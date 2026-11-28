@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { DevSettings, View } from 'react-native';
 import { captureScreen } from 'react-native-view-shot';
 
 import { FIXTURES } from './fixtures';
@@ -9,8 +9,9 @@ import { FIXTURES } from './fixtures';
 // Metro dev server (metro.config.js) for a command and uploads screenshots of itself:
 //   {"action":"shot","name":"x"}             screenshot of whatever is on screen
 //   {"action":"gallery","only":["02-…"]}     show each sample screen (fixtures.tsx) and shoot it
+//   {"action":"reload"}                       reload the app (when Fast Refresh has disconnected)
 // Nothing here runs in a production build (App.tsx only mounts it when __DEV__).
-type Command = { action?: 'shot' | 'gallery'; name?: string; only?: string[] };
+type Command = { action?: 'shot' | 'gallery' | 'reload'; name?: string; only?: string[] };
 
 function devServer(): string | null {
   const host = Constants.expoConfig?.hostUri;
@@ -35,7 +36,9 @@ export function DevBridge({ children }: { children: ReactNode }) {
     let alive = true;
 
     async function run(command: Command) {
-      if (command.action === 'shot') {
+      if (command.action === 'reload') {
+        DevSettings.reload();
+      } else if (command.action === 'shot') {
         await shoot(base!, command.name ?? 'screen');
       } else if (command.action === 'gallery') {
         const list = FIXTURES.filter((f) => !command.only || command.only.includes(f.name));

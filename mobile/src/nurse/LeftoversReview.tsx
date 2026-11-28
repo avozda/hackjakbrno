@@ -1,8 +1,9 @@
-import { Button, Card, Chip, Description, FieldError, Input, Label, TextField, Typography } from 'heroui-native';
+import { Button, Card, Chip, Input, TextField, Typography } from 'heroui-native';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import type { LeftoverItem, LeftoverResult, Recipe } from '../api';
+import { Icon } from '../icons';
 import { Notice } from '../layout';
 import { dishName } from '../text';
 import { KJ_PER_KCAL, LOW_PERCENT } from './intake';
@@ -15,15 +16,19 @@ type Props = {
   recipes: Recipe[];
   busy: boolean;
   onConfirm?: (fractionsLeft: number[]) => void; // undefined once saved
+  initialOpen?: number; // item whose editor starts open (dev gallery)
 };
 
 const round = (n: number) => Math.round(n);
 
-export function LeftoversReview({ result, recipes, busy, onConfirm }: Props) {
+export function LeftoversReview({ result, recipes, busy, onConfirm, initialOpen }: Props) {
   const [left, setLeft] = useState<number[]>(() => result.items.map((i) => i.fraction_left));
   const [edited, setEdited] = useState<boolean[]>(() => result.items.map(() => false));
-  const [open, setOpen] = useState<number | null>(null);
-  const [draft, setDraft] = useState('');
+  const [open, setOpen] = useState<number | null>(initialOpen ?? null);
+  const [draft, setDraft] = useState(() => {
+    const item = initialOpen != null ? result.items[initialOpen] : undefined;
+    return item ? String(Math.round((1 - item.fraction_left) * (item.portion?.amount ?? 100))) : '';
+  });
   const [draftError, setDraftError] = useState<string | null>(null);
   const confirmed = !onConfirm || !!result.confirmed;
 
@@ -50,17 +55,36 @@ export function LeftoversReview({ result, recipes, busy, onConfirm }: Props) {
     setOpen(i);
   }
 
-  function apply(i: number, item: LeftoverItem) {
-    const value = Number(draft.replace(',', '.'));
+  // The editor applies changes as they are made, so the bar and the totals follow along.
+  function setAmount(i: number, item: LeftoverItem, value: number) {
+    const max = item.portion ? item.portion.amount : 100;
+    const clamped = Math.max(0, Math.min(max, value));
+    setLeft((prev) => prev.map((v, j) => (j === i ? 1 - clamped / max : v))); // exact: rounding here made +/- stick
+    setEdited((prev) => prev.map((v, j) => v || j === i));
+    setDraft(String(round(clamped)));
+    setDraftError(null);
+  }
+
+  function nudge(i: number, item: LeftoverItem, direction: 1 | -1) {
+    const max = item.portion ? item.portion.amount : 100;
+    const step = max >= 100 ? 10 : 5;
+    const current = Math.round((1 - (left[i] ?? 1)) * max * 100) / 100; // grams, free of float noise
+    // snap to the step grid so repeated taps give round numbers
+    const next = direction > 0 ? Math.floor(current / step + 1e-6) * step + step : Math.ceil(current / step - 1e-6) * step - step;
+    setAmount(i, item, next);
+  }
+
+  function type(i: number, item: LeftoverItem, text: string) {
+    setDraft(text);
     const max = item.portion ? item.portion.amount : 100;
     const unit = item.portion ? item.portion.unit : '%';
+    const value = Number(text.replace(',', '.'));
     // Say what is wrong instead of silently ignoring or clamping the number.
-    if (draft.trim() === '' || !Number.isFinite(value) || value < 0) return setDraftError('Zadejte číslo.');
+    if (text.trim() === '' || !Number.isFinite(value) || value < 0) return setDraftError('Zadejte číslo.');
     if (value > max) return setDraftError(`Nejvíc ${round(max)} ${unit}.`);
-    const eaten = value / max;
-    setLeft((prev) => prev.map((v, j) => (j === i ? Math.round((1 - eaten) * 1000) / 1000 : v)));
+    setDraftError(null);
+    setLeft((prev) => prev.map((v, j) => (j === i ? 1 - value / max : v)));
     setEdited((prev) => prev.map((v, j) => v || j === i));
-    setOpen(null);
   }
 
   return (
@@ -77,6 +101,8 @@ export function LeftoversReview({ result, recipes, busy, onConfirm }: Props) {
         const eaten = 1 - (left[i] ?? 1);
         const low = item.confidence === 'low' && !edited[i] && !confirmed;
         const portion = item.portion ?? null;
+        const max = portion ? portion.amount : 100;
+        const unit = portion ? portion.unit : '%';
         return (
           <Card key={item.index} className={low ? 'border border-warning' : undefined}>
             <Pressable
@@ -127,29 +153,42 @@ export function LeftoversReview({ result, recipes, busy, onConfirm }: Props) {
               </Card.Body>
             </Pressable>
             {open === i && !confirmed && (
-              <Card.Footer className="items-end gap-2">
-                <TextField className="flex-1" isInvalid={!!draftError}>
-                  <Label>{portion ? `Snědeno (${portion.unit})` : 'Snědeno (%)'}</Label>
-                  <Input
-                    value={draft}
-                    onChangeText={(t) => {
-                      setDraft(t);
-                      setDraftError(null);
-                    }}
-                    keyboardType="numeric"
-                    autoFocus
-                    selectTextOnFocus
-                    returnKeyType="done"
-                    onSubmitEditing={() => apply(i, item)}
-                  />
-                  {draftError ? (
-                    <FieldError>{draftError}</FieldError>
-                  ) : (
-                    <Description>{portion ? `Porce ${round(portion.amount)} ${portion.unit}` : 'Gramáž porce není známá'}</Description>
-                  )}
-                </TextField>
-                <Button onPress={() => apply(i, item)}>Uložit</Button>
-              </Card.Footer>
+              <View className="gap-3 pt-4">
+                <View className="flex-row items-center gap-3">
+                  <Button variant="secondary" size="lg" isIconOnly onPress={() => nudge(i, item, -1)} accessibilityLabel="Ubrat">
+                    <Icon name="minus" size={22} />
+                  </Button>
+                  <TextField className="flex-1" isInvalid={!!draftError}>
+                    <Input
+                      value={draft}
+                      onChangeText={(t) => type(i, item, t)}
+                      keyboardType="numeric"
+                      selectTextOnFocus
+                      returnKeyType="done"
+                      onSubmitEditing={() => setOpen(null)}
+                      className="text-center text-2xl font-bold"
+                      accessibilityLabel={`Snědeno, ${unit}`}
+                    />
+                  </TextField>
+                  <Button variant="secondary" size="lg" isIconOnly onPress={() => nudge(i, item, 1)} accessibilityLabel="Přidat">
+                    <Icon name="plus" size={22} />
+                  </Button>
+                </View>
+                <Typography type="body-sm" align="center" className={draftError ? 'text-danger' : 'text-muted'}>
+                  {draftError ?? (portion ? `${unit} snědeno z ${round(max)} ${unit}` : '% snědeno · gramáž porce není známá')}
+                </Typography>
+                <View className="flex-row gap-2">
+                  <Button variant="secondary" className="flex-1" onPress={() => setAmount(i, item, 0)}>
+                    Nic
+                  </Button>
+                  <Button variant="secondary" className="flex-1" onPress={() => setAmount(i, item, max)}>
+                    Vše
+                  </Button>
+                  <Button className="flex-1" onPress={() => setOpen(null)}>
+                    Hotovo
+                  </Button>
+                </View>
+              </View>
             )}
           </Card>
         );
