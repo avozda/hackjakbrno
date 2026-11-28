@@ -42,8 +42,8 @@ export function RoleScreen({ onChoose }: { onChoose: (role: Role) => void }) {
               <Icon name="home" />
             </ListGroup.ItemPrefix>
             <ListGroup.ItemContent>
-              <ListGroup.ItemTitle>Sestra · oddělení (beta)</ListGroup.ItemTitle>
-              <ListGroup.ItemDescription>Pokoje a lůžka, rozdávání a sběr podnosů</ListGroup.ItemDescription>
+              <ListGroup.ItemTitle>Sestra · více pacientů (beta)</ListGroup.ItemTitle>
+              <ListGroup.ItemDescription>Seznam pacientů, rozdávání a sběr podnosů</ListGroup.ItemDescription>
             </ListGroup.ItemContent>
             <ListGroup.ItemSuffix />
           </ListGroup.Item>
