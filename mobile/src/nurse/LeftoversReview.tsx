@@ -180,7 +180,7 @@ export function LeftoversReview({ result, recipes, editable = false, initialOpen
                 </View>
                 {(confirmed || open !== i) && (
                   <View className="h-1.5 overflow-hidden rounded-full bg-surface-secondary">
-                    <View className="h-1.5 bg-accent" style={{ width: `${round(eaten * 100)}%` }} />
+                    <View className="h-1.5 bg-data" style={{ width: `${round(eaten * 100)}%` }} />
                   </View>
                 )}
               </Card.Body>
@@ -244,7 +244,7 @@ export function LeftoversReview({ result, recipes, editable = false, initialOpen
             <Typography color="muted">{t('leftovers.noRecipe')}</Typography>
           ) : (
             <>
-              <Typography type="h3" weight="bold" className="text-accent">
+              <Typography type="h3" weight="bold">
                 {confirmed ? '' : '≈ '}
                 {totals.kcal} kcal
               </Typography>

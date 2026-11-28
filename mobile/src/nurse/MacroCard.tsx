@@ -53,7 +53,7 @@ export function MacroCard({ intake }: { intake: Intake }) {
                 </Typography>
               </View>
               <View className="h-1.5 overflow-hidden rounded-full bg-surface-secondary">
-                <Grow play={grow} axis="x" className="h-1.5 bg-accent" style={{ width: `${Math.min(percent ?? 0, 100)}%` }} />
+                <Grow play={grow} axis="x" className="h-1.5 bg-data" style={{ width: `${Math.min(percent ?? 0, 100)}%` }} />
               </View>
             </View>
           );

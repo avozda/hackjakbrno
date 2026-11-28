@@ -3,6 +3,12 @@
 
 @import 'heroui-native/styles';
 
+/* Data (bars, amounts) is a calm slate, the mascot's own; red stays for actions and the brand,
+   amber (warning) for low intake. */
+@theme {
+  --color-data: #64768a;
+}
+
 /* porce. theme on top of HeroUI's defaults: FNUSA red as the accent, calm blush-tinted
    neutrals (see the design canvas). Only colours HeroUI exposes as variables are changed. */
 @layer theme {

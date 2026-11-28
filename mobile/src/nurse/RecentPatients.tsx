@@ -164,7 +164,7 @@ function PatientRow({ row, onPress, onLongPress }: { row: Row; onPress: () => vo
       </ListGroup.ItemContent>
       <ListGroup.ItemSuffix>
         {pct !== undefined ? (
-          <Chip size="sm" variant="soft" color={pct <= LOW_PERCENT ? 'warning' : 'success'}>
+          <Chip size="sm" variant="soft" color={pct <= LOW_PERCENT ? 'warning' : 'default'}>
             {`${Math.round(pct)} %`}
           </Chip>
         ) : undefined}

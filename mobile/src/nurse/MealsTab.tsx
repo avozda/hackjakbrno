@@ -134,7 +134,7 @@ function MealRow({ meal, onPress, showDay = true }: { meal: IntakeMeal; onPress?
       <ListGroup.ItemContent className="gap-1.5">
         <ListGroup.ItemTitle>{title}</ListGroup.ItemTitle>
         <View className="h-1.5 overflow-hidden rounded-full bg-surface-secondary">
-          <View className={`h-1.5 rounded-full ${low ? 'bg-warning' : 'bg-accent'}`} style={{ width: `${Math.min(energy ?? 0, 100)}%` }} />
+          <View className={`h-1.5 rounded-full ${low ? 'bg-warning' : 'bg-data'}`} style={{ width: `${Math.min(energy ?? 0, 100)}%` }} />
         </View>
         <Typography type="body-sm" color="muted">
           <Typography type="body-sm" weight="semibold" className={low ? 'text-warning' : undefined}>

@@ -31,7 +31,7 @@ export function OverviewTab({ data }: { data: PatientData }) {
         <Card.Body className="flex-row items-center gap-3">
           <View className="flex-1 gap-1">
             <Card.Description>{t('overview.todayEaten')}</Card.Description>
-            <Typography type="h2" weight="bold" className="text-accent">
+            <Typography type="h2" weight="bold">
               {today ? Math.round(today.energy_kj / KJ_PER_KCAL) : 0} kcal
             </Typography>
             <Typography color="muted">
@@ -42,28 +42,22 @@ export function OverviewTab({ data }: { data: PatientData }) {
         </Card.Body>
       </Card>
 
-      <Card>
-        <Card.Body className="gap-3">
-          <View>
-            <Card.Title>{t('overview.chartTitle')}</Card.Title>
-            <Card.Description>{t('overview.chartDesc', { n: meals.length || 8 })}</Card.Description>
-          </View>
-          {meals.length === 0 ? (
-            // no second mascot here: the card above already has one
-            <Typography color="muted" align="center" className="py-4">
-              {t('overview.empty')}
-            </Typography>
-          ) : (
-            <>
-              <MealChart meals={meals} />
-              <View className="flex-row gap-4" style={{ paddingLeft: AXIS }}>
-                <Legend className="bg-accent" label={t('overview.above', { percent: LOW_PERCENT })} />
-                <Legend className="bg-muted" label={t('overview.atOrBelow', { percent: LOW_PERCENT })} />
-              </View>
-            </>
-          )}
-        </Card.Body>
-      </Card>
+      {/* no chart until there is a meal: the card above already says nothing was eaten yet */}
+      {meals.length === 0 ? (
+        <Typography color="muted" align="center" className="py-4">
+          {t('overview.empty')}
+        </Typography>
+      ) : (
+        <Card>
+          <Card.Body className="gap-3">
+            <View>
+              <Card.Title>{t('overview.chartTitle')}</Card.Title>
+              <Card.Description>{t('overview.chartDesc', { n: meals.length })}</Card.Description>
+            </View>
+            <MealChart meals={meals} />
+          </Card.Body>
+        </Card>
+      )}
     </Page>
   );
 }
@@ -102,7 +96,7 @@ function MealChart({ meals }: { meals: IntakeMeal[] }) {
                     play={grow}
                     delay={i * 30}
                     axis="y"
-                    className={`w-full max-w-8 rounded-t-md ${low ? 'bg-muted' : 'bg-accent'}`}
+                    className={`w-full max-w-8 rounded-t-md ${low ? 'bg-warning' : 'bg-data'}`}
                     style={{ height: Math.max(2, (PLOT * Math.min(pct ?? 0, 100)) / 100) }}
                   />
                 </View>
@@ -123,17 +117,6 @@ function MealChart({ meals }: { meals: IntakeMeal[] }) {
           </View>
         ))}
       </View>
-    </View>
-  );
-}
-
-function Legend({ className, label }: { className: string; label: string }) {
-  return (
-    <View className="flex-row items-center gap-1.5">
-      <View className={`size-2.5 rounded-sm ${className}`} />
-      <Typography type="body-xs" color="muted">
-        {label}
-      </Typography>
     </View>
   );
 }
