@@ -51,7 +51,12 @@ export async function notify(title: string, message?: string): Promise<void> {
 export function ChoiceHost() {
   const [request, setRequest] = useState<Request | null>(null);
   useEffect(() => {
-    show = (r) => setRequest(r);
+    // A new question replaces an open one; the old one counts as cancelled, so its promise settles.
+    show = (r) =>
+      setRequest((old) => {
+        old?.resolve(null);
+        return r;
+      });
     return () => {
       show = null;
     };

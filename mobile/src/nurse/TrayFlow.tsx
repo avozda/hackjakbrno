@@ -78,9 +78,18 @@ type State =
 const success = () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
 
 // Confirming the estimate closes the flow; onClose gets what was saved (for the toast).
-type TrayFlowProps = { patient: Patient; start: TrayStart; onClose: (saved?: Saved) => void; onRetake?: Retake };
+// onLeave: the nurse moves on while the server works; the flow stops polling.
+type TrayFlowProps = { patient: Patient; start: TrayStart; onClose: (saved?: Saved) => void; onLeave?: () => void; onRetake?: Retake };
 
-export function TrayFlow({ patient, start, onClose, onRetake }: TrayFlowProps) {
+export function TrayFlow({ patient, start, onClose, onLeave, onRetake }: TrayFlowProps) {
+  const alive = useRef(true);
+  useEffect(
+    () => () => {
+      alive.current = false;
+    },
+    [],
+  );
+  const stopped = () => !alive.current;
   const [current, setCurrent] = useState<TrayStart>(start);
   const [state, setState] = useState<State>({ name: 'working', label: '' });
   const [saving, setSaving] = useState(false);
@@ -97,7 +106,7 @@ export function TrayFlow({ patient, start, onClose, onRetake }: TrayFlowProps) {
           setState({ name: 'working', label: t('tray.uploading') });
           const stored = await uploadPlatePhoto(patient.patient_id, s.photo);
           setState({ name: 'working', label: t('tray.reading'), canLeave: true });
-          const result = await waitForTray(stored.document_reference_id);
+          const result = await waitForTray(stored.document_reference_id, undefined, { stopped });
           if (result.status === 'failed' || !result.result) throw new Error(t('tray.readFailed'));
           setState({ name: 'tray', tray: result.result });
           if (result.result.ok) success();
@@ -105,12 +114,12 @@ export function TrayFlow({ patient, start, onClose, onRetake }: TrayFlowProps) {
           setState({ name: 'working', label: t('tray.uploading') });
           const stored = await uploadAfterPhoto(s.beforeId, s.photo);
           setState({ name: 'working', label: t('tray.estimating'), canLeave: true });
-          const result = await waitForLeftovers(stored.document_reference_id);
+          const result = await waitForLeftovers(stored.document_reference_id, { stopped });
           if (result.status === 'failed' || !result.result) throw new Error(t('tray.estimateFailed'));
           setState({ name: 'review', afterId: stored.document_reference_id, result: result.result, tray: s.tray });
         }
       } catch (e) {
-        setState({ name: 'error', message: friendlyError(e) });
+        if (alive.current) setState({ name: 'error', message: friendlyError(e) });
       }
     },
     [patient.patient_id],
@@ -184,7 +193,7 @@ export function TrayFlow({ patient, start, onClose, onRetake }: TrayFlowProps) {
   } else if (state.name === 'working' && state.canLeave) {
     // Reading the tag or estimating can take a while; the nurse doesn't have to wait for it.
     footer = (
-      <Button variant="secondary" onPress={() => onClose()}>
+      <Button variant="secondary" onPress={() => (onLeave ?? onClose)()}>
         {t('tray.continueNext')}
       </Button>
     );

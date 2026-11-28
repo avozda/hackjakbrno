@@ -54,7 +54,7 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   const { toast } = useToast();
 
   // After a confirm the screen closes; the toast says it's saved and offers to reopen it.
-  function showSaved(s: Saved) {
+  function showSaved(s: Saved, owner: Patient) {
     toast.show({
       variant: 'success',
       label: t('review.savedToast', { meal: s.title ?? t('common.meal') }),
@@ -63,6 +63,8 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
       actionLabel: t('review.editAgain'),
       onActionPress: ({ hide }) => {
         hide('all');
+        // reopen it for the patient it belongs to, even if the nurse has switched since
+        open(owner);
         setReview({ beforeId: s.beforeId, afterId: s.afterId, title: s.title });
       },
       duration: 5000,
@@ -70,6 +72,8 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
   }
 
   function open(p: Patient) {
+    setReview(null);
+    setStart(null);
     setPatient(p);
     setScanning(false);
     setScreen('overview');
@@ -185,7 +189,7 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
           onClose={(saved) => {
             setReview(null);
             data.reload();
-            if (saved) showSaved(saved);
+            if (saved) showSaved(saved, patient);
           }}
         />
       </ScreenMotion>
@@ -200,11 +204,15 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
           patient={patient}
           start={start}
           onRetake={retake}
+          onLeave={() => {
+            setStart(null);
+            setPatient(null); // back to the list: the next patient
+          }}
           onClose={(saved) => {
             setStart(null);
             setScreen('meals');
             data.reload();
-            if (saved) showSaved(saved);
+            if (saved) showSaved(saved, patient);
           }}
         />
       </ScreenMotion>

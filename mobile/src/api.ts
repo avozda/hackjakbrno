@@ -111,10 +111,11 @@ export async function getTrayStatus(documentReferenceId: string): Promise<TraySt
 export async function waitForTray(
   documentReferenceId: string,
   onUpdate?: (status: TrayStatus) => void,
-  { intervalMs = 2000, timeoutMs = 4 * 60 * 1000 } = {},
+  { intervalMs = 2000, timeoutMs = 4 * 60 * 1000, stopped = (): boolean => false } = {},
 ): Promise<TrayStatus> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
+    if (stopped()) throw new Error('stopped');
     const status = await getTrayStatus(documentReferenceId);
     onUpdate?.(status);
     if (status.status === 'completed' || status.status === 'failed') return status;
@@ -223,10 +224,11 @@ export async function getLeftovers(afterDocumentReferenceId: string): Promise<Le
 
 export async function waitForLeftovers(
   afterDocumentReferenceId: string,
-  { intervalMs = 2000, timeoutMs = 4 * 60 * 1000 } = {},
+  { intervalMs = 2000, timeoutMs = 4 * 60 * 1000, stopped = (): boolean => false } = {},
 ): Promise<LeftoverStatus> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
+    if (stopped()) throw new Error('stopped'); // the screen waiting for it is gone
     const status = await getLeftovers(afterDocumentReferenceId);
     if (status.status === 'completed' || status.status === 'failed') return status;
     if (Date.now() > deadline) throw new Error('Leftover estimate is taking too long, try again later');
