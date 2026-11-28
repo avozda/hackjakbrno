@@ -6,11 +6,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from './i18n';
 import { Icon } from './icons';
+import { TopBar } from './layout';
 
 // Shown over the camera before the very first tray photo (and from the "?" buttons): what has
 // to be in the picture (the whole tray, the paper tag) and from where (straight above).
 // The tag is the only way the server knows the menu, so a photo without it can't be used.
-export function PhotoGuide({ onDone, doneLabel = t('guide.doneShoot') }: { onDone: () => void; doneLabel?: string }) {
+// onBack: the back arrow (and the edge swipe), for leaving without going on, e.g. a camera opened by mistake.
+type Props = { onDone: () => void; onBack: () => void; doneLabel?: string };
+
+export function PhotoGuide({ onDone, onBack, doneLabel = t('guide.doneShoot') }: Props) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [tray, setTray] = useState<keyof typeof TRAYS>('Sn');
@@ -20,9 +24,9 @@ export function PhotoGuide({ onDone, doneLabel = t('guide.doneShoot') }: { onDon
   const column = Math.min(width, 560) - 40;
   const pictureWidth = Math.round(Math.min(column, height * 0.38 * (4 / 3)));
   return (
-    <View className="flex-1 bg-background" style={{ paddingTop: insets.top + 8 }}>
-      <ScrollView className="flex-1" contentContainerClassName="w-full max-w-[560px] self-center gap-4 px-5 pb-4">
-        <Typography.Heading type="h3">{t('guide.title')}</Typography.Heading>
+    <View className="flex-1 bg-background">
+      <TopBar onBack={onBack} title={t('guide.title')} />
+      <ScrollView className="flex-1" contentContainerClassName="w-full max-w-[560px] self-center gap-4 px-5 pt-4 pb-4">
         <View className="items-center gap-3">
           <Image
             source={TRAYS[tray].image}

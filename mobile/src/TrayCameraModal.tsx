@@ -204,7 +204,7 @@ export function TrayCameraView({ request, onDone }: { request: TrayCameraRequest
 
       {guide && (
         <View style={StyleSheet.absoluteFill}>
-          <PhotoGuide onDone={closeGuide} />
+          <PhotoGuide onDone={closeGuide} onBack={() => onDone(null)} />
         </View>
       )}
     </View>

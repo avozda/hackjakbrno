@@ -10,6 +10,7 @@ import { Notice, Page, TopBar } from '../layout';
 import { Mascot } from '../Mascot';
 import { formatDay, formatTime, isToday } from '../nurse/intake';
 import { mealName as nameOfMeal } from '../nurse/TrayFlow';
+import { EdgeSwipeBack } from '../backGesture';
 import { PhotoGuide } from '../PhotoGuide';
 import { shortCode } from '../storage';
 
@@ -49,7 +50,9 @@ export function PatientHomeView({ patient, waiting, meals, busy, error, refreshi
   return (
     <View className="flex-1 bg-background">
       <Modal visible={guide} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setGuide(false)}>
-        <PhotoGuide onDone={() => setGuide(false)} doneLabel={t('guide.understood')} />
+        <EdgeSwipeBack root>
+          <PhotoGuide onDone={() => setGuide(false)} onBack={() => setGuide(false)} doneLabel={t('guide.understood')} />
+        </EdgeSwipeBack>
       </Modal>
       <TopBar right={patientButton} />
       <Page
