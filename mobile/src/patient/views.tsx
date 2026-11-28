@@ -1,6 +1,7 @@
 import { Button, Card, Chip, ListGroup, Spinner, Typography } from 'heroui-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image, Modal, Pressable, View } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
 import { photoImageUrl, type IntakeMeal, type Patient } from '../api';
 import { t } from '../i18n';
@@ -176,12 +177,38 @@ type StepState = 'done' | 'active' | 'locked';
 // One step of the meal: green check when sent, red number when it is the next thing to do.
 type StepRowProps = { n: number; state: StepState; title: string; text: string; line?: boolean; thumb?: string; onThumb?: () => void };
 
+// A step that changes while the home screen is open gets a short cue: done → the check springs
+// in and the connector draws down; now active → the circle pulses once. Not on first show.
+function useStepMotion(state: StepState) {
+  const reduced = useReducedMotion();
+  const prev = useRef(state);
+  const circle = useSharedValue(1);
+  const line = useSharedValue(1);
+  useEffect(() => {
+    const was = prev.current;
+    prev.current = state;
+    if (reduced || was === state) return;
+    if (state === 'done') {
+      circle.value = 0.6;
+      circle.value = withSpring(1, { damping: 14, stiffness: 260 });
+      line.value = 0;
+      line.value = withTiming(1, { duration: 240 });
+    } else if (state === 'active') {
+      circle.value = withSequence(withTiming(1.08, { duration: 250 }), withTiming(1, { duration: 250 }));
+    }
+  }, [state, reduced, circle, line]);
+  const circleStyle = useAnimatedStyle(() => ({ transform: [{ scale: circle.value }] }));
+  const lineStyle = useAnimatedStyle(() => ({ transform: [{ scaleY: line.value }] }));
+  return { circleStyle, lineStyle };
+}
+
 function StepRow({ n, state, title, text, line = false, thumb, onThumb }: StepRowProps) {
+  const motion = useStepMotion(state);
   const circle = state === 'done' ? 'bg-muted' : state === 'active' ? 'bg-accent' : 'bg-surface-secondary';
   return (
     <View className="flex-row gap-3" accessibilityLabel={`${n}. ${title}. ${state === 'done' ? `${t('common.done')}. ` : ''}${text}`}>
       <View className="items-center">
-        <View className={`size-9 items-center justify-center rounded-full ${circle}`}>
+        <Animated.View className={`size-9 items-center justify-center rounded-full ${circle}`} style={motion.circleStyle}>
           {state === 'done' ? (
             <Icon name="check" size={18} tone="accent-foreground" />
           ) : (
@@ -189,8 +216,13 @@ function StepRow({ n, state, title, text, line = false, thumb, onThumb }: StepRo
               {n}
             </Typography>
           )}
-        </View>
-        {line && <View className={`my-1 w-0.5 flex-1 rounded-full ${state === 'done' ? 'bg-muted' : 'bg-border'}`} />}
+        </Animated.View>
+        {line && (
+          <Animated.View
+            className={`my-1 w-0.5 flex-1 rounded-full ${state === 'done' ? 'bg-muted' : 'bg-border'}`}
+            style={[{ transformOrigin: 'top' }, motion.lineStyle]}
+          />
+        )}
       </View>
       <View className={`flex-1 ${line ? 'pb-5' : ''}`}>
         <Typography weight="semibold" className={state === 'locked' ? 'text-muted' : undefined}>
