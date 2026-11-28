@@ -1,0 +1,161 @@
+pair,run,item,portion,unit,fraction_left,eaten_percent,eaten_amount,confidence,sample_spread,note
+bambor-kapusta-vepr,1,*brambory vařené N,200.0,g,0.15,85.0,170.0,high,0.0,one piece and a few small fragments left
+bambor-kapusta-vepr,1,*kapusta - N,150.0,g,0.9,10.0,15.0,high,0.05,almost the entire heap still on the plate
+bambor-kapusta-vepr,1,*polévka drůbeží s drobením N + D,200.0,ml,0.0,100.0,200.0,high,0.0,empty bowl with a few tiny specks
+bambor-kapusta-vepr,1,*vepřová pečeně selská N,90.0,g,0.55,45.0,40.5,high,0.15,right slice and part of left slice remaining
+bambor-kapusta-vepr,2,*brambory vařené N,200.0,g,0.125,87.5,175.0,high,0.05,"1 medium piece, 1 small piece, and crumbs"
+bambor-kapusta-vepr,2,*kapusta - N,150.0,g,0.925,7.5,11.2,high,0.05,almost entire heap untouched
+bambor-kapusta-vepr,2,*polévka drůbeží s drobením N + D,200.0,ml,0.0,100.0,200.0,high,0.0,empty bowl with tiny specks
+bambor-kapusta-vepr,2,*vepřová pečeně selská N,90.0,g,0.575,42.5,38.3,high,0.05,"right slice intact, about half of left slice remaining"
+bambor-kapusta-vepr,3,*brambory vařené N,200.0,g,0.15,85.0,170.0,high,0.0,"one medium piece, one small piece, and crumbs"
+bambor-kapusta-vepr,3,*kapusta - N,150.0,g,0.95,5.0,7.5,high,0.05,almost the entire heap remains untouched
+bambor-kapusta-vepr,3,*polévka drůbeží s drobením N + D,200.0,ml,0.0,100.0,200.0,high,0.0,empty bowl with tiny specks
+bambor-kapusta-vepr,3,*vepřová pečeně selská N,90.0,g,0.55,45.0,40.5,high,0.15,right slice and about half of left slice remain
+bambor-kapusta-vepr,4,*brambory vařené N,200.0,g,0.15,85.0,170.0,high,0.0,"one medium piece, one small piece, and crumbs"
+bambor-kapusta-vepr,4,*kapusta - N,150.0,g,0.95,5.0,7.5,high,0.0,nearly all cabbage still untouched on plate
+bambor-kapusta-vepr,4,*polévka drůbeží s drobením N + D,200.0,ml,0.0,100.0,200.0,high,0.0,empty bowl with tiny specks
+bambor-kapusta-vepr,4,*vepřová pečeně selská N,90.0,g,0.6,40.0,36.0,high,0.1,more than half of the meat remains
+bambor-kapusta-vepr,5,*brambory vařené N,200.0,g,0.1,90.0,180.0,high,0.05,one piece and a few tiny bits left
+bambor-kapusta-vepr,5,*kapusta - N,150.0,g,0.95,5.0,7.5,high,0.0,nearly untouched portion on right of plate
+bambor-kapusta-vepr,5,*polévka drůbeží s drobením N + D,200.0,ml,0.0,100.0,200.0,high,0.0,empty bowl with tiny specks at bottom
+bambor-kapusta-vepr,5,*vepřová pečeně selská N,90.0,g,0.55,45.0,40.5,high,0.1,about half of the meat remains
+bambor-kapusta-vepr,6,*brambory vařené N,200.0,g,0.15,85.0,170.0,high,0.0,"1 large piece, 1 small piece, and a few crumbs"
+bambor-kapusta-vepr,6,*kapusta - N,150.0,g,0.95,5.0,7.5,high,0.05,"almost untouched, nearly all cabbage remains"
+bambor-kapusta-vepr,6,*polévka drůbeží s drobením N + D,200.0,ml,0.0,100.0,200.0,high,0.0,empty bowl with only a few tiny specks
+bambor-kapusta-vepr,6,*vepřová pečeně selská N,90.0,g,0.55,45.0,40.5,high,0.1,"right slice intact, left slice partially eaten"
+bambor-kapusta-vepr,7,*brambory vařené N,200.0,g,0.1,90.0,180.0,high,0.05,one small piece and a few tiny crumbs left
+bambor-kapusta-vepr,7,*kapusta - N,150.0,g,0.95,5.0,7.5,high,0.05,almost the entire heap remains untouched
+bambor-kapusta-vepr,7,*polévka drůbeží s drobením N + D,200.0,ml,0.0,100.0,200.0,high,0.0,empty bowl with only tiny specks at bottom
+bambor-kapusta-vepr,7,*vepřová pečeně selská N,90.0,g,0.5,50.0,45.0,high,0.1,about half of the meat remains
+bambor-kapusta-vepr,8,*brambory vařené N,200.0,g,0.15,85.0,170.0,high,0.0,one piece and small crumbs left
+bambor-kapusta-vepr,8,*kapusta - N,150.0,g,0.95,5.0,7.5,high,0.0,almost entire heap untouched
+bambor-kapusta-vepr,8,*polévka drůbeží s drobením N + D,200.0,ml,0.0,100.0,200.0,high,0.0,empty bowl with tiny specks
+bambor-kapusta-vepr,8,*vepřová pečeně selská N,90.0,g,0.5,50.0,45.0,high,0.1,about half of the meat left
+bambor-kapusta-vepr,9,*brambory vařené N,200.0,g,0.15,85.0,170.0,high,0.05,2 small pieces and a few crumbs
+bambor-kapusta-vepr,9,*kapusta - N,150.0,g,0.95,5.0,7.5,high,0.0,almost untouched heap of cabbage
+bambor-kapusta-vepr,9,*polévka drůbeží s drobením N + D,200.0,ml,0.0,100.0,200.0,high,0.0,empty bowl with a few specks
+bambor-kapusta-vepr,9,*vepřová pečeně selská N,90.0,g,0.55,45.0,40.5,high,0.05,"left part eaten, right slice mostly remains"
+bambor-kapusta-vepr,10,*brambory vařené N,200.0,g,0.15,85.0,170.0,high,0.05,one medium piece and a few small fragments left
+bambor-kapusta-vepr,10,*kapusta - N,150.0,g,0.9,10.0,15.0,high,0.0,"almost all cabbage still on plate, barely touched"
+bambor-kapusta-vepr,10,*polévka drůbeží s drobením N + D,200.0,ml,0.0,100.0,200.0,high,0.0,empty bowl with a few tiny specks at bottom
+bambor-kapusta-vepr,10,*vepřová pečeně selská N,90.0,g,0.6,40.0,36.0,high,0.15,"right slice untouched, left slice about half eaten"
+chleba-sunka,1,*jablko,99.0,g,0.0,100.0,99.0,low,0.0,not visible in photo
+chleba-sunka,1,*máslo flora,20.0,g,0.5,50.0,10.0,high,0.0,"opened, about half left"
+chleba-sunka,1,*TOUST 4 PL_chléb,120.0,g,0.3,70.0,84.0,medium,0.1,partial slice and crumbs left
+chleba-sunka,1,*šunka mini 50g,50.0,g,1.0,0.0,0.0,high,0.0,unopened mini ham pack
+chleba-sunka,2,*jablko,99.0,g,0.0,100.0,99.0,low,0.0,not visible on tray
+chleba-sunka,2,*máslo flora,20.0,g,0.5,50.0,10.0,high,0.0,"opened cup, about half left"
+chleba-sunka,2,*TOUST 4 PL_chléb,120.0,g,0.25,75.0,90.0,high,0.05,about half of one slice left
+chleba-sunka,2,*šunka mini 50g,50.0,g,1.0,0.0,0.0,high,0.0,unopened pack of sliced ham
+chleba-sunka,3,*jablko,99.0,g,0.0,100.0,99.0,low,0.0,"not visible on tray, missing"
+chleba-sunka,3,*máslo flora,20.0,g,0.5,50.0,10.0,high,0.05,"opened, about half left"
+chleba-sunka,3,*TOUST 4 PL_chléb,120.0,g,0.25,75.0,90.0,medium,0.1,part of one slice left
+chleba-sunka,3,*šunka mini 50g,50.0,g,1.0,0.0,0.0,high,0.0,"unopened, untouched"
+chleba-sunka,4,*jablko,99.0,g,0.0,100.0,99.0,low,0.0,not visible on tray
+chleba-sunka,4,*máslo flora,20.0,g,0.45,55.0,11.0,high,0.0,"opened, nearly half left"
+chleba-sunka,4,*TOUST 4 PL_chléb,120.0,g,0.35,65.0,78.0,high,0.1,"part of one slice, crumbs"
+chleba-sunka,4,*šunka mini 50g,50.0,g,1.0,0.0,0.0,high,0.0,unopened ham pack
+chleba-sunka,5,*jablko,99.0,g,0.0,100.0,99.0,low,0.0,not visible on the tray
+chleba-sunka,5,*máslo flora,20.0,g,0.5,50.0,10.0,high,0.0,"opened, about half left"
+chleba-sunka,5,*TOUST 4 PL_chléb,120.0,g,0.3,70.0,84.0,high,0.05,about half of one slice left
+chleba-sunka,5,*šunka mini 50g,50.0,g,1.0,0.0,0.0,high,0.0,unopened mini ham pack
+chleba-sunka,6,*jablko,99.0,g,0.0,100.0,99.0,low,0.0,not visible on tray
+chleba-sunka,6,*máslo flora,20.0,g,0.5,50.0,10.0,high,0.05,"opened, about half left"
+chleba-sunka,6,*TOUST 4 PL_chléb,120.0,g,0.3,70.0,84.0,medium,0.05,part of one slice left
+chleba-sunka,6,*šunka mini 50g,50.0,g,1.0,0.0,0.0,high,0.0,unopened mini ham pack
+chleba-sunka,7,*jablko,99.0,g,0.0,100.0,99.0,low,0.0,not visible on the tray
+chleba-sunka,7,*máslo flora,20.0,g,0.5,50.0,10.0,high,0.1,"opened cup, about half left"
+chleba-sunka,7,*TOUST 4 PL_chléb,120.0,g,0.25,75.0,90.0,high,0.0,about half of one slice left
+chleba-sunka,7,*šunka mini 50g,50.0,g,1.0,0.0,0.0,high,0.0,"unopened mini ham pack, untouched"
+chleba-sunka,8,*jablko,99.0,g,0.0,100.0,99.0,low,0.0,not visible in BEFORE or AFTER
+chleba-sunka,8,*máslo flora,20.0,g,0.4,60.0,12.0,high,0.05,"opened cup, about 40% left"
+chleba-sunka,8,*TOUST 4 PL_chléb,120.0,g,0.35,65.0,78.0,medium,0.0,part of one slice and crumbs left
+chleba-sunka,8,*šunka mini 50g,50.0,g,1.0,0.0,0.0,high,0.0,"unopened, untouched"
+chleba-sunka,9,*jablko,99.0,g,0.0,100.0,99.0,low,0.0,"not visible, item missing"
+chleba-sunka,9,*máslo flora,20.0,g,0.45,55.0,11.0,high,0.0,"opened, about half left"
+chleba-sunka,9,*TOUST 4 PL_chléb,120.0,g,0.3,70.0,84.0,medium,0.0,less than one slice left
+chleba-sunka,9,*šunka mini 50g,50.0,g,1.0,0.0,0.0,high,0.0,unopened mini ham pack
+chleba-sunka,10,*jablko,99.0,g,0.0,100.0,99.0,low,0.0,not visible on tray
+chleba-sunka,10,*máslo flora,20.0,g,0.45,55.0,11.0,high,0.05,"opened, about half left"
+chleba-sunka,10,*TOUST 4 PL_chléb,120.0,g,0.25,75.0,90.0,high,0.0,one partial slice left
+chleba-sunka,10,*šunka mini 50g,50.0,g,1.0,0.0,0.0,high,0.0,unopened mini ham pack
+loupa-tvarohac,1,*máslo (10 g) 1 ks,10.0,g,0.05,95.0,9.5,high,0.0,unwrapped foil with tiny bit
+loupa-tvarohac,1,*tvaroháček,90.0,g,0.05,95.0,85.5,high,0.05,"opened cup, mostly empty"
+loupa-tvarohac,1,LOUP_loupáček 2ks,126.0,g,0.4,60.0,75.6,high,0.05,"1 roll gone, 1 partly eaten"
+loupa-tvarohac,2,*máslo (10 g) 1 ks,10.0,g,0.05,95.0,9.5,high,0.0,opened foil with tiny bit left
+loupa-tvarohac,2,*tvaroháček,90.0,g,0.05,95.0,85.5,high,0.0,opened cup nearly empty
+loupa-tvarohac,2,LOUP_loupáček 2ks,126.0,g,0.35,65.0,81.9,high,0.0,most of one roll left
+loupa-tvarohac,3,*máslo (10 g) 1 ks,10.0,g,0.05,95.0,9.5,high,0.0,opened foil with tiny dab
+loupa-tvarohac,3,*tvaroháček,90.0,g,0.05,95.0,85.5,high,0.05,"opened cup, nearly empty"
+loupa-tvarohac,3,LOUP_loupáček 2ks,126.0,g,0.35,65.0,81.9,high,0.0,one partially eaten roll
+loupa-tvarohac,4,*máslo (10 g) 1 ks,10.0,g,0.05,95.0,9.5,high,0.0,"opened foil, tiny dab left"
+loupa-tvarohac,4,*tvaroháček,90.0,g,0.05,95.0,85.5,high,0.05,"opened cup, nearly empty"
+loupa-tvarohac,4,LOUP_loupáček 2ks,126.0,g,0.35,65.0,81.9,high,0.05,"one eaten, ~70% of second left"
+loupa-tvarohac,5,*máslo (10 g) 1 ks,10.0,g,0.05,95.0,9.5,high,0.0,opened foil with tiny dab left
+loupa-tvarohac,5,*tvaroháček,90.0,g,0.05,95.0,85.5,high,0.05,"opened cup, almost empty"
+loupa-tvarohac,5,LOUP_loupáček 2ks,126.0,g,0.35,65.0,81.9,high,0.05,one partially eaten crescent roll
+loupa-tvarohac,6,*máslo (10 g) 1 ks,10.0,g,0.05,95.0,9.5,high,0.0,opened foil with tiny dab left
+loupa-tvarohac,6,*tvaroháček,90.0,g,0.0,100.0,90.0,high,0.05,opened empty cup with spoon
+loupa-tvarohac,6,LOUP_loupáček 2ks,126.0,g,0.35,65.0,81.9,high,0.05,about three-quarters of one roll
+loupa-tvarohac,7,*máslo (10 g) 1 ks,10.0,g,0.05,95.0,9.5,high,0.0,opened wrapper with tiny speck
+loupa-tvarohac,7,*tvaroháček,90.0,g,0.05,95.0,85.5,high,0.05,"opened cup, mostly empty"
+loupa-tvarohac,7,LOUP_loupáček 2ks,126.0,g,0.35,65.0,81.9,high,0.0,about two-thirds of one roll
+loupa-tvarohac,8,*máslo (10 g) 1 ks,10.0,g,0.05,95.0,9.5,high,0.0,opened foil with tiny dab of butter
+loupa-tvarohac,8,*tvaroháček,90.0,g,0.05,95.0,85.5,high,0.0,"opened cup, scraped nearly empty"
+loupa-tvarohac,8,LOUP_loupáček 2ks,126.0,g,0.35,65.0,81.9,high,0.0,"one roll gone, one partially eaten"
+loupa-tvarohac,9,*máslo (10 g) 1 ks,10.0,g,0.05,95.0,9.5,high,0.0,opened foil with tiny dab left
+loupa-tvarohac,9,*tvaroháček,90.0,g,0.05,95.0,85.5,high,0.0,"opened cup, nearly empty with residue"
+loupa-tvarohac,9,LOUP_loupáček 2ks,126.0,g,0.35,65.0,81.9,high,0.0,about two-thirds of one roll left
+loupa-tvarohac,10,*máslo (10 g) 1 ks,10.0,g,0.05,95.0,9.5,high,0.0,opened foil with tiny butter speck
+loupa-tvarohac,10,*tvaroháček,90.0,g,0.05,95.0,85.5,high,0.05,"opened cup, mostly empty with residue"
+loupa-tvarohac,10,LOUP_loupáček 2ks,126.0,g,0.35,65.0,81.9,high,0.0,about two-thirds of one roll
+rohliky-chleba,1,*jablko,99.0,g,0.0,100.0,99.0,high,0.0,only apple core left
+rohliky-chleba,1,"*CHLEB_chléb 0,12",120.0,g,0.25,75.0,90.0,high,0.0,about half of one slice left
+rohliky-chleba,1,*GRAHAM_grahamová banketka,20.0,g,0.25,75.0,15.0,high,0.0,about half of one roll left
+rohliky-chleba,1,*máslo (10 g) 1 ks,10.0,g,0.0,100.0,10.0,high,0.0,opened empty foil wrapper
+rohliky-chleba,1,*sýr žervé 50g,50.0,g,0.05,95.0,47.5,high,0.0,"opened cup, tiny smear left"
+rohliky-chleba,2,*jablko,99.0,g,0.0,100.0,99.0,high,0.0,only the apple core left
+rohliky-chleba,2,"*CHLEB_chléb 0,12",120.0,g,0.25,75.0,90.0,medium,0.0,about half of one slice left
+rohliky-chleba,2,*GRAHAM_grahamová banketka,20.0,g,0.25,75.0,15.0,high,0.0,about half of one roll left
+rohliky-chleba,2,*máslo (10 g) 1 ks,10.0,g,0.0,100.0,10.0,high,0.0,opened empty foil wrapper
+rohliky-chleba,2,*sýr žervé 50g,50.0,g,0.0,100.0,50.0,high,0.05,"opened cup, almost completely empty"
+rohliky-chleba,3,*jablko,99.0,g,0.0,100.0,99.0,high,0.0,only apple core left
+rohliky-chleba,3,"*CHLEB_chléb 0,12",120.0,g,0.25,75.0,90.0,medium,0.0,about half of one slice left
+rohliky-chleba,3,*GRAHAM_grahamová banketka,20.0,g,0.25,75.0,15.0,high,0.0,about half of one roll left
+rohliky-chleba,3,*máslo (10 g) 1 ks,10.0,g,0.0,100.0,10.0,high,0.0,opened empty foil wrapper
+rohliky-chleba,3,*sýr žervé 50g,50.0,g,0.05,95.0,47.5,high,0.0,"opened cup, tiny smear left"
+rohliky-chleba,4,*jablko,99.0,g,0.0,100.0,99.0,high,0.0,only the core is left
+rohliky-chleba,4,"*CHLEB_chléb 0,12",120.0,g,0.25,75.0,90.0,high,0.0,about half of one slice left
+rohliky-chleba,4,*GRAHAM_grahamová banketka,20.0,g,0.25,75.0,15.0,high,0.0,about half of one roll left
+rohliky-chleba,4,*máslo (10 g) 1 ks,10.0,g,0.0,100.0,10.0,high,0.0,opened empty foil wrapper
+rohliky-chleba,4,*sýr žervé 50g,50.0,g,0.0,100.0,50.0,high,0.05,opened and empty cup
+rohliky-chleba,5,*jablko,99.0,g,0.0,100.0,99.0,high,0.0,only the core left
+rohliky-chleba,5,"*CHLEB_chléb 0,12",120.0,g,0.25,75.0,90.0,medium,0.0,about half of one slice left
+rohliky-chleba,5,*GRAHAM_grahamová banketka,20.0,g,0.25,75.0,15.0,high,0.0,about half of one roll left
+rohliky-chleba,5,*máslo (10 g) 1 ks,10.0,g,0.0,100.0,10.0,high,0.0,opened empty foil wrapper
+rohliky-chleba,5,*sýr žervé 50g,50.0,g,0.0,100.0,50.0,high,0.0,opened empty cup with trace residue
+rohliky-chleba,6,*jablko,99.0,g,0.0,100.0,99.0,high,0.0,only the core left
+rohliky-chleba,6,"*CHLEB_chléb 0,12",120.0,g,0.25,75.0,90.0,medium,0.0,about half of one slice left
+rohliky-chleba,6,*GRAHAM_grahamová banketka,20.0,g,0.25,75.0,15.0,high,0.0,about half of one roll left
+rohliky-chleba,6,*máslo (10 g) 1 ks,10.0,g,0.0,100.0,10.0,high,0.0,opened empty foil wrapper
+rohliky-chleba,6,*sýr žervé 50g,50.0,g,0.0,100.0,50.0,high,0.0,"opened cup, almost empty"
+rohliky-chleba,7,*jablko,99.0,g,0.0,100.0,99.0,high,0.0,only apple core left
+rohliky-chleba,7,"*CHLEB_chléb 0,12",120.0,g,0.25,75.0,90.0,medium,0.0,about half of one slice left
+rohliky-chleba,7,*GRAHAM_grahamová banketka,20.0,g,0.25,75.0,15.0,high,0.0,about half of one roll left
+rohliky-chleba,7,*máslo (10 g) 1 ks,10.0,g,0.0,100.0,10.0,high,0.05,"opened foil wrapper, empty"
+rohliky-chleba,7,*sýr žervé 50g,50.0,g,0.05,95.0,47.5,high,0.0,"opened cup, almost empty"
+rohliky-chleba,8,*jablko,99.0,g,0.0,100.0,99.0,high,0.0,only apple core left
+rohliky-chleba,8,"*CHLEB_chléb 0,12",120.0,g,0.25,75.0,90.0,high,0.0,about half of one slice left
+rohliky-chleba,8,*GRAHAM_grahamová banketka,20.0,g,0.25,75.0,15.0,high,0.0,about half of one roll left
+rohliky-chleba,8,*máslo (10 g) 1 ks,10.0,g,0.0,100.0,10.0,high,0.0,opened empty foil wrapper
+rohliky-chleba,8,*sýr žervé 50g,50.0,g,0.0,100.0,50.0,high,0.05,opened empty cup
+rohliky-chleba,9,*jablko,99.0,g,0.0,100.0,99.0,high,0.0,only apple core left
+rohliky-chleba,9,"*CHLEB_chléb 0,12",120.0,g,0.25,75.0,90.0,high,0.0,half of one slice left
+rohliky-chleba,9,*GRAHAM_grahamová banketka,20.0,g,0.25,75.0,15.0,high,0.0,half of one roll left
+rohliky-chleba,9,*máslo (10 g) 1 ks,10.0,g,0.0,100.0,10.0,high,0.0,opened empty foil
+rohliky-chleba,9,*sýr žervé 50g,50.0,g,0.05,95.0,47.5,high,0.05,"opened cup, almost empty"
+rohliky-chleba,10,*jablko,99.0,g,0.0,100.0,99.0,high,0.0,only the core left
+rohliky-chleba,10,"*CHLEB_chléb 0,12",120.0,g,0.25,75.0,90.0,high,0.0,half of one slice left
+rohliky-chleba,10,*GRAHAM_grahamová banketka,20.0,g,0.25,75.0,15.0,high,0.0,half of one roll left
+rohliky-chleba,10,*máslo (10 g) 1 ks,10.0,g,0.0,100.0,10.0,high,0.0,opened empty foil wrapper
+rohliky-chleba,10,*sýr žervé 50g,50.0,g,0.05,95.0,47.5,high,0.0,"opened cup, almost empty"
