@@ -1,0 +1,714 @@
+{
+ "bambor-kapusta-vepr": {
+  "runs": 10,
+  "completed": 10,
+  "tags": {
+   "(3, 'Ob', '2026-11-23', True)": 10
+  },
+  "served": {
+   "energy_kj": 2907.39,
+   "protein_g": 38.65,
+   "carbs_g": 50.06,
+   "fat_g": 37.35,
+   "energy_kcal": 694.9
+  },
+  "items": {
+   "*brambory vařené N": {
+    "portion": 200.0,
+    "unit": "g",
+    "pct": {
+     "min": 85.0,
+     "med": 85.0,
+     "max": 90.0,
+     "mean": 86.25,
+     "sd": 2.0155644370746373,
+     "cv": 2.336886303854652
+    },
+    "g": {
+     "min": 170.0,
+     "med": 170.0,
+     "max": 180.0,
+     "mean": 172.5,
+     "sd": 4.031128874149275,
+     "cv": 2.336886303854652
+    },
+    "conf": {
+     "high": 10
+    },
+    "notes": {
+     "one medium piece, one small piece, and crumbs": 2,
+     "one piece and a few small fragments left": 1,
+     "1 medium piece, 1 small piece, and crumbs": 1
+    }
+   },
+   "*kapusta - N": {
+    "portion": 150.0,
+    "unit": "g",
+    "pct": {
+     "min": 5.000000000000004,
+     "med": 5.000000000000004,
+     "max": 9.999999999999998,
+     "mean": 6.250000000000003,
+     "sd": 2.0155644370746346,
+     "cv": 32.24903099319414
+    },
+    "g": {
+     "min": 7.500000000000007,
+     "med": 7.500000000000007,
+     "max": 14.999999999999996,
+     "mean": 9.375000000000004,
+     "sd": 3.0233466556119515,
+     "cv": 32.24903099319414
+    },
+    "conf": {
+     "high": 10
+    },
+    "notes": {
+     "almost entire heap untouched": 2,
+     "almost the entire heap remains untouched": 2,
+     "almost the entire heap still on the plate": 1
+    }
+   },
+   "*polévka drůbeží s drobením N + D": {
+    "portion": 200.0,
+    "unit": "ml",
+    "pct": {
+     "min": 100.0,
+     "med": 100.0,
+     "max": 100.0,
+     "mean": 100.0,
+     "sd": 0.0,
+     "cv": 0.0
+    },
+    "g": {
+     "min": 200.0,
+     "med": 200.0,
+     "max": 200.0,
+     "mean": 200.0,
+     "sd": 0.0,
+     "cv": 0.0
+    },
+    "conf": {
+     "high": 10
+    },
+    "notes": {
+     "empty bowl with tiny specks": 4,
+     "empty bowl with a few tiny specks": 1,
+     "empty bowl with tiny specks at bottom": 1
+    }
+   },
+   "*vepřová pečeně selská N": {
+    "portion": 90.0,
+    "unit": "g",
+    "pct": {
+     "min": 40.0,
+     "med": 44.99999999999999,
+     "max": 50.0,
+     "mean": 44.75,
+     "sd": 3.249999999999999,
+     "cv": 7.2625698324022325
+    },
+    "g": {
+     "min": 36.0,
+     "med": 40.49999999999999,
+     "max": 45.0,
+     "mean": 40.275,
+     "sd": 2.9249999999999994,
+     "cv": 7.262569832402233
+    },
+    "conf": {
+     "high": 10
+    },
+    "notes": {
+     "about half of the meat remains": 2,
+     "right slice and part of left slice remaining": 1,
+     "right slice intact, about half of left slice remaining": 1
+    }
+   }
+  },
+  "nutrients": {
+   "energy_kcal": {
+    "min": 330.6,
+    "med": 350.1,
+    "max": 375.7,
+    "mean": 352.11,
+    "sd": 12.843710523053684,
+    "cv": 3.6476415106227265
+   },
+   "protein_g": {
+    "min": 19.2,
+    "med": 20.6,
+    "max": 22.19,
+    "mean": 20.604,
+    "sd": 0.9184138500697823,
+    "cv": 4.457454135458078
+   },
+   "carbs_g": {
+    "min": 34.78,
+    "med": 35.345,
+    "max": 36.86,
+    "mean": 35.563,
+    "sd": 0.6200975729673502,
+    "cv": 1.7436593452952514
+   },
+   "fat_g": {
+    "min": 12.24,
+    "med": 13.6,
+    "max": 14.97,
+    "mean": 13.65,
+    "sd": 0.8225813029725393,
+    "cv": 6.026236651813474
+   },
+   "energy_pct": {
+    "min": 47.6,
+    "med": 50.4,
+    "max": 54.1,
+    "mean": 50.68,
+    "sd": 1.8546158631910823,
+    "cv": 3.659463029185245
+   },
+   "seconds": {
+    "min": 3.5,
+    "med": 7.85,
+    "max": 10.9,
+    "mean": 7.46,
+    "sd": 2.2059918404200864,
+    "cv": 29.570936198660675
+   }
+  }
+ },
+ "chleba-sunka": {
+  "runs": 10,
+  "completed": 10,
+  "tags": {
+   "(2, 'Sn', '2026-11-24', True)": 10
+  },
+  "served": {
+   "energy_kj": 2127.38,
+   "protein_g": 18.85,
+   "carbs_g": 77.08,
+   "fat_g": 13.75,
+   "energy_kcal": 508.5
+  },
+  "items": {
+   "*jablko": {
+    "portion": 99.0,
+    "unit": "g",
+    "pct": {
+     "min": 100.0,
+     "med": 100.0,
+     "max": 100.0,
+     "mean": 100.0,
+     "sd": 0.0,
+     "cv": 0.0
+    },
+    "g": {
+     "min": 99.0,
+     "med": 99.0,
+     "max": 99.0,
+     "mean": 99.0,
+     "sd": 0.0,
+     "cv": 0.0
+    },
+    "conf": {
+     "low": 10
+    },
+    "notes": {
+     "not visible on tray": 4,
+     "not visible on the tray": 2,
+     "not visible in photo": 1
+    }
+   },
+   "*máslo flora": {
+    "portion": 20.0,
+    "unit": "g",
+    "pct": {
+     "min": 50.0,
+     "med": 50.0,
+     "max": 60.0,
+     "mean": 52.5,
+     "sd": 3.354101966249686,
+     "cv": 6.388765649999402
+    },
+    "g": {
+     "min": 10.0,
+     "med": 10.0,
+     "max": 12.0,
+     "mean": 10.5,
+     "sd": 0.6708203932499369,
+     "cv": 6.3887656499993986
+    },
+    "conf": {
+     "high": 10
+    },
+    "notes": {
+     "opened, about half left": 6,
+     "opened cup, about half left": 2,
+     "opened, nearly half left": 1
+    }
+   },
+   "*TOUST 4 PL_chléb": {
+    "portion": 120.0,
+    "unit": "g",
+    "pct": {
+     "min": 65.0,
+     "med": 70.0,
+     "max": 75.0,
+     "mean": 71.0,
+     "sd": 3.7416573867739413,
+     "cv": 5.269939981371748
+    },
+    "g": {
+     "min": 78.0,
+     "med": 84.0,
+     "max": 90.0,
+     "mean": 85.2,
+     "sd": 4.48998886412873,
+     "cv": 5.269939981371748
+    },
+    "conf": {
+     "medium": 5,
+     "high": 5
+    },
+    "notes": {
+     "about half of one slice left": 3,
+     "part of one slice left": 2,
+     "partial slice and crumbs left": 1
+    }
+   },
+   "*šunka mini 50g": {
+    "portion": 50.0,
+    "unit": "g",
+    "pct": {
+     "min": 0.0,
+     "med": 0.0,
+     "max": 0.0,
+     "mean": 0.0,
+     "sd": 0.0,
+     "cv": 0.0
+    },
+    "g": {
+     "min": 0.0,
+     "med": 0.0,
+     "max": 0.0,
+     "mean": 0.0,
+     "sd": 0.0,
+     "cv": 0.0
+    },
+    "conf": {
+     "high": 10
+    },
+    "notes": {
+     "unopened mini ham pack": 5,
+     "unopened, untouched": 2,
+     "unopened pack of sliced ham": 1
+    }
+   }
+  },
+  "nutrients": {
+   "energy_kcal": {
+    "min": 315.7,
+    "med": 331.25,
+    "max": 350.3,
+    "mean": 334.69,
+    "sd": 11.651304647978266,
+    "cv": 3.4812228175261484
+   },
+   "protein_g": {
+    "min": 7.78,
+    "med": 8.35,
+    "max": 8.93,
+    "mean": 8.468,
+    "sd": 0.43083175370438964,
+    "cv": 5.087762797642768
+   },
+   "carbs_g": {
+    "min": 54.08,
+    "med": 57.17,
+    "max": 60.27,
+    "mean": 57.789,
+    "sd": 2.313415008164337,
+    "cv": 4.003209967579188
+   },
+   "fat_g": {
+    "min": 7.53,
+    "med": 7.76,
+    "max": 8.16,
+    "mean": 7.774,
+    "sd": 0.21434551546510122,
+    "cv": 2.7572101294713303
+   },
+   "energy_pct": {
+    "min": 62.1,
+    "med": 65.15,
+    "max": 68.9,
+    "mean": 65.83,
+    "sd": 2.294798466096753,
+    "cv": 3.485946325530538
+   },
+   "seconds": {
+    "min": 4.9,
+    "med": 8.05,
+    "max": 9.5,
+    "mean": 7.92,
+    "sd": 1.6545694303957148,
+    "cv": 20.891028161562055
+   }
+  }
+ },
+ "loupa-tvarohac": {
+  "runs": 10,
+  "completed": 10,
+  "tags": {
+   "(3, 'Sn', '2026-11-25', True)": 10
+  },
+  "served": {
+   "energy_kj": 2844.0,
+   "protein_g": 13.56,
+   "carbs_g": 77.03,
+   "fat_g": 35.2,
+   "energy_kcal": 679.7
+  },
+  "items": {
+   "*máslo (10 g) 1 ks": {
+    "portion": 10.0,
+    "unit": "g",
+    "pct": {
+     "min": 95.0,
+     "med": 95.0,
+     "max": 95.0,
+     "mean": 95.0,
+     "sd": 0.0,
+     "cv": 0.0
+    },
+    "g": {
+     "min": 9.5,
+     "med": 9.5,
+     "max": 9.5,
+     "mean": 9.5,
+     "sd": 0.0,
+     "cv": 0.0
+    },
+    "conf": {
+     "high": 10
+    },
+    "notes": {
+     "opened foil with tiny dab left": 3,
+     "unwrapped foil with tiny bit": 1,
+     "opened foil with tiny bit left": 1
+    }
+   },
+   "*tvaroháček": {
+    "portion": 90.0,
+    "unit": "g",
+    "pct": {
+     "min": 95.0,
+     "med": 95.0,
+     "max": 100.0,
+     "mean": 95.5,
+     "sd": 1.5,
+     "cv": 1.5706806282722514
+    },
+    "g": {
+     "min": 85.5,
+     "med": 85.5,
+     "max": 90.0,
+     "mean": 85.95,
+     "sd": 1.35,
+     "cv": 1.5706806282722512
+    },
+    "conf": {
+     "high": 10
+    },
+    "notes": {
+     "opened cup, mostly empty": 2,
+     "opened cup, nearly empty": 2,
+     "opened cup nearly empty": 1
+    }
+   },
+   "LOUP_loupáček 2ks": {
+    "portion": 126.0,
+    "unit": "g",
+    "pct": {
+     "min": 60.0,
+     "med": 65.0,
+     "max": 65.0,
+     "mean": 64.5,
+     "sd": 1.5,
+     "cv": 2.3255813953488373
+    },
+    "g": {
+     "min": 75.6,
+     "med": 81.9,
+     "max": 81.9,
+     "mean": 81.27000000000001,
+     "sd": 1.8900000000000035,
+     "cv": 2.325581395348841
+    },
+    "conf": {
+     "high": 10
+    },
+    "notes": {
+     "about two-thirds of one roll": 2,
+     "1 roll gone, 1 partly eaten": 1,
+     "most of one roll left": 1
+    }
+   }
+  },
+  "nutrients": {
+   "energy_kcal": {
+    "min": 487.5,
+    "med": 510.1,
+    "max": 517.9,
+    "mean": 508.62,
+    "sd": 7.414148636222504,
+    "cv": 1.457698996544081
+   },
+   "protein_g": {
+    "min": 10.36,
+    "med": 10.72,
+    "max": 11.04,
+    "mean": 10.716000000000001,
+    "sd": 0.15226293048539422,
+    "cv": 1.4208933415956906
+   },
+   "carbs_g": {
+    "min": 50.5,
+    "med": 53.74,
+    "max": 54.35,
+    "mean": 53.477000000000004,
+    "sd": 1.0088612392197458,
+    "cv": 1.8865329753347155
+   },
+   "fat_g": {
+    "min": 27.14,
+    "med": 28.04,
+    "max": 28.49,
+    "mean": 27.994999999999997,
+    "sd": 0.3149999999999995,
+    "cv": 1.1252009287372728
+   },
+   "energy_pct": {
+    "min": 71.7,
+    "med": 75.1,
+    "max": 76.2,
+    "mean": 74.86999999999999,
+    "sd": 1.1063905277974848,
+    "cv": 1.4777488016528448
+   },
+   "seconds": {
+    "min": 5.0,
+    "med": 7.9,
+    "max": 10.9,
+    "mean": 8.06,
+    "sd": 1.3937001112147478,
+    "cv": 17.291564655269823
+   }
+  }
+ },
+ "rohliky-chleba": {
+  "runs": 10,
+  "completed": 10,
+  "tags": {
+   "(9, 'Sn', '2026-11-25', True)": 10
+  },
+  "served": {
+   "energy_kj": 2555.7,
+   "protein_g": 16.03,
+   "carbs_g": 87.63,
+   "fat_g": 20.13,
+   "energy_kcal": 610.8
+  },
+  "items": {
+   "*jablko": {
+    "portion": 99.0,
+    "unit": "g",
+    "pct": {
+     "min": 100.0,
+     "med": 100.0,
+     "max": 100.0,
+     "mean": 100.0,
+     "sd": 0.0,
+     "cv": 0.0
+    },
+    "g": {
+     "min": 99.0,
+     "med": 99.0,
+     "max": 99.0,
+     "mean": 99.0,
+     "sd": 0.0,
+     "cv": 0.0
+    },
+    "conf": {
+     "high": 10
+    },
+    "notes": {
+     "only apple core left": 5,
+     "only the core left": 3,
+     "only the apple core left": 1
+    }
+   },
+   "*CHLEB_chléb 0,12": {
+    "portion": 120.0,
+    "unit": "g",
+    "pct": {
+     "min": 75.0,
+     "med": 75.0,
+     "max": 75.0,
+     "mean": 75.0,
+     "sd": 0.0,
+     "cv": 0.0
+    },
+    "g": {
+     "min": 90.0,
+     "med": 90.0,
+     "max": 90.0,
+     "mean": 90.0,
+     "sd": 0.0,
+     "cv": 0.0
+    },
+    "conf": {
+     "high": 5,
+     "medium": 5
+    },
+    "notes": {
+     "about half of one slice left": 8,
+     "half of one slice left": 2
+    }
+   },
+   "*GRAHAM_grahamová banketka": {
+    "portion": 20.0,
+    "unit": "g",
+    "pct": {
+     "min": 75.0,
+     "med": 75.0,
+     "max": 75.0,
+     "mean": 75.0,
+     "sd": 0.0,
+     "cv": 0.0
+    },
+    "g": {
+     "min": 15.0,
+     "med": 15.0,
+     "max": 15.0,
+     "mean": 15.0,
+     "sd": 0.0,
+     "cv": 0.0
+    },
+    "conf": {
+     "high": 10
+    },
+    "notes": {
+     "about half of one roll left": 8,
+     "half of one roll left": 2
+    }
+   },
+   "*máslo (10 g) 1 ks": {
+    "portion": 10.0,
+    "unit": "g",
+    "pct": {
+     "min": 100.0,
+     "med": 100.0,
+     "max": 100.0,
+     "mean": 100.0,
+     "sd": 0.0,
+     "cv": 0.0
+    },
+    "g": {
+     "min": 10.0,
+     "med": 10.0,
+     "max": 10.0,
+     "mean": 10.0,
+     "sd": 0.0,
+     "cv": 0.0
+    },
+    "conf": {
+     "high": 10
+    },
+    "notes": {
+     "opened empty foil wrapper": 8,
+     "opened foil wrapper, empty": 1,
+     "opened empty foil": 1
+    }
+   },
+   "*sýr žervé 50g": {
+    "portion": 50.0,
+    "unit": "g",
+    "pct": {
+     "min": 95.0,
+     "med": 97.5,
+     "max": 100.0,
+     "mean": 97.5,
+     "sd": 2.5,
+     "cv": 2.5641025641025643
+    },
+    "g": {
+     "min": 47.5,
+     "med": 48.75,
+     "max": 50.0,
+     "mean": 48.75,
+     "sd": 1.25,
+     "cv": 2.5641025641025643
+    },
+    "conf": {
+     "high": 10
+    },
+    "notes": {
+     "opened cup, almost empty": 4,
+     "opened cup, tiny smear left": 2,
+     "opened cup, almost completely empty": 1
+    }
+   }
+  },
+  "nutrients": {
+   "energy_kcal": {
+    "min": 513.7,
+    "med": 516.7,
+    "max": 519.7,
+    "mean": 516.7,
+    "sd": 3.0,
+    "cv": 0.5806077027288562
+   },
+   "protein_g": {
+    "min": 12.98,
+    "med": 13.09,
+    "max": 13.2,
+    "mean": 13.09,
+    "sd": 0.10999999999999943,
+    "cv": 0.8403361344537772
+   },
+   "carbs_g": {
+    "min": 69.74,
+    "med": 69.81,
+    "max": 69.88,
+    "mean": 69.81,
+    "sd": 0.07000000000000028,
+    "cv": 0.10027216731127386
+   },
+   "fat_g": {
+    "min": 19.29,
+    "med": 19.549999999999997,
+    "max": 19.81,
+    "mean": 19.549999999999997,
+    "sd": 0.2599999999999998,
+    "cv": 1.3299232736572881
+   },
+   "energy_pct": {
+    "min": 84.1,
+    "med": 84.6,
+    "max": 85.1,
+    "mean": 84.6,
+    "sd": 0.5,
+    "cv": 0.591016548463357
+   },
+   "seconds": {
+    "min": 2.0,
+    "med": 7.9,
+    "max": 9.4,
+    "mean": 7.3,
+    "sd": 2.1009521650908667,
+    "cv": 28.780166645080367
+   }
+  }
+ }
+}

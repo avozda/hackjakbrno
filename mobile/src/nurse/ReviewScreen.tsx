@@ -6,7 +6,7 @@ import { Image, Modal, Pressable, View } from 'react-native';
 import { confirmLeftovers, getLeftovers, getTrayStatus, photoImageUrl, type LeftoverResult, type Patient, type Recipe } from '../api';
 import { t } from '../i18n';
 import { Notice, Page, TopBar } from '../layout';
-import { Mascot, MascotLoading } from '../Mascot';
+import { MascotLoading } from '../Mascot';
 import { shortCode } from '../storage';
 import { friendlyError } from '../text';
 import { LeftoversReview } from './LeftoversReview';
@@ -56,11 +56,6 @@ export function ReviewScreen({ patient, target, onClose }: { patient: Patient; t
         <PhotoPair before={photoImageUrl(target.beforeId)} after={photoImageUrl(target.afterId)} />
         {error && <Notice status="danger">{error}</Notice>}
         {!data && !error && <MascotLoading fill={false} />}
-        {saved && (
-          <View className="items-center">
-            <Mascot mood="happy" size={120} />
-          </View>
-        )}
         {data && (
           <LeftoversReview
             result={data.result}

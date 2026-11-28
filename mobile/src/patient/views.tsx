@@ -7,7 +7,7 @@ import { t } from '../i18n';
 import { Icon } from '../icons';
 import { LanguagePicker } from '../LanguagePicker';
 import { Notice, Page, TopBar } from '../layout';
-import { Mascot, MascotDot, MascotEmpty } from '../Mascot';
+import { Mascot } from '../Mascot';
 import { formatDay, formatTime, isToday } from '../nurse/intake';
 import { mealName as nameOfMeal } from '../nurse/TrayFlow';
 import { PhotoGuide } from '../PhotoGuide';
@@ -42,7 +42,7 @@ export function PatientHomeView({ patient, waiting, meals, busy, error, refreshi
   }, [openHelp, onHelpOpened]);
   const patientButton = (
     <Button variant="secondary" size="md" onPress={onProfile} accessibilityLabel={t('patient.profileA11y', { code: shortCode(patient.code) })}>
-      <MascotDot size={22} />
+      <Icon name="user" size={18} />
       <Button.Label>{shortCode(patient.code)}</Button.Label>
     </Button>
   );
@@ -100,7 +100,10 @@ export function PatientHomeView({ patient, waiting, meals, busy, error, refreshi
             {t('patient.myMeals')}
           </Typography>
           {meals.length === 0 ? (
-            <MascotEmpty text={t('patient.noMeals')} />
+            // text only: the heading above already has Porcík
+            <Typography color="muted" align="center" className="py-4">
+              {t('patient.noMeals')}
+            </Typography>
           ) : (
             <ListGroup>
               {meals.map((m) => (

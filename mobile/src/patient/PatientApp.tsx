@@ -96,9 +96,9 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
     if (!patient) return;
     setError(null);
     try {
-      const photo = await capturePlatePhoto({ title: t('common.photoBefore') });
+      // busy from the moment the photo is taken: preparing it takes a second before the upload starts
+      const photo = await capturePlatePhoto({ title: t('common.photoBefore'), onTaken: () => setBusy(t('patient.sending')) });
       if (!photo) return;
-      setBusy(t('patient.sending'));
       const stored = await uploadPlatePhoto(patient.patient_id, photo);
       // Check now that the tray tag is readable: otherwise the after photo could never be
       // accepted and the patient would be stuck after the meal.
@@ -148,8 +148,14 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
 
   async function takeAfter(beforeId: string, meal: string | null) {
     setError(null);
-    const photo = await capturePlatePhoto({ ghostUri: photoImageUrl(beforeId), title: t('common.photoAfter') }).catch(() => null);
-    if (photo) await sendAfter(beforeId, meal, photo);
+    const photo = await capturePlatePhoto({
+      ghostUri: photoImageUrl(beforeId),
+      title: t('common.photoAfter'),
+      onTaken: () => setBusy(t('patient.sending')),
+    }).catch(() => null);
+    const sending = photo ? sendAfter(beforeId, meal, photo) : null; // switches to the result screen at once
+    setBusy(null);
+    await sending;
   }
 
   function home() {

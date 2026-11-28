@@ -49,6 +49,35 @@ export async function saveNurseScanned(): Promise<void> {
   await AsyncStorage.setItem(NURSE_SCANNED_KEY, '1');
 }
 
+// Nurse view: the patients scanned on this phone, last opened first, so the nurse switches between
+// them from a list instead of scanning the wristband again.
+const RECENT_KEY = 'porce.nurseRecent';
+const RECENT_MAX = 50;
+
+export async function loadRecentPatients(): Promise<Patient[]> {
+  try {
+    const parsed = JSON.parse((await AsyncStorage.getItem(RECENT_KEY)) ?? '[]') as Patient[];
+    return parsed.filter((p) => p.patient_id && p.code);
+  } catch {
+    return [];
+  }
+}
+
+async function saveRecentPatients(list: Patient[]): Promise<Patient[]> {
+  const kept = list.slice(0, RECENT_MAX);
+  await AsyncStorage.setItem(RECENT_KEY, JSON.stringify(kept));
+  return kept;
+}
+
+export async function addRecentPatient(patient: Patient): Promise<Patient[]> {
+  const list = await loadRecentPatients();
+  return saveRecentPatients([{ patient_id: patient.patient_id, code: patient.code }, ...list.filter((p) => p.patient_id !== patient.patient_id)]);
+}
+
+export async function removeRecentPatients(ids: string[]): Promise<Patient[]> {
+  return saveRecentPatients((await loadRecentPatients()).filter((p) => !ids.includes(p.patient_id)));
+}
+
 // The pairing lasts a week (about one hospital stay); after that the patient scans again, so a
 // phone that changes hands does not keep sending photos under the previous patient.
 const PAIRING_DAYS = 7;

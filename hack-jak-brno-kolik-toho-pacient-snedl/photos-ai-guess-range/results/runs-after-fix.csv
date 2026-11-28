@@ -1,0 +1,41 @@
+pair,run,item,portion,unit,fraction_left,eaten_percent,eaten_amount,confidence,sample_spread,note
+chleba-sunka,1,*jablko,99.0,g,0.55,45.0,44.5,high,0.1,"Partially eaten apple, about half left"
+chleba-sunka,1,*máslo flora,20.0,g,0.45,55.0,11.0,medium,0.15,"Opened cup, about half used"
+chleba-sunka,1,*TOUST 4 PL_chléb,120.0,g,0.45,55.0,66.0,high,0.0,Two partially eaten bread slices
+chleba-sunka,1,*šunka mini 50g,50.0,g,0.5,50.0,25.0,medium,0.1,"Opened pack, about half of slices left"
+chleba-sunka,2,*jablko,99.0,g,0.6,40.0,39.6,high,0.1,"bitten apple, over half left"
+chleba-sunka,2,*máslo flora,20.0,g,0.45,55.0,11.0,medium,0.05,"opened cup, nearly half left"
+chleba-sunka,2,*TOUST 4 PL_chléb,120.0,g,0.45,55.0,66.0,high,0.0,"two partial slices, almost half left"
+chleba-sunka,2,*šunka mini 50g,50.0,g,0.6,40.0,20.0,medium,0.15,"opened pack, more than half left"
+chleba-sunka,3,*jablko,99.0,g,0.55,45.0,44.5,high,0.1,roughly half of the apple left
+chleba-sunka,3,*máslo flora,20.0,g,0.45,55.0,11.0,high,0.05,"opened cup, almost half left"
+chleba-sunka,3,*TOUST 4 PL_chléb,120.0,g,0.45,55.0,66.0,high,0.05,two partial pieces of bread left
+chleba-sunka,3,*šunka mini 50g,50.0,g,0.45,55.0,27.5,medium,0.15,opened pack with about half left
+chleba-sunka,4,*jablko,99.0,g,0.55,45.0,44.5,high,0.05,partially eaten apple
+chleba-sunka,4,*máslo flora,20.0,g,0.35,65.0,13.0,medium,0.1,"opened cup, about a third of margarine left"
+chleba-sunka,4,*TOUST 4 PL_chléb,120.0,g,0.45,55.0,66.0,high,0.0,two partial bread slices
+chleba-sunka,4,*šunka mini 50g,50.0,g,0.6,40.0,20.0,high,0.1,"opened pack, about four slices left"
+chleba-sunka,5,*jablko,99.0,g,0.55,45.0,44.5,high,0.1,apple with several bites taken
+chleba-sunka,5,*máslo flora,20.0,g,0.5,50.0,10.0,high,0.05,"opened, about half remaining"
+chleba-sunka,5,*TOUST 4 PL_chléb,120.0,g,0.4,60.0,72.0,high,0.05,two partial pieces of bread
+chleba-sunka,5,*šunka mini 50g,50.0,g,0.55,45.0,22.5,medium,0.1,"opened pack, four slices left"
+chleba-sunka,6,*jablko,99.0,g,0.6,40.0,39.6,high,0.1,partially eaten apple with bites taken
+chleba-sunka,6,*máslo flora,20.0,g,0.45,55.0,11.0,high,0.05,"opened cup, about half used"
+chleba-sunka,6,*TOUST 4 PL_chléb,120.0,g,0.45,55.0,66.0,high,0.0,two partial slices of bread
+chleba-sunka,6,*šunka mini 50g,50.0,g,0.55,45.0,22.5,medium,0.15,"opened pack, about half of ham left"
+chleba-sunka,7,*jablko,99.0,g,0.6,40.0,39.6,high,0.1,"partially eaten apple, more than half left"
+chleba-sunka,7,*máslo flora,20.0,g,0.45,55.0,11.0,medium,0.05,"opened cup, almost half left"
+chleba-sunka,7,*TOUST 4 PL_chléb,120.0,g,0.4,60.0,72.0,high,0.05,two partial pieces of bread left
+chleba-sunka,7,*šunka mini 50g,50.0,g,0.4,60.0,30.0,medium,0.15,opened pack with about four half-slices left
+chleba-sunka,8,*jablko,99.0,g,0.65,35.0,34.6,high,0.05,apple with several bites taken
+chleba-sunka,8,*máslo flora,20.0,g,0.45,55.0,11.0,medium,0.1,"opened cup, about half of margarine left"
+chleba-sunka,8,*TOUST 4 PL_chléb,120.0,g,0.45,55.0,66.0,high,0.05,two half-eaten bread slices
+chleba-sunka,8,*šunka mini 50g,50.0,g,0.55,45.0,22.5,medium,0.1,opened pack with about 4 slices left
+chleba-sunka,9,*jablko,99.0,g,0.65,35.0,34.6,high,0.1,"bitten apple, about two-thirds left"
+chleba-sunka,9,*máslo flora,20.0,g,0.45,55.0,11.0,medium,0.1,"opened cup, about half left"
+chleba-sunka,9,*TOUST 4 PL_chléb,120.0,g,0.45,55.0,66.0,high,0.05,two partial slices of bread left
+chleba-sunka,9,*šunka mini 50g,50.0,g,0.5,50.0,25.0,medium,0.15,"Opened pack, about half left"
+chleba-sunka,10,*jablko,99.0,g,0.6,40.0,39.6,high,0.05,"partially eaten apple, more than half left"
+chleba-sunka,10,*máslo flora,20.0,g,0.45,55.0,11.0,medium,0.05,"opened cup, nearly half of margarine left"
+chleba-sunka,10,*TOUST 4 PL_chléb,120.0,g,0.45,55.0,66.0,high,0.0,two partial slices left on plate
+chleba-sunka,10,*šunka mini 50g,50.0,g,0.65,35.0,17.5,medium,0.15,"opened pack, about two-thirds of slices left"

@@ -1,0 +1,182 @@
+{
+ "chleba-sunka": {
+  "runs": 10,
+  "completed": 10,
+  "tags": {
+   "(2, 'Sn', '2026-11-24', True)": 10
+  },
+  "served": {
+   "energy_kj": 2127.38,
+   "protein_g": 18.85,
+   "carbs_g": 77.08,
+   "fat_g": 13.75,
+   "energy_kcal": 508.5
+  },
+  "items": {
+   "*jablko": {
+    "portion": 99.0,
+    "unit": "g",
+    "pct": {
+     "min": 35.0,
+     "med": 40.0,
+     "max": 44.99999999999999,
+     "mean": 41.0,
+     "sd": 3.741657386773938,
+     "cv": 9.125993626277898
+    },
+    "g": {
+     "min": 34.65,
+     "med": 39.6,
+     "max": 44.55,
+     "mean": 40.589999999999996,
+     "sd": 3.704240812906201,
+     "cv": 9.125993626277905
+    },
+    "conf": {
+     "high": 10
+    },
+    "notes": {
+     "apple with several bites taken": 2,
+     "partially eaten apple, more than half left": 2,
+     "Partially eaten apple, about half left": 1
+    }
+   },
+   "*máslo flora": {
+    "portion": 20.0,
+    "unit": "g",
+    "pct": {
+     "min": 50.0,
+     "med": 55.00000000000001,
+     "max": 65.0,
+     "mean": 55.50000000000001,
+     "sd": 3.499999999999999,
+     "cv": 6.306306306306303
+    },
+    "g": {
+     "min": 10.0,
+     "med": 11.0,
+     "max": 13.0,
+     "mean": 11.1,
+     "sd": 0.7,
+     "cv": 6.306306306306307
+    },
+    "conf": {
+     "medium": 7,
+     "high": 3
+    },
+    "notes": {
+     "opened cup, almost half left": 2,
+     "Opened cup, about half used": 1,
+     "opened cup, nearly half left": 1
+    }
+   },
+   "*TOUST 4 PL_chléb": {
+    "portion": 120.0,
+    "unit": "g",
+    "pct": {
+     "min": 55.00000000000001,
+     "med": 55.00000000000001,
+     "max": 60.0,
+     "mean": 56.00000000000001,
+     "sd": 1.9999999999999971,
+     "cv": 3.571428571428566
+    },
+    "g": {
+     "min": 66.0,
+     "med": 66.0,
+     "max": 72.0,
+     "mean": 67.2,
+     "sd": 2.4,
+     "cv": 3.571428571428571
+    },
+    "conf": {
+     "high": 10
+    },
+    "notes": {
+     "two partial pieces of bread left": 2,
+     "Two partially eaten bread slices": 1,
+     "two partial slices, almost half left": 1
+    }
+   },
+   "*šunka mini 50g": {
+    "portion": 50.0,
+    "unit": "g",
+    "pct": {
+     "min": 35.0,
+     "med": 44.99999999999999,
+     "max": 60.0,
+     "mean": 46.5,
+     "sd": 7.088723439378914,
+     "cv": 15.24456653629874
+    },
+    "g": {
+     "min": 17.5,
+     "med": 22.499999999999996,
+     "max": 30.0,
+     "mean": 23.25,
+     "sd": 3.544361719689457,
+     "cv": 15.24456653629874
+    },
+    "conf": {
+     "medium": 9,
+     "high": 1
+    },
+    "notes": {
+     "Opened pack, about half of slices left": 1,
+     "opened pack, more than half left": 1,
+     "opened pack with about half left": 1
+    }
+   }
+  },
+  "nutrients": {
+   "energy_kcal": {
+    "min": 263.9,
+    "med": 270.1,
+    "max": 291.1,
+    "mean": 272.75,
+    "sd": 8.468559499702419,
+    "cv": 3.1048797432456166
+   },
+   "protein_g": {
+    "min": 8.91,
+    "med": 9.79,
+    "max": 11.25,
+    "mean": 9.842,
+    "sd": 0.6339053557117184,
+    "cv": 6.440818489247291
+   },
+   "carbs_g": {
+    "min": 39.5,
+    "med": 40.51,
+    "max": 43.97,
+    "mean": 40.969,
+    "sd": 1.4691728965645934,
+    "cv": 3.586059939380003
+   },
+   "fat_g": {
+    "min": 7.3,
+    "med": 7.465,
+    "max": 8.22,
+    "mean": 7.5520000000000005,
+    "sd": 0.2570136183162286,
+    "cv": 3.4032523611788745
+   },
+   "energy_pct": {
+    "min": 51.9,
+    "med": 53.150000000000006,
+    "max": 57.3,
+    "mean": 53.67,
+    "sd": 1.6673631877908295,
+    "cv": 3.1066949651403566
+   },
+   "seconds": {
+    "min": 4.9,
+    "med": 7.8,
+    "max": 9.4,
+    "mean": 7.58,
+    "sd": 1.7382750070112611,
+    "cv": 22.932387955293684
+   }
+  }
+ }
+}
