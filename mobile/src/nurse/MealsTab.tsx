@@ -15,7 +15,7 @@ const pct = (value: number | null) => (value == null ? '?' : `${Math.round(value
 // Estimates (e.g. photos the patient sent) can be opened for review; confirmed meals are read-only.
 const isReviewable = (m: IntakeMeal) => m.status !== 'final' && !!m.before_document_reference_id && !!m.after_document_reference_id;
 
-// Meals grouped by what the nurse has to do next: take the after photo, check an estimate, nothing.
+// Meals grouped by what the nurse has to do next: take the after photo, confirm an estimate, nothing.
 export function MealsTab({ data, onAfterPhoto, onReview }: Props) {
   const { intake, openTray, error, loading, refreshing, reload } = data;
 
@@ -28,8 +28,8 @@ export function MealsTab({ data, onAfterPhoto, onReview }: Props) {
   }
 
   const meals = mealsNewestFirst(intake);
-  const toReview = meals.filter(isReviewable);
-  const done = meals.filter((m) => !isReviewable(m));
+  const unconfirmed = meals.filter((m) => m.status !== 'final');
+  const confirmed = meals.filter((m) => m.status === 'final');
   const waiting = !!openTray?.before_document_reference_id;
   const openTag = openTray?.tray?.result?.tag;
 
@@ -59,21 +59,21 @@ export function MealsTab({ data, onAfterPhoto, onReview }: Props) {
         </Section>
       )}
 
-      {toReview.length > 0 && (
-        <Section title="Ke kontrole" count={toReview.length}>
+      {unconfirmed.length > 0 && (
+        <Section title="Čeká na potvrzení" count={unconfirmed.length}>
           <ListGroup>
-            {toReview.map((m, i) => (
-              <MealRow key={m.at + i} meal={m} status="Odhad, zkontrolujte" onPress={() => onReview(m)} />
+            {unconfirmed.map((m, i) => (
+              <MealRow key={m.at + i} meal={m} onPress={isReviewable(m) ? () => onReview(m) : undefined} />
             ))}
           </ListGroup>
         </Section>
       )}
 
-      {done.length > 0 && (
-        <Section title="Hotovo" count={done.length}>
+      {confirmed.length > 0 && (
+        <Section title="Potvrzeno" count={confirmed.length}>
           <ListGroup>
-            {done.map((m, i) => (
-              <MealRow key={m.at + i} meal={m} status={m.status === 'final' ? 'Potvrzeno' : 'Odhad'} />
+            {confirmed.map((m, i) => (
+              <MealRow key={m.at + i} meal={m} />
             ))}
           </ListGroup>
         </Section>
@@ -94,33 +94,31 @@ function Section({ title, count, children }: { title: string; count?: number; ch
   );
 }
 
-function MealRow({ meal, status, onPress }: { meal: IntakeMeal; status: string; onPress?: () => void }) {
-  const low = meal.energy_percent != null && meal.energy_percent <= LOW_PERCENT;
+// The section says the status; the row says how much was eaten: one pill for energy, one for protein.
+function MealRow({ meal, onPress }: { meal: IntakeMeal; onPress?: () => void }) {
   return (
     <ListGroup.Item disabled={!onPress} onPress={onPress}>
-      <ListGroup.ItemContent>
+      <ListGroup.ItemContent className="gap-2">
         <ListGroup.ItemTitle>
           {meal.meal ? `${MEALS[meal.meal] ?? meal.meal} · ` : ''}
           {formatDay(meal.at)} · {formatTime(meal.at)}
         </ListGroup.ItemTitle>
-        <ListGroup.ItemDescription>
-          {status} · bílkoviny {pct(meal.protein_percent)}
-        </ListGroup.ItemDescription>
-      </ListGroup.ItemContent>
-      {/* How much of the served energy was eaten, labelled so the number explains itself. */}
-      <ListGroup.ItemSuffix>
-        <View className="flex-row items-center gap-2">
-          <View className="items-center gap-0.5" accessible accessibilityLabel={`Snědeno ${pct(meal.energy_percent)} energie z porce`}>
-            <Chip size="md" color={low ? 'warning' : 'default'} variant="soft">
-              {pct(meal.energy_percent)}
-            </Chip>
-            <Typography type="body-xs" color="muted">
-              snědeno
-            </Typography>
-          </View>
-          {onPress && <Icon name="chevron" tone="muted" size={18} />}
+        <View className="flex-row flex-wrap gap-2">
+          <EatenPill label="energie" value={meal.energy_percent} />
+          <EatenPill label="bílkovin" value={meal.protein_percent} />
         </View>
-      </ListGroup.ItemSuffix>
+      </ListGroup.ItemContent>
+      {onPress && <ListGroup.ItemSuffix />}
     </ListGroup.Item>
+  );
+}
+
+// "49 % energie": share of the served amount that was eaten; amber at or under the threshold.
+function EatenPill({ label, value }: { label: string; value: number | null }) {
+  const low = value != null && value <= LOW_PERCENT;
+  return (
+    <Chip size="md" color={low ? 'warning' : 'default'} variant="soft" accessibilityLabel={`Snědeno ${pct(value)} ${label}`}>
+      {pct(value)} {label}
+    </Chip>
   );
 }
