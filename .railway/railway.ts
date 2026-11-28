@@ -23,7 +23,7 @@ export default defineRailway(() => {
   // No public domain: only the api reaches it, over the private network
   // (iris.railway.internal:1972 superserver, :52773 FHIR REST).
   const iris = service("iris", {
-    source: github(REPO, { branch: "main", rootDirectory: "deploy/iris" }),
+    source: github(REPO, { branch: "main", rootDirectory: "deploy/iris", checkSuites: true }),
     build: { builder: "DOCKERFILE", dockerfilePath: "Dockerfile", watchPatterns: ["deploy/iris/**"] },
     replicas: { [REGION]: 1 },
     deploy: { restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 5 },
@@ -34,7 +34,8 @@ export default defineRailway(() => {
   });
 
   const api = service("api", {
-    source: github(REPO, { branch: "main" }),
+    // checkSuites: wait for GitHub checks on the commit to pass before deploying ("Wait for CI").
+    source: github(REPO, { branch: "main", checkSuites: true }),
     build: {
       builder: "DOCKERFILE",
       dockerfilePath: "Dockerfile", // repo root
