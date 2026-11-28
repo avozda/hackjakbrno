@@ -134,7 +134,8 @@ def test_bed_photo_puts_address_on_the_tray(fake):
         assert r.status_code == 201, r.text
         doc = r.json()["document_reference_id"]
         assert r.json()["address"]["short"] == "11C"
-        assert c.get(f"/v1/ward/photos/{doc}/address").json()["label"] == "Pokoj 11 · lůžko C"
+        a = c.get(f"/v1/ward/photos/{doc}/address").json()
+        assert (a["label"], a["source"]) == ("Pokoj 11 · lůžko C", "tray")
         # The existing endpoints see an ordinary tray.
         assert c.get(f"/v1/photos/{doc}/tray").json()["status"] == "requested"
         board = c.get("/v1/ward/wards/INT2/board").json()
@@ -145,6 +146,17 @@ def test_bed_photo_puts_address_on_the_tray(fake):
     bed = next(b for room in board["rooms"] for b in room["beds"] if b["bed_code"] == "INT2-11-C")
     assert bed["occupant"]["tray"]["state"] == "reading"
     assert [r["code"] for r in board["rooms"]] == ["INT2-11", "INT2-12", "INT2-13", "INT2-14"]
+
+
+def test_tray_from_patient_app_gets_the_current_bed(fake):
+    with TestClient(main.app) as c:
+        c.post("/v1/ward/demo")
+        doc = c.post("/v1/patients/p1/photos", files={"file": ("t.jpg", JPEG)}).json()["document_reference_id"]
+        assert c.get(f"/v1/ward/photos/{doc}/address").json() == {"bed_code": None, "label": None, "source": None}
+        c.put("/v1/ward/beds/INT2-13-A/patient", json={"patient_id": "p1"})
+        a = c.get(f"/v1/ward/photos/{doc}/address").json()
+        assert (a["short"], a["source"]) == ("13A", "current-bed")
+        assert c.get("/v1/ward/beds/INT2-13-A").json()["occupant"]["tray"]["state"] == "reading"
 
 
 def test_tray_state_after_leftovers():

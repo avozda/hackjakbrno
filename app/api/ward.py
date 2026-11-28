@@ -376,9 +376,14 @@ async def photo_address(document_reference_id: str, request: Request):
     if task is None:
         raise HTTPException(404, f"No tray for DocumentReference/{document_reference_id}")
     bed_id = _ref_id((task.get("location") or {}).get("reference"))
+    source = "tray"
+    if not bed_id:  # uploaded outside the ward view (patient app, nurse scan): the patient's bed now
+        current = await active_encounters(http, subject=task.get("for", {}).get("reference", ""))
+        bed_id = bed_of(current[0]) if current else None
+        source = "current-bed"
     if not bed_id:
-        return {"bed_code": None, "label": None}
+        return {"bed_code": None, "label": None, "source": None}
     res = await http.get(f"Location/{bed_id}")
     if res.status_code != 200:
-        return {"bed_code": None, "label": (task.get("location") or {}).get("display")}
-    return address(res.json())
+        return {"bed_code": None, "label": (task.get("location") or {}).get("display"), "source": source}
+    return {**address(res.json()), "source": source}
