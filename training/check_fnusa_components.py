@@ -25,7 +25,7 @@ from training.datasets import REPO, fnusa_portion_masks, fnusa_portions
 
 
 def predicted_masks(img: np.ndarray, comps: list[Component]) -> dict[int, np.ndarray]:
-    cs = containers.find_containers(img)
+    cs = containers.find_containers(img, pipeline._item_prompts(comps))
     cs += containers.free_food(img, cs)
     by_c = pipeline._assign_to_containers(img, cs, comps)
     out: dict[int, np.ndarray] = {}

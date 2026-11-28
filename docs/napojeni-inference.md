@@ -14,7 +14,7 @@ Stav 27. 11. 2026. Adaptér je hotový v `app/vision/inference_adapter.py` (`Vis
 - Model počítá z **páru** fotek téhož podnosu. Události ale chodí po jedné.
 - Navrhuju klíč páru = pacient + jídlo dne (datum, `Sn`/`Ob`/`Ve`). Ten dává `app.tray` ze štítku. Alternativně kód podnosu.
 - Inference si drží poslední `before` pro klíč. Když přijde `after`, zavolá `predict`.
-- Když chybí jedna z fotek, `predict` vrátí `status: "waiting_for_pair"`, nespadne.
+- Když chybí jedna z fotek, `predict` vrátí `status: "waiting_for_pair"`, nespadne (ani když událost ještě nenese receptury).
 
 ## 3. Co poslat do `predict(request)`
 
@@ -32,6 +32,11 @@ model.predict({
   - `confidence_label` (`ok` / `nizka` / `neurceno`), `method`,
   - souhrny v kJ a kcal, `warnings`.
 - Neurčená složka má `eaten_fraction: null`, nikdy ne 0.
+- Součty za tác zahrnují jen změřené složky:
+  - `complete` (bool), `components_unmeasured`, `energy_kj_unknown`, `protein_g_unknown` říkají, kolik podané energie a bílkovin v součtu chybí.
+  - Když se nezměří žádná složka, jsou `energy_kj_eaten`, `energy_kcal_eaten` a `protein_g_eaten` rovny `null`, ne 0.
+  - Do upozornění na nízký příjem počítejte jen tácy s `complete: true` nebo po doplnění sestrou.
+- Dieta 9 má na tácu dvě jídla (snídaně + přesnídávka, večeře + druhá večeře). `menu: {...}` je vrací obě; při `recipes` z IRIS to musí zajistit `app.tray.menu.lookup` (neověřeno).
 
 ## 4. Neblokovat smyčku
 

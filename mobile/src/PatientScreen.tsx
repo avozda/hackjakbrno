@@ -17,11 +17,16 @@ import {
 } from './api';
 import { LeftoversCard } from './Leftovers';
 import { capturePlatePhoto } from './photo';
+import { c } from './theme';
+import { Banner, Btn, TaskBar } from './ui';
 
 // A served tray whose after-meal photo is still missing.
 type OpenTray = { beforeId: string; tray: TrayMatch };
 
-type Props = { patient: Patient; onDone: () => void };
+// Where this patient's tray stands, reported to the Aktivní podnosy list.
+export type TrayStage = 'new' | 'waiting' | 'ready' | 'done';
+
+type Props = { patient: Patient; onDone: () => void; onStage?: (stage: TrayStage, meal: string | null) => void };
 
 type Status =
   | { kind: 'idle' }
@@ -29,7 +34,9 @@ type Status =
   | { kind: 'done'; message: string }
   | { kind: 'error'; message: string };
 
-export function PatientScreen({ patient, onDone }: Props) {
+export const MEALS: Record<string, string> = { Sn: 'Snídaně', Př: 'Přesnídávka', Ob: 'Oběd', Sv: 'Svačina', Ve: 'Večeře', V2: '2. večeře' };
+
+export function PatientScreen({ patient, onDone, onStage }: Props) {
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const [previewUri, setPreviewUri] = useState<string | null>(null);
   const [tray, setTray] = useState<TrayMatch | null>(null);
@@ -41,13 +48,17 @@ export function PatientScreen({ patient, onDone }: Props) {
   useEffect(() => {
     getOpenTray(patient.patient_id)
       .then((o) => {
-        if (o.before_document_reference_id && o.tray?.result)
+        if (o.before_document_reference_id && o.tray?.result) {
           setOpenTray({ beforeId: o.before_document_reference_id, tray: o.tray.result });
+          onStage?.('waiting', o.tray.result.tag.meal);
+        }
       })
       .catch((e) => console.warn('open tray lookup failed', e));
     getIntake(patient.patient_id)
       .then(setIntake)
       .catch((e) => console.warn('intake lookup failed', e));
+    // onStage is a fresh closure on every App render; the lookup belongs to the patient only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patient.patient_id]);
 
   function refreshIntake() {
@@ -63,19 +74,20 @@ export function PatientScreen({ patient, onDone }: Props) {
       if (!photo) return;
       setPreviewUri(photo.previewUri);
       setTray(null);
-      setStatus({ kind: 'busy', message: 'Uploading after photo…' });
+      setStatus({ kind: 'busy', message: 'Nahrávám fotku po jídle…' });
       const stored = await uploadAfterPhoto(openTray.beforeId, photo);
-      setStatus({ kind: 'busy', message: 'Estimating what was eaten…' });
+      setStatus({ kind: 'busy', message: 'Odhaduji, kolik pacient snědl…' });
       const result = await waitForLeftovers(stored.document_reference_id);
       if (result.status === 'failed' || !result.result) {
-        throw new Error(`Leftover estimate failed: ${result.error ?? 'unknown error'}`);
+        throw new Error(`Odhad se nepodařil: ${result.error ?? 'neznámá chyba'}`);
       }
       setLeftovers({ afterId: stored.document_reference_id, result: result.result, recipes: openTray.tray.recipes });
+      onStage?.('ready', openTray.tray.tag.meal);
       setOpenTray(null);
       setStatus(
         result.result.needs_confirmation
-          ? { kind: 'error', message: 'Please check the highlighted items' }
-          : { kind: 'done', message: 'Estimated — confirm or correct' },
+          ? { kind: 'error', message: 'Zkontrolujte zvýrazněné složky' }
+          : { kind: 'done', message: 'Odhad hotový · potvrďte nebo opravte' },
       );
       refreshIntake();
     } catch (e) {
@@ -88,10 +100,11 @@ export function PatientScreen({ patient, onDone }: Props) {
   async function confirm(fractionsLeft: number[]) {
     if (!leftovers) return;
     try {
-      setStatus({ kind: 'busy', message: 'Saving…' });
+      setStatus({ kind: 'busy', message: 'Ukládám…' });
       const saved = await confirmLeftovers(leftovers.afterId, fractionsLeft);
       if (saved.result) setLeftovers({ ...leftovers, result: saved.result });
-      setStatus({ kind: 'done', message: 'Saved to the patient record' });
+      setStatus({ kind: 'done', message: 'Uloženo do záznamu pacienta' });
+      onStage?.('done', null);
       refreshIntake();
     } catch (e) {
       setStatus({ kind: 'error', message: e instanceof Error ? e.message : String(e) });
@@ -106,25 +119,28 @@ export function PatientScreen({ patient, onDone }: Props) {
       setTray(null);
       setLeftovers(null);
 
-      setStatus({ kind: 'busy', message: 'Uploading…' });
+      setStatus({ kind: 'busy', message: 'Nahrávám…' });
       const stored = await uploadPlatePhoto(patient.patient_id, photo);
       // Shows up in the terminal running `make mobile`.
       console.log('Plate photo stored in IRIS:', stored.document_reference_id);
 
-      setStatus({ kind: 'busy', message: 'Reading the tray tag…' });
+      setStatus({ kind: 'busy', message: 'Čtu štítek na podnosu…' });
       const result = await waitForTray(stored.document_reference_id, (s) => {
         if (s.status === 'requested')
-          setStatus({ kind: 'busy', message: 'Reading the tray tag… (first photo can take a minute)' });
+          setStatus({ kind: 'busy', message: 'Čtu štítek na podnosu… (první fotka může trvat minutu)' });
       });
       if (result.status === 'failed' || !result.result) {
-        throw new Error(`Tag reading failed: ${result.error ?? 'unknown error'}`);
+        throw new Error(`Štítek se nepodařilo přečíst: ${result.error ?? 'neznámá chyba'}`);
       }
       setTray(result.result);
-      if (result.result.ok) setOpenTray({ beforeId: stored.document_reference_id, tray: result.result });
+      if (result.result.ok) {
+        setOpenTray({ beforeId: stored.document_reference_id, tray: result.result });
+        onStage?.('waiting', result.result.tag.meal);
+      }
       setStatus(
         result.result.ok
-          ? { kind: 'done', message: 'Tray matched to the menu' }
-          : { kind: 'error', message: 'Needs manual confirmation' },
+          ? { kind: 'done', message: 'Foto před jídlem uloženo · podnos přiřazen k jídelníčku' }
+          : { kind: 'error', message: 'Štítek je potřeba potvrdit ručně' },
       );
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
@@ -134,98 +150,76 @@ export function PatientScreen({ patient, onDone }: Props) {
   }
 
   const busy = status.kind === 'busy';
+  const step = leftovers ? 'Kontrola' : openTray ? 'Návrat podnosu' : 'Nový výdej';
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.container}>
-      <View style={styles.profile}>
-        <Silhouette />
-        <Text style={styles.label}>Patient</Text>
-        <Text style={styles.code} selectable>
-          {patient.code}
-        </Text>
-        <Text style={styles.meta}>Patient/{patient.patient_id}</Text>
-      </View>
+    <View style={styles.screen}>
+      <TaskBar eyebrow={step} title={`Náramek …${patient.code.slice(-4)}`} onBack={onDone} />
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+        {intake && intake.recent_meals.length > 0 && <IntakeLine intake={intake} />}
 
-      {previewUri && <Image source={{ uri: previewUri }} style={styles.preview} />}
+        {previewUri && !leftovers && <Image source={{ uri: previewUri }} style={styles.preview} />}
 
-      {intake && intake.recent_meals.length > 0 && <IntakeLine intake={intake} />}
+        {tray && <TrayResult tray={tray} />}
 
-      {tray && <TrayResult tray={tray} />}
-
-      {leftovers && (
-        <LeftoversCard
-          key={leftovers.afterId + String(leftovers.result.confirmed)}
-          result={leftovers.result}
-          recipes={leftovers.recipes}
-          busy={busy}
-          onConfirm={confirm}
-        />
-      )}
-
-      {openTray && !busy && (
-        <View style={styles.guide}>
-          <Image source={{ uri: photoImageUrl(openTray.beforeId) }} style={styles.guideImage} />
-          <Text style={styles.guideText}>
-            Served: {MEALS[openTray.tray.tag.meal ?? ''] ?? openTray.tray.tag.meal} {openTray.tray.tag.date}.{'\n'}
-            Take the after photo from the same angle.
-          </Text>
-        </View>
-      )}
-
-      {openTray && (
-        <Pressable
-          onPress={takeAfterPhoto}
-          disabled={busy}
-          style={({ pressed }) => [styles.button, styles.afterButton, (pressed || busy) && styles.dimmed]}
-        >
-          <Text style={styles.buttonText}>Photo after the meal</Text>
-        </Pressable>
-      )}
-
-      <Pressable
-        onPress={takeTrayPhoto}
-        disabled={busy}
-        style={({ pressed }) => [openTray ? styles.secondary : styles.button, (pressed || busy) && styles.dimmed]}
-      >
-        <Text style={openTray ? styles.secondaryText : styles.buttonText}>
-          {openTray ? 'New tray (before the meal)' : 'Take tray photo'}
-        </Text>
-      </Pressable>
-
-      <View style={styles.statusRow}>
-        {busy && <ActivityIndicator />}
-        {status.kind !== 'idle' && (
-          <Text style={[styles.status, status.kind === 'error' && styles.error]}>{status.message}</Text>
+        {leftovers && (
+          <LeftoversCard
+            key={leftovers.afterId + String(leftovers.result.confirmed)}
+            result={leftovers.result}
+            recipes={leftovers.recipes}
+            busy={busy}
+            onConfirm={confirm}
+          />
         )}
-      </View>
 
-      <Pressable onPress={onDone} disabled={busy} style={({ pressed }) => pressed && styles.dimmed}>
-        <Text style={styles.link}>Scan another wristband</Text>
-      </Pressable>
-    </ScrollView>
+        {openTray && !busy && (
+          <View style={styles.guide}>
+            <Image source={{ uri: photoImageUrl(openTray.beforeId) }} style={styles.guideImage} />
+            <Text style={styles.guideText}>
+              Vydáno: {MEALS[openTray.tray.tag.meal ?? ''] ?? openTray.tray.tag.meal} {openTray.tray.tag.date}.{'\n'}
+              Vyfoťte zbytky ze stejného úhlu, celý podnos shora.
+            </Text>
+          </View>
+        )}
+
+        {status.kind !== 'idle' && (
+          <View style={styles.statusRow}>
+            {busy && <ActivityIndicator color={c.primary} />}
+            <Text style={[styles.status, status.kind === 'error' && styles.error]}>{status.message}</Text>
+          </View>
+        )}
+      </ScrollView>
+
+      <View style={styles.footer}>
+        {openTray && <Btn label="Vyfotit zbytky po jídle" kind="dark" onPress={busy ? () => undefined : takeAfterPhoto} />}
+        <Btn
+          label={openTray ? 'Nový podnos (před jídlem)' : 'Vyfotit podnos před jídlem'}
+          kind={openTray ? 'secondary' : 'dark'}
+          onPress={busy ? () => undefined : takeTrayPhoto}
+        />
+      </View>
+    </View>
   );
 }
 
 function IntakeLine({ intake }: { intake: IntakeSummary }) {
   const meals = intake.recent_meals
-    .map((m) => (m.energy_percent == null ? '?' : `${Math.round(m.energy_percent)}%`))
+    .map((m) => (m.energy_percent == null ? '?' : `${Math.round(m.energy_percent)} %`))
     .join(' · ');
   return (
-    <View style={[styles.intake, intake.low_intake && styles.intakeLow]}>
-      <Text style={styles.intakeText}>Last meals (energy eaten): {meals}</Text>
-      {intake.low_intake && <Text style={styles.intakeAlert}>⚠ Low intake — notify nurse / nutrition therapist</Text>}
-    </View>
+    <Banner kind={intake.low_intake ? 'danger' : 'neutral'}>
+      {intake.low_intake && <Text style={styles.intakeAlert}>⚠ Nízký příjem · informujte sestru / nutričního terapeuta</Text>}
+      <Text style={[styles.intakeText, intake.low_intake && { color: c.dangerText }]}>Poslední jídla (snědená energie): {meals}</Text>
+    </Banner>
   );
 }
-
-const MEALS: Record<string, string> = { Sn: 'Breakfast', Ob: 'Lunch', Ve: 'Dinner' };
 
 function TrayResult({ tray }: { tray: TrayMatch }) {
   const { tag, totals } = tray;
   return (
-    <ScrollView style={styles.result} contentContainerStyle={{ gap: 4 }}>
+    <View style={styles.result}>
       <Text style={styles.resultTitle}>
-        Diet {tag.diet ?? '?'} · {MEALS[tag.meal ?? ''] ?? tag.meal ?? '?'} · {tag.date ?? '?'}
+        {MEALS[tag.meal ?? ''] ?? tag.meal ?? '?'} · dieta {tag.diet ?? '?'} · {tag.date ?? '?'}
       </Text>
       {tray.recipes.map((r) => (
         <Text key={`${r.meal}-${r.name}`} style={styles.resultLine}>
@@ -234,8 +228,8 @@ function TrayResult({ tray }: { tray: TrayMatch }) {
       ))}
       {tray.recipes.length > 0 && (
         <Text style={styles.resultTotals}>
-          {Math.round(totals.energy_kj ?? 0)} kJ · protein {totals.protein_g ?? 0} g · carbs {totals.carbs_g ?? 0} g ·
-          fat {totals.fat_g ?? 0} g
+          Podáno {Math.round(totals.energy_kj ?? 0)} kJ · bílkoviny {totals.protein_g ?? 0} g · sacharidy {totals.carbs_g ?? 0} g · tuky{' '}
+          {totals.fat_g ?? 0} g
         </Text>
       )}
       {tray.warnings.map((w) => (
@@ -243,62 +237,26 @@ function TrayResult({ tray }: { tray: TrayMatch }) {
           ⚠ {w}
         </Text>
       ))}
-    </ScrollView>
-  );
-}
-
-// Generic person placeholder: the app deliberately has no real patient photo or name.
-function Silhouette() {
-  return (
-    <View style={silhouette.frame}>
-      <View style={silhouette.head} />
-      <View style={silhouette.body} />
     </View>
   );
 }
 
-const silhouette = StyleSheet.create({
-  frame: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: '#dfe3e8',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    overflow: 'hidden',
-  },
-  head: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#9aa4b1', marginBottom: 6 },
-  body: { width: 84, height: 44, borderTopLeftRadius: 42, borderTopRightRadius: 42, backgroundColor: '#9aa4b1' },
-});
-
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#fff' },
-  container: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24, paddingTop: 56 },
-  afterButton: { backgroundColor: '#1a7f37' },
-  secondary: { paddingVertical: 10, paddingHorizontal: 24, borderRadius: 999, borderWidth: 1, borderColor: '#1f6feb' },
-  secondaryText: { color: '#1f6feb', fontSize: 15, fontWeight: '600' },
-  guide: { alignSelf: 'stretch', flexDirection: 'row', gap: 12, alignItems: 'center' },
-  guideImage: { width: 96, height: 128, borderRadius: 8, backgroundColor: '#f2f2f2' },
-  guideText: { flex: 1, color: '#444', fontSize: 14 },
-  intake: { alignSelf: 'stretch', borderRadius: 10, padding: 10, backgroundColor: '#f6f8fa' },
-  intakeLow: { backgroundColor: '#ffebe9' },
-  intakeText: { fontSize: 13, color: '#333' },
-  intakeAlert: { fontSize: 14, color: '#c62828', fontWeight: '600', marginTop: 2 },
-  profile: { alignItems: 'center', gap: 6 },
-  label: { marginTop: 8, color: '#666', fontSize: 14, textTransform: 'uppercase', letterSpacing: 1 },
-  code: { fontSize: 18, fontWeight: '600', fontVariant: ['tabular-nums'], textAlign: 'center' },
-  meta: { color: '#888', fontSize: 13 },
-  preview: { width: '100%', aspectRatio: 4 / 3, borderRadius: 12, backgroundColor: '#f2f2f2' },
-  button: { backgroundColor: '#1f6feb', paddingVertical: 14, paddingHorizontal: 32, borderRadius: 999 },
-  dimmed: { opacity: 0.6 },
-  buttonText: { color: '#fff', fontSize: 17, fontWeight: '600' },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 },
-  status: { textAlign: 'center', color: '#333' },
-  error: { color: '#c62828' },
-  link: { color: '#1f6feb', fontSize: 16 },
-  result: { alignSelf: 'stretch', maxHeight: 220, backgroundColor: '#f6f8fa', borderRadius: 12, padding: 12 },
-  resultTitle: { fontSize: 16, fontWeight: '600', marginBottom: 4 },
-  resultLine: { fontSize: 14, color: '#333' },
-  resultTotals: { fontSize: 13, color: '#555', marginTop: 6 },
-  warning: { fontSize: 13, color: '#b26a00' },
+  screen: { flex: 1, backgroundColor: c.bg },
+  container: { padding: 16, gap: 12, paddingBottom: 24 },
+  footer: { padding: 16, paddingTop: 10, gap: 10, borderTopWidth: 1, borderTopColor: c.line, backgroundColor: c.bg },
+  guide: { flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, padding: 10 },
+  guideImage: { width: 84, height: 112, borderRadius: 10, backgroundColor: c.photo },
+  guideText: { flex: 1, color: c.text, fontSize: 14 },
+  intakeText: { fontSize: 13, color: c.text2 },
+  intakeAlert: { fontSize: 14, color: c.dangerText, fontWeight: '700' },
+  preview: { width: '100%', aspectRatio: 4 / 3, borderRadius: 16, backgroundColor: c.photo },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  status: { flex: 1, color: c.text },
+  error: { color: c.dangerText, fontWeight: '600' },
+  result: { backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, padding: 12, gap: 4 },
+  resultTitle: { fontSize: 16, fontWeight: '700', marginBottom: 4, color: c.text },
+  resultLine: { fontSize: 14, color: c.text },
+  resultTotals: { fontSize: 13, color: c.text2, marginTop: 6 },
+  warning: { fontSize: 13, color: c.warnText },
 });

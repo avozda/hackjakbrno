@@ -1,0 +1,30 @@
+# Food-R1 fine-tuning + serving on a Linux GPU box (CUDA 12.x). NOT for this Windows PC and not for the API.
+# Python 3.11 (the interpreter of the Food-R1 authors' environment.yml).
+#
+#   python3.11 -m venv .venv-food-r1 && . .venv-food-r1/bin/activate
+#   pip install -r requirements-food-r1.txt          # torch wheels come from the default index (CUDA build)
+#   pip install flash-attn==2.8.3 --no-build-isolation   # optional (sdist, builds ~20+ min); else ATTN_IMPL=sdpa
+#
+# Where the pins come from:
+#   [authors]  hustvl/Food-R1 environment.yml (SFT/GRPO env of the model authors): torch 2.9.0 / torchvision 0.24.0,
+#              transformers 4.57.6, tokenizers 0.22.2, accelerate 1.12.0, peft 0.17.1, deepspeed 0.17.6,
+#              qwen-vl-utils 0.0.14, vllm 0.13.0 (vllm 0.13.0 pins exactly torch 2.9.0 / torchvision 0.24.0).
+#   [pypi]     ms-swift 4.6.1 (13. 11. 2026): requires transformers>=4.33,<5.23, peft>=0.11,<0.21,
+#              datasets>=4.0,<4.8.5 -> datasets 3.6.0 of the authors' file is NOT usable with it.
+# Resolvability of exactly this set was checked with `uv pip compile` (see docs/food-r1.md); it was never INSTALLED
+# or run on a GPU. vllm 0.34 (torch 2.14, transformers>=5.16) is a different stack from the one the authors used.
+
+torch==2.9.0
+torchvision==0.24.0
+transformers==4.57.6
+tokenizers==0.22.2
+huggingface_hub>=0.34,<1.0      # transformers 4.57.6 needs <1.0; provides the `hf` CLI
+accelerate==1.12.0
+peft==0.17.1
+deepspeed==0.17.6
+datasets>=4.0,<4.8.5
+qwen-vl-utils==0.0.14
+ms-swift==4.6.1
+vllm==0.13.0
+pillow>=10
+requests

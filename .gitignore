@@ -19,7 +19,11 @@ __pycache__/
 eval_results/
 
 # Vision: downloaded datasets, model weights, run outputs
-data/
+# (only our own subfolders of data/, so data/leftovers/ and anything new there stays visible to git)
+data/cache/
+data/flic/
+data/fnusa/
+data/food_r1/
 models/
 runs/
 

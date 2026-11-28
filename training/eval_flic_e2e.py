@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
+import os
 import time
 
 import numpy as np
@@ -39,23 +41,39 @@ def menu_names() -> dict[str, tuple[str, str]]:
     return out
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--every", type=int, default=4)
-    ap.add_argument("--limit", type=int, default=0, help="max trays (0 = all held-out)")
-    a = ap.parse_args()
+def splits(rows: list[dict[str, str]]) -> dict[str, set[str]]:
+    """test = every 4th clean day from the 2nd (final test, run only after a finished fix);
+    dev = every 4th clean day from the 4th (iterations). Both are excluded from the trained heads."""
+    clean = sorted({r["Date"] for r in rows if r["Date"] < MIXED_FROM})
+    return {"test": set(clean[1::4]), "dev": set(clean[3::4])}
 
-    rows = flic_rows()
-    clean_days = sorted({r["Date"] for r in rows if r["Date"] < MIXED_FROM})
-    held = set(clean_days[1 :: a.every])
-    print("held-out days:", sorted(held))
 
+def ensure_cv_models(excluded: set[str]) -> None:
+    """Food head + regressor without the dev and test days; refit only when the split changes."""
     head = REPO / "models" / "food_head_flic_cv.npz"
     reg = REPO / "models" / "amount_lgbm_flic_cv.txt"
-    train_food_head.fit(held, head)
-    train_amount.fit(held, reg)
+    side = REPO / "models" / "flic_cv_excluded.json"
+    want = sorted(excluded)
+    if not (head.exists() and reg.exists() and side.exists() and json.loads(side.read_text()) == want):
+        train_food_head.fit(excluded, head)
+        train_amount.fit(excluded, reg)
+        side.write_text(json.dumps(want))
     food.HEAD_PATH = head
     amount.MODEL_PATH = reg
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--split", choices=["dev", "test"], default="dev")
+    ap.add_argument("--limit", type=int, default=0, help="max trays (0 = all of the split)")
+    a = ap.parse_args()
+    os.environ.setdefault("VISION_CACHE_DIR", str(REPO / "data" / "cache" / "containers"))
+
+    rows = flic_rows()
+    sp = splits(rows)
+    held = sp[a.split]
+    print(f"{a.split} days:", sorted(held))
+    ensure_cv_models(sp["dev"] | sp["test"])
 
     names = menu_names()
     trays = [r for r in rows if r["Date"] in held]
@@ -81,11 +99,11 @@ def main() -> None:
             truth = min(1.0, float(r[f"{c.recipe}_left_grams"] or 0) / g_full)
             out_rows.append({"tray": r["Filename_full"], "course": c.recipe, "truth": truth, "pred": c.remaining,
                              "method": c.method, "err_pct": None if c.remaining is None else 100 * abs(c.remaining - truth),
-                             "warnings": " | ".join(res.warnings)})
+                             "confidence": c.confidence, "warnings": " | ".join(res.warnings)})
         if i % 10 == 0:
             print(f"  {i + 1}/{len(trays)} trays, {np.mean(times):.1f} s/pair")
 
-    out = REPO / "runs" / "flic_e2e.csv"
+    out = REPO / "runs" / f"flic_e2e_{a.split}.csv"
     out.parent.mkdir(exist_ok=True)
     with out.open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(out_rows[0]))
@@ -125,6 +143,25 @@ def summarize(path) -> None:  # type: ignore[no-untyped-def]
     print(f"  'all eaten' constant: sensitivity 0/{len(pos)} = 0 %, false alarms 0 %")
     print(f"  positives among NOT FOUND components (returned as unknown, nurse decides): {nf_pos}")
     print(f"trays with a warning: {len({x['tray'] for x in rows if x['warnings']})} of {len({x['tray'] for x in rows})}")
+    if "confidence" in rows[0]:
+        print("by confidence (MAE pipeline vs 'all eaten' on the same components; alert sensitivity / false alarms):")
+        for lab in ["ok", "nizka", "neurceno"]:
+            sel = [x for x in rows if x["confidence"] == lab]
+            okk = [x for x in sel if x["pred"] is not None]
+            if not okk:
+                print(f"  {lab:9s} n={len(sel):3d}")
+                continue
+            e = np.mean([100 * abs(x["pred"] - x["truth"]) for x in okk])
+            c0 = np.mean([100 * x["truth"] for x in okk])
+            p = [x for x in okk if x["truth"] >= 0.5]
+            ng = [x for x in okk if x["truth"] < 0.5]
+            tp, fp = sum(x["pred"] >= 0.5 for x in p), sum(x["pred"] >= 0.5 for x in ng)
+            print(f"  {lab:9s} n={len(sel):3d} MAE {e:5.1f}% vs {c0:5.1f}%  alert {tp}/{len(p)}, false {fp}/{len(ng)}")
+    gross = [x for x in ok if abs(x["pred"] - x["truth"]) >= 0.8]
+    by = {}
+    for x in gross:
+        by[x.get("confidence", "?")] = by.get(x.get("confidence", "?"), 0) + 1
+    print(f"gross swaps (|pred - truth| >= 80 %): {len(gross)} {by}")
 
 
 if __name__ == "__main__":

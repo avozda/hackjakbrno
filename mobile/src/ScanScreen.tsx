@@ -4,9 +4,9 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { isWristbandCode, resolvePatient, type Patient } from './api';
 
-type Props = { onPatient: (patient: Patient) => void };
+type Props = { onPatient: (patient: Patient) => void; onCancel?: () => void };
 
-export function ScanScreen({ onPatient }: Props) {
+export function ScanScreen({ onPatient, onCancel }: Props) {
   const [permission, requestPermission] = useCameraPermissions();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -17,7 +17,7 @@ export function ScanScreen({ onPatient }: Props) {
     if (handling.current) return;
     const code = data.trim();
     if (!isWristbandCode(code)) {
-      setError('That QR code is not a patient wristband');
+      setError('Tento QR kód není náramek pacienta. Nic se neuložilo, naskenujte náramek znovu.');
       return;
     }
     handling.current = true;
@@ -37,15 +37,22 @@ export function ScanScreen({ onPatient }: Props) {
     }
   }
 
+  const cancel = onCancel && (
+    <Pressable accessibilityRole="button" onPress={onCancel} style={styles.cancel}>
+      <Text style={styles.cancelText}>‹ Zpět</Text>
+    </Pressable>
+  );
+
   if (!permission) return <View style={styles.center} />;
 
   if (!permission.granted) {
     return (
       <View style={styles.center}>
-        <Text style={styles.text}>The camera is needed to scan the patient's wristband.</Text>
+        <Text style={styles.text}>Ke skenování náramku pacienta je potřeba fotoaparát.</Text>
         <Pressable style={styles.button} onPress={requestPermission}>
-          <Text style={styles.buttonText}>Allow camera</Text>
+          <Text style={styles.buttonText}>Povolit fotoaparát</Text>
         </Pressable>
+        {cancel}
       </View>
     );
   }
@@ -59,9 +66,10 @@ export function ScanScreen({ onPatient }: Props) {
         onBarcodeScanned={busy ? undefined : onScanned}
       />
       <View style={styles.overlay}>
-        <Text style={styles.hint}>Scan the patient's wristband</Text>
+        <Text style={styles.hint}>Naskenujte náramek pacienta</Text>
         {busy && <ActivityIndicator color="#fff" />}
         {error && <Text style={styles.error}>{error}</Text>}
+        {cancel}
       </View>
     </View>
   );
@@ -86,4 +94,6 @@ const styles = StyleSheet.create({
   error: { color: '#ff8a80', textAlign: 'center' },
   button: { backgroundColor: '#1f6feb', paddingVertical: 14, paddingHorizontal: 32, borderRadius: 999 },
   buttonText: { color: '#fff', fontSize: 17, fontWeight: '600' },
+  cancel: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 },
+  cancelText: { color: '#83D8B6', fontSize: 16, fontWeight: '700' },
 });

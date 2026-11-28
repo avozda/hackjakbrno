@@ -1,0 +1,174 @@
+tray,course,truth,pred,method,err_pct,confidence,warnings
+2024-07-02_1201_pre.png,First,0.08441558441558442,0.0,empty,8.441558441558442,ok,Nádobu (free) se nepodařilo najít na fotce po jídle.
+2024-07-02_1201_pre.png,Second,0.30303030303030304,0.3169339794498734,lgbm,1.3903676419570354,nizka,Nádobu (free) se nepodařilo najít na fotce po jídle.
+2024-07-02_1201_pre.png,Side,0.7851239669421488,0.0,empty,78.51239669421489,nizka,Nádobu (free) se nepodařilo najít na fotce po jídle.
+2024-07-02_1202_pre.png,First,0.018867924528301886,0.05088732096630896,lgbm,3.201939643800708,nizka,"Fotka před je rozmazaná. | Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle."
+2024-07-02_1202_pre.png,Second,0.8522727272727273,0.02115229071879231,lgbm,83.11204365539349,nizka,"Fotka před je rozmazaná. | Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle."
+2024-07-02_1202_pre.png,Side,0.0,0.3838047522509601,lgbm,38.38047522509601,nizka,"Fotka před je rozmazaná. | Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle."
+2024-07-02_1203_pre.png,First,0.02054794520547945,0.033296689401486536,lgbm,1.2748744196007085,ok,
+2024-07-02_1203_pre.png,Second,0.025,0.40309190812493406,lgbm,37.809190812493405,ok,
+2024-07-02_1203_pre.png,Side,0.8317757009345794,0.8102179039214712,lgbm,2.1557797013108226,nizka,
+2024-07-02_1204_pre.png,First,0.02112676056338028,0.04902499844927464,lgbm,2.7898237885894357,nizka,
+2024-07-02_1204_pre.png,Second,0.012195121951219513,0.08152222813016975,lgbm,6.932710617895024,nizka,
+2024-07-02_1204_pre.png,Side,0.0,0.060219495453670155,lgbm,6.021949545367016,nizka,
+2024-07-02_1205_pre.png,First,0.35135135135135137,,container_missing,,neurceno,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle. | Nádobu (plate) se nepodařilo najít na fotce po jídle."
+2024-07-02_1205_pre.png,Side,0.0,0.4535564857777308,lgbm,45.35564857777308,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle. | Nádobu (plate) se nepodařilo najít na fotce po jídle."
+2024-07-02_1206_pre.png,First,0.11594202898550725,,container_missing,,neurceno,Nádobu (plate) se nepodařilo najít na fotce po jídle.
+2024-07-02_1206_pre.png,Second,0.8854166666666666,0.9872269637296369,lgbm,10.181029706297029,nizka,Nádobu (plate) se nepodařilo najít na fotce po jídle.
+2024-07-02_1206_pre.png,Side,0.9814814814814815,,container_missing,,neurceno,Nádobu (plate) se nepodařilo najít na fotce po jídle.
+2024-07-02_1207_pre.png,First,0.08783783783783784,0.05993647542939296,lgbm,2.7901362408444883,nizka,Složka „Bread“ nebyla na fotce nalezena.
+2024-07-02_1207_pre.png,Second,0.9852941176470589,0.958008520923533,lgbm,2.728559672352593,ok,Složka „Bread“ nebyla na fotce nalezena.
+2024-07-02_1207_pre.png,Side,0.9797979797979798,0.9341322682793567,lgbm,4.566571151862309,ok,Složka „Bread“ nebyla na fotce nalezena.
+2024-07-02_1208_pre.png,First,0.19047619047619047,0.12415931673448519,lgbm,6.631687374170528,nizka,
+2024-07-02_1208_pre.png,Second,0.9736842105263158,0.95604098016757,lgbm,1.764323035874582,nizka,
+2024-07-02_1208_pre.png,Side,0.9518072289156626,0.41680977411148756,lgbm,53.4997454804175,nizka,
+2024-07-02_1209_pre.png,Second,0.0,0.0,empty,0.0,ok,
+2024-07-02_1209_pre.png,Side,0.0,0.0,empty,0.0,ok,
+2024-07-02_1210_pre.png,First,0.33121019108280253,0.8949342953170131,lgbm,56.37241042342105,nizka,
+2024-07-02_1210_pre.png,Second,0.5217391304347826,0.480009937716994,lgbm,4.1729192717788575,nizka,
+2024-07-02_1210_pre.png,Side,0.5054945054945055,0.414688657872235,lgbm,9.080584762227046,nizka,
+2024-07-02_1211_pre.png,First,0.13194444444444445,0.24399521038208458,lgbm,11.205076593764012,nizka,
+2024-07-02_1211_pre.png,Second,0.07142857142857142,0.1779183634936436,lgbm,10.648979206507217,nizka,
+2024-07-02_1211_pre.png,Side,0.98989898989899,0.9539307246256767,lgbm,3.5968265273313205,nizka,
+2024-07-02_1212_pre.png,First,0.024844720496894408,0.000771098315341177,lgbm,2.407362218155323,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Složka „Bread“ nebyla na fotce nalezena."
+2024-07-02_1212_pre.png,Second,0.0,0.018841710576824548,lgbm,1.8841710576824549,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Složka „Bread“ nebyla na fotce nalezena."
+2024-07-02_1212_pre.png,Side,0.08421052631578947,0.0427400179656582,lgbm,4.147050835013127,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Složka „Bread“ nebyla na fotce nalezena."
+2024-07-02_1213_pre.png,First,0.01910828025477707,0.18055039030475287,lgbm,16.14421100499758,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné)."
+2024-07-02_1213_pre.png,Second,0.6435643564356436,0.16052089083145438,lgbm,48.30434656041892,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné)."
+2024-07-02_1214_pre.png,First,0.1597222222222222,0.0,empty,15.972222222222221,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (box) se nepodařilo najít na fotce po jídle."
+2024-07-02_1214_pre.png,Second,0.0,0.46525066173274726,lgbm,46.52506617327472,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (box) se nepodařilo najít na fotce po jídle."
+2024-07-02_1214_pre.png,Side,0.5106382978723404,0.27354772871636635,lgbm,23.709056915597404,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (box) se nepodařilo najít na fotce po jídle."
+2024-07-02_1215_pre.png,First,0.04225352112676056,,container_missing,,neurceno,Nádobu (plate) se nepodařilo najít na fotce po jídle. | Nádobu (bowl) se nepodařilo najít na fotce po jídle.
+2024-07-02_1215_pre.png,Second,0.5394736842105263,,container_missing,,neurceno,Nádobu (plate) se nepodařilo najít na fotce po jídle. | Nádobu (bowl) se nepodařilo najít na fotce po jídle.
+2024-07-02_1215_pre.png,Side,0.07777777777777778,,container_missing,,neurceno,Nádobu (plate) se nepodařilo najít na fotce po jídle. | Nádobu (bowl) se nepodařilo najít na fotce po jídle.
+2024-07-02_1216_pre.png,First,0.02027027027027027,0.0,empty,2.027027027027027,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (cup) se nepodařilo najít na fotce po jídle."
+2024-07-02_1216_pre.png,Second,0.0,0.061155624685842284,lgbm,6.115562468584228,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (cup) se nepodařilo najít na fotce po jídle."
+2024-07-02_1216_pre.png,Side,0.0,0.0,empty,0.0,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (cup) se nepodařilo najít na fotce po jídle."
+2024-07-08_1201_pre.png,First,0.012987012987012988,0.0,empty,1.2987012987012987,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle. | Nádobu (plate) se nepodařilo najít na fotce po jídle."
+2024-07-08_1201_pre.png,Second,0.168141592920354,,container_missing,,neurceno,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle. | Nádobu (plate) se nepodařilo najít na fotce po jídle."
+2024-07-08_1201_pre.png,Side,0.0,0.09898172893302828,lgbm,9.898172893302828,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle. | Nádobu (plate) se nepodařilo najít na fotce po jídle."
+2024-07-08_1202_pre.png,First,0.013333333333333334,0.0,empty,1.3333333333333335,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle."
+2024-07-08_1202_pre.png,Second,0.23893805309734514,0.12522120440351814,lgbm,11.371684869382701,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle."
+2024-07-08_1202_pre.png,Side,0.0,0.0,empty,0.0,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle."
+2024-07-08_1203_pre.png,First,0.01098901098901099,0.028091449499114105,lgbm,1.7102438510103117,nizka,
+2024-07-08_1203_pre.png,Second,0.2112676056338028,0.37470602177815454,lgbm,16.343841614435174,nizka,
+2024-07-08_1204_pre.png,First,0.011695906432748537,0.0,empty,1.1695906432748537,nizka,
+2024-07-08_1204_pre.png,Second,0.007407407407407408,0.03132043295780999,lgbm,2.3913025550402587,nizka,
+2024-07-08_1204_pre.png,Side,0.48717948717948717,0.8463122159143945,lgbm,35.91327287349074,nizka,
+2024-07-08_1205_pre.png,First,0.07878787878787878,0.2958038519124283,lgbm,21.70159731245495,nizka,
+2024-07-08_1205_pre.png,Second,0.49074074074074076,0.06410016723541695,lgbm,42.66405735053238,nizka,
+2024-07-08_1205_pre.png,Side,0.0,0.12064684592002889,lgbm,12.06468459200289,nizka,
+2024-07-08_1206_pre.png,First,0.2023121387283237,0.05153383334376188,lgbm,15.077830538456183,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Složka „Bread“ nebyla na fotce nalezena."
+2024-07-08_1206_pre.png,Second,0.868421052631579,0.9954291912537531,lgbm,12.700813862217409,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Složka „Bread“ nebyla na fotce nalezena."
+2024-07-08_1206_pre.png,Side,0.06666666666666667,0.062327405266195395,lgbm,0.43392614004712715,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Složka „Bread“ nebyla na fotce nalezena."
+2024-07-08_1207_pre.png,First,0.014285714285714285,0.6261672983370181,lgbm,61.18815840513039,nizka,
+2024-07-08_1207_pre.png,Second,0.21739130434782608,0.08228156028327359,lgbm,13.51097440645525,nizka,
+2024-07-08_1207_pre.png,Side,1.0,0.9415163189637465,lgbm,5.848368103625345,ok,
+2024-07-08_1208_pre.png,First,0.6,0.0,empty,60.0,nizka,
+2024-07-08_1208_pre.png,Second,0.4,0.3820297898242836,lgbm,1.7970210175716428,nizka,
+2024-07-08_1208_pre.png,Side,0.9206349206349206,0.9117519504197147,lgbm,0.8882970215205899,nizka,
+2024-07-08_1209_pre.png,First,0.008403361344537815,0.0,empty,0.8403361344537815,ok,
+2024-07-08_1209_pre.png,Second,0.33962264150943394,0.06428257719096964,lgbm,27.534006431846432,ok,
+2024-07-08_1209_pre.png,Side,0.0,0.0,empty,0.0,nizka,
+2024-07-08_1210_pre.png,First,0.010471204188481676,0.0,empty,1.0471204188481675,ok,
+2024-07-08_1210_pre.png,Second,0.0546875,0.0358978292709183,lgbm,1.87896707290817,ok,
+2024-07-08_1210_pre.png,Side,0.8536585365853658,0.8343004779017745,lgbm,1.9358058683591306,nizka,
+2024-07-08_1211_pre.png,First,0.009900990099009901,0.0,empty,0.9900990099009901,ok,
+2024-07-08_1211_pre.png,Second,0.0,0.0,empty,0.0,ok,
+2024-07-08_1211_pre.png,Side,0.0,0.0,empty,0.0,nizka,
+2024-07-08_1212_pre.png,First,0.06857142857142857,0.03575547818721356,lgbm,3.281595038421502,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle. | Nádobu (bowl) se nepodařilo najít na fotce po jídle."
+2024-07-08_1212_pre.png,Second,0.048,,container_missing,,neurceno,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle. | Nádobu (bowl) se nepodařilo najít na fotce po jídle."
+2024-07-08_1212_pre.png,Side,0.0625,0.094693274657586,lgbm,3.2193274657585995,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle. | Nádobu (bowl) se nepodařilo najít na fotce po jídle."
+2024-07-12_1201_pre.png,First,0.057291666666666664,0.060505779586320765,lgbm,0.3214112919654101,nizka,
+2024-07-12_1201_pre.png,Second,0.03125,0.030566617670910314,lgbm,0.06833823290896858,nizka,
+2024-07-12_1201_pre.png,Side,0.12,0.26163218276173317,lgbm,14.163218276173318,nizka,
+2024-07-12_1202_pre.png,First,0.01694915254237288,0.12033084993937483,lgbm,10.338169739700195,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle. | Nádobu (plate) se nepodařilo najít na fotce po jídle."
+2024-07-12_1202_pre.png,Second,0.02666666666666667,0.0,empty,2.666666666666667,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle. | Nádobu (plate) se nepodařilo najít na fotce po jídle."
+2024-07-12_1202_pre.png,Side,0.05405405405405406,,container_missing,,neurceno,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle. | Nádobu (plate) se nepodařilo najít na fotce po jídle."
+2024-07-12_1203_pre.png,First,0.011627906976744186,,container_missing,,neurceno,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (box) se nepodařilo najít na fotce po jídle. | Nádobu (bowl) se nepodařilo najít na fotce po jídle."
+2024-07-12_1203_pre.png,Second,0.03260869565217391,0.0,empty,3.260869565217391,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (box) se nepodařilo najít na fotce po jídle. | Nádobu (bowl) se nepodařilo najít na fotce po jídle."
+2024-07-12_1203_pre.png,Side,0.4084507042253521,0.7454312145716228,lgbm,33.69805103462706,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (box) se nepodařilo najít na fotce po jídle. | Nádobu (bowl) se nepodařilo najít na fotce po jídle."
+2024-07-12_1204_pre.png,First,0.08333333333333333,0.0725814741515324,lgbm,1.0751859181800925,ok,
+2024-07-12_1204_pre.png,Second,0.46153846153846156,0.6954784215796229,lgbm,23.393996004116136,nizka,
+2024-07-12_1204_pre.png,Side,1.0,0.9345871839325092,lgbm,6.541281606749083,nizka,
+2024-07-12_1205_pre.png,First,0.028735632183908046,0.027764123356601,lgbm,0.09715088273070452,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle. | Nádobu (plate) se nepodařilo najít na fotce po jídle."
+2024-07-12_1205_pre.png,Second,0.06818181818181818,,container_missing,,neurceno,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle. | Nádobu (plate) se nepodařilo najít na fotce po jídle."
+2024-07-12_1205_pre.png,Side,0.0,0.11905697091002718,lgbm,11.905697091002718,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle. | Nádobu (plate) se nepodařilo najít na fotce po jídle."
+2024-07-12_1206_pre.png,First,0.016216216216216217,0.0,empty,1.6216216216216217,nizka,
+2024-07-12_1206_pre.png,Second,0.028169014084507043,0.07938457483464094,lgbm,5.121556075013389,nizka,
+2024-07-12_1206_pre.png,Side,0.02702702702702703,0.0,empty,2.7027027027027026,nizka,
+2024-07-12_1207_pre.png,First,0.021505376344086023,0.10734905567226712,lgbm,8.58436793281811,ok,
+2024-07-12_1207_pre.png,Second,0.6292134831460674,0.06563702204591225,lgbm,56.357646110015516,nizka,
+2024-07-12_1207_pre.png,Side,0.021505376344086023,0.2623118277589031,lgbm,24.080645141481707,nizka,
+2024-07-12_1208_pre.png,First,0.05913978494623656,0.18970954613881655,lgbm,13.056976119257998,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné)."
+2024-07-12_1208_pre.png,Second,0.09278350515463918,0.0,empty,9.278350515463918,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné)."
+2024-07-12_1209_pre.png,First,0.047619047619047616,0.10951497296978803,lgbm,6.189592535074041,ok,
+2024-07-12_1209_pre.png,Second,0.29411764705882354,0.5230136460374794,lgbm,22.88959989786558,ok,
+2024-07-12_1210_pre.png,First,0.013761467889908258,,container_missing,,neurceno,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (plate) se nepodařilo najít na fotce po jídle."
+2024-07-12_1210_pre.png,Second,0.0,0.0,empty,0.0,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (plate) se nepodařilo najít na fotce po jídle."
+2024-07-12_1211_pre.png,First,0.010638297872340425,0.018674887326497976,lgbm,0.803658945415755,nizka,
+2024-07-12_1211_pre.png,Second,0.041666666666666664,0.0,empty,4.166666666666666,nizka,
+2024-07-12_1211_pre.png,Side,0.021052631578947368,0.04927195565887401,lgbm,2.8219324079926644,nizka,
+2024-07-18_1201_pre.png,First,0.02112676056338028,0.07712881124346678,lgbm,5.60020506800865,nizka,Nádobu (free) se nepodařilo najít na fotce po jídle.
+2024-07-18_1201_pre.png,Second,0.49473684210526314,0.5451425747195706,lgbm,5.0405732614307475,nizka,Nádobu (free) se nepodařilo najít na fotce po jídle.
+2024-07-18_1201_pre.png,Side,0.8333333333333334,0.0,empty,83.33333333333334,ok,Nádobu (free) se nepodařilo najít na fotce po jídle.
+2024-07-18_1202_pre.png,First,0.21348314606741572,0.37979795249639003,lgbm,16.63148064289743,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (cup) se nepodařilo najít na fotce po jídle."
+2024-07-18_1202_pre.png,Second,0.029411764705882353,0.0,empty,2.941176470588235,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (cup) se nepodařilo najít na fotce po jídle."
+2024-07-18_1203_pre.png,First,0.06140350877192982,0.06336408379327522,lgbm,0.19605750213454037,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (cup) se nepodařilo najít na fotce po jídle."
+2024-07-18_1203_pre.png,Second,0.024390243902439025,0.02773394720044489,lgbm,0.3343703298005867,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (cup) se nepodařilo najít na fotce po jídle."
+2024-07-18_1203_pre.png,Side,1.0,0.8895064015494858,lgbm,11.04935984505142,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (cup) se nepodařilo najít na fotce po jídle."
+2024-07-18_1204_pre.png,First,0.14814814814814814,0.4236529731883443,lgbm,27.550482504019612,nizka,
+2024-07-18_1204_pre.png,Second,0.06818181818181818,0.18613163747437583,lgbm,11.794981929255766,ok,
+2024-07-18_1205_pre.png,First,0.07664233576642336,0.36056489646093687,lgbm,28.39225606945135,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (cup) se nepodařilo najít na fotce po jídle. | Nádobu (plate) se nepodařilo najít na fotce po jídle."
+2024-07-18_1205_pre.png,Second,0.9637681159420289,,container_missing,,neurceno,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (cup) se nepodařilo najít na fotce po jídle. | Nádobu (plate) se nepodařilo najít na fotce po jídle."
+2024-07-18_1206_pre.png,First,0.0299625468164794,0.03335067798618186,lgbm,0.33881311697024596,nizka,
+2024-07-18_1206_pre.png,Second,0.09375,0.05058193250990306,lgbm,4.316806749009694,nizka,
+2024-07-18_1206_pre.png,Side,0.021052631578947368,0.015808351897242726,lgbm,0.5244279681704642,nizka,
+2024-07-18_1207_pre.png,First,0.09166666666666666,0.0,lgbm,9.166666666666666,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle."
+2024-07-18_1207_pre.png,Second,0.0,0.06568807137485719,lgbm,6.568807137485718,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle."
+2024-07-18_1207_pre.png,Side,0.0,0.0,empty,0.0,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle."
+2024-07-18_1208_pre.png,First,0.014184397163120567,0.0,empty,1.4184397163120568,ok,
+2024-07-18_1208_pre.png,Second,0.32857142857142857,0.32883939461006284,lgbm,0.026796603863427082,nizka,
+2024-07-18_1208_pre.png,Side,0.98989898989899,0.9369067198531144,lgbm,5.299227004587559,ok,
+2024-07-18_1209_pre.png,First,0.012987012987012988,0.0,empty,1.2987012987012987,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (cup) se nepodařilo najít na fotce po jídle."
+2024-07-18_1209_pre.png,Second,0.006578947368421052,0.0,empty,0.6578947368421052,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (cup) se nepodařilo najít na fotce po jídle."
+2024-07-18_1210_pre.png,First,0.006535947712418301,0.0,empty,0.6535947712418301,nizka,
+2024-07-18_1210_pre.png,Second,0.09243697478991597,0.22643205580441464,lgbm,13.399508101449866,nizka,
+2024-07-18_1210_pre.png,Side,0.9801980198019802,0.9605355292347896,lgbm,1.9662490567190605,nizka,
+2024-07-18_1211_pre.png,First,0.04152249134948097,0.0,lgbm,4.1522491349480966,nizka,
+2024-07-18_1211_pre.png,Second,0.014492753623188406,0.05149872920089543,lgbm,3.7005975577707027,ok,
+2024-07-18_1211_pre.png,Side,0.01652892561983471,0.04515410704943032,lgbm,2.8625181429595608,nizka,
+2024-07-18_1212_pre.png,First,0.019083969465648856,0.0629552744018931,lgbm,4.387130493624423,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné)."
+2024-07-18_1212_pre.png,Second,0.9495798319327731,0.9141517424683232,lgbm,3.5428089464449863,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné)."
+2024-07-18_1212_pre.png,Side,0.9504132231404959,0.8990241413250193,lgbm,5.138908181547663,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné)."
+2024-07-18_1213_pre.png,First,0.0,,container_missing,,neurceno,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle. | Nádobu (bowl) se nepodařilo najít na fotce po jídle."
+2024-07-18_1213_pre.png,Second,0.02702702702702703,0.06051890113094477,lgbm,3.349187410391774,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle. | Nádobu (bowl) se nepodařilo najít na fotce po jídle."
+2024-07-18_1213_pre.png,Side,0.9912280701754386,0.0,empty,99.12280701754386,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle. | Nádobu (bowl) se nepodařilo najít na fotce po jídle."
+2024-07-18_1214_pre.png,First,0.0,,container_missing,,neurceno,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (bowl) se nepodařilo najít na fotce po jídle."
+2024-07-18_1214_pre.png,Second,0.05042016806722689,0.0,empty,5.042016806722689,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (bowl) se nepodařilo najít na fotce po jídle."
+2024-07-18_1214_pre.png,Side,0.2033898305084746,0.03860663818017856,lgbm,16.4783192328296,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (bowl) se nepodařilo najít na fotce po jídle."
+2024-07-18_1215_pre.png,First,0.015625,0.0,empty,1.5625,ok,
+2024-07-18_1215_pre.png,Second,0.9363636363636364,0.787895315361863,lgbm,14.846832100177343,nizka,
+2024-07-18_1215_pre.png,Side,0.9736842105263158,0.92122736246846,lgbm,5.245684805785578,nizka,
+2024-07-18_1216_pre.png,First,0.02247191011235955,0.11428324089995573,lgbm,9.181133078759618,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (cup) se nepodařilo najít na fotce po jídle. | Nádobu (plate) se nepodařilo najít na fotce po jídle."
+2024-07-18_1216_pre.png,Second,0.014814814814814815,,container_missing,,neurceno,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (cup) se nepodařilo najít na fotce po jídle. | Nádobu (plate) se nepodařilo najít na fotce po jídle."
+2024-07-18_1216_pre.png,Side,0.013888888888888888,0.07392189917873405,lgbm,6.003301028984517,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (cup) se nepodařilo najít na fotce po jídle. | Nádobu (plate) se nepodařilo najít na fotce po jídle."
+2024-07-18_1217_pre.png,First,0.023809523809523808,,container_missing,,neurceno,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (bowl) se nepodařilo najít na fotce po jídle."
+2024-07-18_1217_pre.png,Second,0.6880733944954128,0.6480345915656296,lgbm,4.003880292978323,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (bowl) se nepodařilo najít na fotce po jídle."
+2024-07-18_1218_pre.png,First,0.015810276679841896,0.0,lgbm,1.5810276679841897,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (cup) se nepodařilo najít na fotce po jídle."
+2024-07-18_1218_pre.png,Second,0.018018018018018018,0.0,empty,1.8018018018018018,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (cup) se nepodařilo najít na fotce po jídle."
+2024-07-18_1218_pre.png,Side,0.014285714285714285,0.0,empty,1.4285714285714286,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (cup) se nepodařilo najít na fotce po jídle."
+2024-07-18_1219_pre.png,First,0.05818181818181818,0.22841996807207307,lgbm,17.02381498902549,nizka,
+2024-07-18_1219_pre.png,Second,0.0,0.0,empty,0.0,nizka,
+2024-07-18_1219_pre.png,Side,0.2868217054263566,0.09676265051694913,lgbm,19.005905490940748,nizka,
+2024-07-18_1220_pre.png,First,0.11363636363636363,0.0,lgbm,11.363636363636363,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné)."
+2024-07-18_1220_pre.png,Second,0.0,0.2895035676442237,lgbm,28.95035676442237,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné)."
+2024-07-18_1220_pre.png,Side,0.21893491124260356,0.3077539592711295,lgbm,8.881904802852592,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné)."
+2024-07-18_1221_pre.png,First,0.0,,container_missing,,neurceno,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle. | Nádobu (plate) se nepodařilo najít na fotce po jídle. | Nádobu (bowl) se nepodařilo najít na fotce po jídle."
+2024-07-18_1221_pre.png,Second,0.0,,container_missing,,neurceno,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle. | Nádobu (plate) se nepodařilo najít na fotce po jídle. | Nádobu (bowl) se nepodařilo najít na fotce po jídle."
+2024-07-18_1221_pre.png,Side,0.36627906976744184,0.2576903693663636,lgbm,10.858870040107826,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (free) se nepodařilo najít na fotce po jídle. | Nádobu (plate) se nepodařilo najít na fotce po jídle. | Nádobu (bowl) se nepodařilo najít na fotce po jídle."
+2024-07-18_1222_pre.png,First,0.022935779816513763,0.07754098206543224,lgbm,5.460520224891847,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (bowl) se nepodařilo najít na fotce po jídle."
+2024-07-18_1222_pre.png,Side,0.29454545454545455,0.32088746924572065,lgbm,2.634201470026609,nizka,"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné). | Nádobu (bowl) se nepodařilo najít na fotce po jídle."
+2024-07-18_1223_pre.png,First,0.03137254901960784,0.0,empty,3.1372549019607843,ok,
+2024-07-18_1223_pre.png,Second,0.0,0.519069638512897,lgbm,51.9069638512897,ok,
+2024-07-18_1223_pre.png,Side,0.27007299270072993,0.29319818656896307,lgbm,2.312519386823314,nizka,

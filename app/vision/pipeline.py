@@ -127,7 +127,17 @@ def _pixel_labels(grid_lab: NDArray[np.int32], pix: NDArray[np.bool_]) -> NDArra
     return np.where(pix, lab, -1)
 
 
+def _item_prompts(comps: list[Component]) -> list[str] | None:
+    """Menu items that are objects of their own (fruit, butter, yogurt...) are added to the
+    detector prompt. Switch: VISION_ITEM_PROMPTS=1 (A/B on the dev split before it becomes default)."""
+    if os.environ.get("VISION_ITEM_PROMPTS", "0") != "1":
+        return None
+    return [c.prompt for c in comps if not (c.container == "plate" and c.form != "celek") and c.form != "tekute"]
+
+
 KIND_PENALTY = 3.0  # in SigLIP logit units; the detector's label is a hint, not a rule
+EMPTY_PENALTY = 10.0  # SigLIP logits of one item over the containers of a FNUSA tray span ~10
+RESERVED_PENALTY = 1000.0  # effectively forbidden: chosen only when nothing else is left (then dropped below)
 
 
 def _assign_to_containers(
@@ -152,9 +162,24 @@ def _assign_to_containers(
         for j, comp in enumerate(comps):
             if c.kind not in KIND_OK.get(comp.container, {c.kind}):
                 cost[i, j] += KIND_PENALTY
+            if not has_food[i]:
+                # this runs on the BEFORE photo: a served item shows food, an empty tray compartment
+                # (detected as "cup"/"box") does not. A penalty, not a ban: the food head may miss
+                # a closed package, and then the empty-looking container is still the best guess.
+                cost[i, j] += EMPTY_PENALTY
     out: dict[int, list[int]] = {}
     shared = [j for j, c in enumerate(comps) if c.container == "plate" and c.form != "celek"]
     single = [j for j in range(len(comps)) if j not in shared]
+    if shared:
+        # A plate holding food is kept for the plate components. It is taken out of the items'
+        # assignment up front: SigLIP scores the big plate crop high for any prompt, so an item
+        # (butter) used to win the plate, got dropped below and stayed "not found" while its own
+        # blob was free.
+        for i, c in enumerate(cs):
+            if c.kind == "plate" and has_food[i]:
+                for j in single:
+                    if "plate" not in KIND_OK.get(comps[j].container, set()):
+                        cost[i, j] += RESERVED_PENALTY
     # 1) items with a container of their own (soup, fruit, yogurt, butter...): one-to-one
     if single:
         rows, cols = linear_sum_assignment(cost[:, single])
@@ -182,6 +207,98 @@ def _assign_to_containers(
 
 
 ESTIMATOR = os.environ.get("VISION_ESTIMATOR", "pipeline")  # pipeline | food_r1
+# How containers are paired across the two photos: "content" (what they hold, position only as a
+# hint) or "position" (tray homography / relative position, the earlier method)
+PAIRING = os.environ.get("VISION_PAIRING", "content")
+MIN_FOOD_PATCHES = 3  # fewer food patches in a crop = the container counts as empty for pairing
+
+_Grid = tuple[_Crop, tuple[NDArray[np.float32], NDArray[np.bool_], NDArray[np.bool_]]]
+
+
+def _grid(img: Img, c: containers.Container, key: tuple[str, int], cache: dict[tuple[str, int], _Grid]) -> _Grid:
+    if key not in cache:
+        cr = _crop(img, c)
+        cache[key] = (cr, _food_grid(cr))
+    return cache[key]
+
+
+def _look(g: _Grid) -> NDArray[np.float32] | None:
+    feats, grid, _ = g[1]
+    return feats[grid].mean(0) if int(grid.sum()) >= MIN_FOOD_PATCHES else None
+
+
+def _pair_by_content(
+    before: Img, after: Img, cb: list[containers.Container], det: list[containers.Container],
+    reg: align.Registration, grids: dict[tuple[str, int], _Grid],
+) -> tuple[list[containers.Container], dict[int, int], set[int], align.Registration]:
+    """Pair before containers with after containers by the food they hold (see
+    containers.match_by_content). The tray homography, when plausible, is only a tie-breaker, the
+    position prior for the split, and the place where a loose item (fruit, bread) is looked for
+    once it is gone."""
+    diag = float(np.hypot(*after.shape[:2]))
+    if reg.ok:
+        pred = {i: containers.carry_over(c, reg.H, after.shape[:2]) for i, c in enumerate(cb)}
+        if not containers.homography_agrees(cb, pred, det):
+            # SIFT can lock onto a repeated pattern and return a confident but wrong homography
+            reg = align.Registration(reg.H, reg.inliers, False)
+    ca = det + containers.free_food(after, det)
+    lb = [_look(_grid(before, c, ("b", i), grids)) for i, c in enumerate(cb)]
+    la = [_look(_grid(after, c, ("a", j), grids)) for j, c in enumerate(ca)]
+    H = reg.H if reg.ok else None
+    pairs = containers.match_by_content(cb, lb, ca, la, diag, H)
+    if reg.ok:
+        # a loose item that is gone left nothing to pair with: measure where it lay (0 if eaten)
+        for i, c in enumerate(cb):
+            if c.kind == "free" and i not in pairs:
+                p = containers.carry_over(c, reg.H, after.shape[:2])
+                if p is not None:
+                    pairs[i] = len(ca)
+                    ca.append(p)
+    shifted: set[int] = set()
+    for i, j in pairs.items():
+        if H is None:
+            shifted.add(i)
+            continue
+        q = H @ np.array([*cb[i].center, 1.0])
+        if np.hypot(*(q[:2] / q[2] - np.asarray(ca[j].center))) > 0.03 * diag:
+            shifted.add(i)
+    return ca, pairs, shifted, reg
+
+
+def _pair_by_position(
+    before: Img, after: Img, cb: list[containers.Container], det: list[containers.Container], reg: align.Registration,
+) -> tuple[list[containers.Container], dict[int, int], set[int], align.Registration]:
+    """Earlier method: tray homography predicts where each container went, detections in the after
+    photo are matched to the predictions; without a homography, relative position only."""
+    pairs: dict[int, int] = {}
+    shifted: set[int] = set()  # before containers that moved on the tray (no position prior)
+    pred: dict[int, containers.Container | None] = {}
+    if reg.ok:
+        pred = {i: containers.carry_over(c, reg.H, after.shape[:2]) for i, c in enumerate(cb)}
+        if not containers.homography_agrees(cb, pred, det):
+            # SIFT can lock onto a repeated pattern and return a confident but wrong homography
+            # (seen on FLIC: 200+ inliers, 160 px shift, plates pushed out of the frame)
+            reg = align.Registration(reg.H, reg.inliers, False)
+    if reg.ok:
+        # Plates move on the tray (patients push them around), so the tray homography only predicts
+        # where each container should be. Containers are detected again in the after photo and
+        # matched to the predicted ones; a predicted container nobody matched keeps its predicted
+        # region (an emptied box or a fruit that is gone is still measured there).
+        ca = []
+        pred_ok = {i: p for i, p in pred.items() if p is not None}
+        matched = containers.match_predicted(pred_ok, det, float(np.hypot(*after.shape[:2])))
+        for i, p in pred_ok.items():
+            j = matched.get(i)
+            use = det[j] if j is not None and cb[i].kind != "free" else p
+            if j is not None and np.hypot(*np.subtract(det[j].center, p.center)) > 0.03 * np.hypot(*after.shape[:2]):
+                shifted.add(i)
+            pairs[i] = len(ca)
+            ca.append(use)
+    else:
+        ca = det + containers.free_food(after, det)
+        pairs = dict(containers.match(cb, ca, float(np.hypot(*before.shape[:2]))))
+        shifted = set(pairs)  # no trustworthy geometry: no position prior for the split either
+    return ca, pairs, shifted, reg
 
 
 def _jpeg(img: Img) -> bytes:
@@ -231,45 +348,24 @@ def analyze(before: Img, after: Img, comps: list[Component], debug: list[Img] | 
         if blur_score(cv2.cvtColor(im, cv2.COLOR_RGB2GRAY)) < 60:
             warnings.append(f"Fotka {name} je rozmazaná.")
 
-    cb = containers.find_containers(before)
+    extra = _item_prompts(comps)
+    cb = containers.find_containers(before, extra)
     cb += containers.free_food(before, cb)
     reg = align.register(before, after)
-    det = containers.find_containers(after)
-    pairs: dict[int, int] = {}
-    shifted: set[int] = set()  # before containers that moved on the tray (no position prior)
-    pred: dict[int, containers.Container | None] = {}
-    if reg.ok:
-        pred = {i: containers.carry_over(c, reg.H, after.shape[:2]) for i, c in enumerate(cb)}
-        if not containers.homography_agrees(cb, pred, det):
-            # SIFT can lock onto a repeated pattern and return a confident but wrong homography
-            # (seen on FLIC: 200+ inliers, 160 px shift, plates pushed out of the frame)
-            reg = align.Registration(reg.H, reg.inliers, False)
-    if reg.ok:
-        # Plates move on the tray (patients push them around), so the tray homography only predicts
-        # where each container should be. Containers are detected again in the after photo and
-        # matched to the predicted ones; a predicted container nobody matched keeps its predicted
-        # region (an emptied box or a fruit that is gone is still measured there).
-        ca = []
-        pred_ok = {i: p for i, p in pred.items() if p is not None}
-        matched = containers.match_predicted(pred_ok, det, float(np.hypot(*after.shape[:2])))
-        for i, p in pred_ok.items():
-            j = matched.get(i)
-            use = det[j] if j is not None and cb[i].kind != "free" else p
-            if j is not None and np.hypot(*np.subtract(det[j].center, p.center)) > 0.03 * np.hypot(*after.shape[:2]):
-                shifted.add(i)
-            pairs[i] = len(ca)
-            ca.append(use)
+    det = containers.find_containers(after, extra)
+    grids: dict[tuple[str, int], _Grid] = {}  # food grids of crops, reused by the measurement below
+    if PAIRING == "content":
+        ca, pairs, shifted, reg = _pair_by_content(before, after, cb, det, reg, grids)
     else:
-        warnings.append("Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle detekce (méně přesné).")
-        ca = det + containers.free_food(after, det)
-        pairs = dict(containers.match(cb, ca, float(np.hypot(*before.shape[:2]))))
-        shifted = set(pairs)  # no trustworthy geometry: no position prior for the split either
+        ca, pairs, shifted, reg = _pair_by_position(before, after, cb, det, reg)
+    if not reg.ok:
+        how = "obsahu" if PAIRING == "content" else "detekce"
+        warnings.append(f"Fotky před a po se nepodařilo zarovnat, nádoby se párují jen podle {how} (méně přesné).")
     by_container = _assign_to_containers(before, cb, comps)
 
     results: dict[int, ComponentResult] = {}
     for ib, comp_idx in by_container.items():
-        crb = _crop(before, cb[ib])
-        fb, gb, pb = _food_grid(crb)
+        crb, (fb, gb, pb) = _grid(before, cb[ib], ("b", ib), grids)
         sub = [comps[j] for j in comp_idx]
         lab_b, cents = components.assign_before(crb.img, fb, gb, [c.prompt for c in sub])
         pix_b = _pixel_labels(lab_b, pb)
@@ -282,8 +378,7 @@ def analyze(before: Img, after: Img, comps: list[Component], debug: list[Img] | 
                 results[j] = ComponentResult(c.recipe, c.form, cb[ib].kind, None, None, "container_missing", None, None,
                                              confidence="neurceno")
             continue
-        cra = _crop(after, ca[ia])
-        fa, ga, pa = _food_grid(cra)
+        cra, (fa, ga, pa) = _grid(after, ca[ia], ("a", ia), grids)
         prior = _carried_labels(lab_b, crb, cra, ga.shape, reg.H) if reg.ok and ib not in shifted else None
         lab_a = components.assign_after(fa, ga, cents, prior)
         pix_a = _pixel_labels(lab_a, pa)

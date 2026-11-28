@@ -106,13 +106,22 @@ def soup_bottom() -> tuple[float, str]:
     import os
 
     if os.environ.get("VISION_SOUP_BOTTOM"):
-        return float(os.environ["VISION_SOUP_BOTTOM"]), "env"
+        return _valid_bottom(float(os.environ["VISION_SOUP_BOTTOM"]), "VISION_SOUP_BOTTOM"), "env"
     if SOUP_PATH.exists():
-        return float(json.loads(SOUP_PATH.read_text(encoding="utf-8"))["bottom"]), "calibrated"
+        return _valid_bottom(float(json.loads(SOUP_PATH.read_text(encoding="utf-8"))["bottom"]), str(SOUP_PATH)), "calibrated"
     return SOUP_DEFAULT_BOTTOM, "default"
 
 
+def _valid_bottom(b: float, source: str) -> float:
+    """b = 1 (a cylinder seen from above carries no level information) divides by zero and
+    b > 1 would report every bowl as untouched, so both are configuration errors."""
+    if not 0.0 <= b < 1.0:
+        raise ValueError(f"soup bottom/level radius ratio must be in [0, 1), got {b} from {source}")
+    return b
+
+
 def soup_share(area_ratio_: float, b: float) -> float:
+    b = _valid_bottom(b, "soup_share")
     r = float(np.sqrt(max(0.0, min(area_ratio_, 1.0))))
     return float(np.clip((r**3 - b**3) / (1 - b**3), 0.0, 1.0))
 

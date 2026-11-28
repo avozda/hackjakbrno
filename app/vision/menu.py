@@ -19,6 +19,10 @@ RECIPES_CSV = DATA_DIR / "nutricni-hodnoty-receptury-doplnene.csv"
 # label diet -> menu diet column (CTI-ME.txt: label "dieta 2" matches menu diet 4)
 LABEL_TO_MENU_DIET = {"2": "4"}
 
+# Trays that carry two meals at once (CTI-ME.txt): diet 9 gets the morning snack with breakfast
+# and the second dinner with dinner. The label names only the first meal.
+MEALS_ON_TRAY = {("9", "Sn"): ("Sn", "Př"), ("9", "Ve"): ("Ve", "V2")}
+
 # (regex on recipe name, form, container, english prompt for SigLIP)
 # form: kusy = separate pieces, platek = slice/fillet, kase = mash/sauce/veg, sypke = rice/pasta,
 #       tekute = soup/drink, celek = whole item (fruit, packaged)
@@ -40,6 +44,26 @@ RULES: list[tuple[str, str, str, str]] = [
 ]
 
 
+# A rule above groups items that look different (butter and ham, a slice of bread and a roll).
+# Two items of one tray that share a prompt are a coin toss for SigLIP: on the FNUSA photos they
+# were swapped (IoU 0 for both). The prompt is refined per item; form and container stay the rule's.
+SPECIFIC_PROMPTS: list[tuple[str, str]] = [
+    (r"máslo|flora", "butter portion"),
+    (r"džem|med\b", "jam portion"),
+    (r"šunk|salám", "sliced ham"),
+    (r"pomazánk|lučina|žervé|paštik", "cheese spread"),
+    (r"sýr", "sliced cheese"),
+    (r"banketk|rohlík|rohlik|housk|kaiserk|dalamán", "bread roll"),
+    (r"loupáč|vánočk", "sweet pastry"),
+    (r"chléb|chleb|toust", "slice of bread"),
+    (r"knedlík", "dumplings"),
+    (r"jablk", "apple"),
+    (r"hrušk", "pear"),
+    (r"banán", "banana"),
+    (r"pomeranč|mandarink", "orange"),
+]
+
+
 @dataclass(frozen=True)
 class Component:
     recipe: str
@@ -56,6 +80,9 @@ def classify(recipe: str) -> tuple[str, str, str]:
     name = recipe.lower().lstrip("*")
     for pattern, form, container, prompt in RULES:
         if re.search(pattern, name):
+            for spec, p in SPECIFIC_PROMPTS:
+                if re.search(spec, name):
+                    return form, container, p
             return form, container, prompt
     return "kase", "plate", "food"
 
@@ -70,12 +97,19 @@ def _rows() -> list[dict[str, str]]:
         return list(csv.DictReader(fh))
 
 
+def meals_on_tray(meal: str, label_diet: str) -> tuple[str, ...]:
+    """Menu meal codes served on the tray whose label says `meal`."""
+    diet = LABEL_TO_MENU_DIET.get(label_diet, label_diet)
+    return MEALS_ON_TRAY.get((diet, meal), (meal,))
+
+
 def components(date: str, meal: str, label_diet: str) -> list[Component]:
     """Components for a tray label. date 'YYYY-MM-DD', meal 'Sn'|'Ob'|'Ve'|..., diet from the label."""
     diet = LABEL_TO_MENU_DIET.get(label_diet, label_diet)
+    meals = meals_on_tray(meal, label_diet)
     out: list[Component] = []
     for r in _rows():
-        if r["datum"] == date and r["jidlo"] == meal and r["dieta"] == diet:
+        if r["datum"] == date and r["jidlo"] in meals and r["dieta"] == diet:
             form, container, prompt = classify(r["receptura"])
             out.append(
                 Component(

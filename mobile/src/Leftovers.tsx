@@ -1,14 +1,31 @@
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { LeftoverResult, Recipe } from './api';
+import type { LeftoverItem, LeftoverResult, Recipe } from './api';
+import { c } from './theme';
+import { Banner, Chip } from './ui';
 
-// Per-item result of the leftover estimate. The nurse can correct each item with quarter
-// buttons ("eaten: 0 ¼ ½ ¾ all"); totals update live and Confirm stores the corrected values.
+// Per-item result of the leftover estimate. The nurse corrects each item with big choices
+// (nic / polovina / vše, more: čtvrt / tři čtvrtiny); totals update live and Confirm stores the
+// corrected fractions left, exactly as before.
 
-const QUARTERS = [0, 0.25, 0.5, 0.75, 1];
-const QUARTER_LABEL = ['0', '¼', '½', '¾', 'all'];
+const MAIN = [
+  { eaten: 0, label: 'Nic' },
+  { eaten: 0.5, label: 'Polovina' },
+  { eaten: 1, label: 'Vše' },
+];
+const MORE = [
+  { eaten: 0.25, label: 'Čtvrt' },
+  { eaten: 0.75, label: 'Tři čtvrtiny' },
+];
 const KJ_PER_KCAL = 4.184;
+
+const CONFIDENCE: Record<LeftoverItem['confidence'], { text: string; kind: 'ok' | 'warn' | 'info' }> = {
+  high: { text: 'Jistota vysoká', kind: 'ok' },
+  medium: { text: 'Jistota střední', kind: 'ok' },
+  low: { text: 'Nízká jistota · zkontrolujte', kind: 'warn' },
+  confirmed: { text: 'Potvrzeno sestrou', kind: 'info' },
+};
 
 type Props = {
   result: LeftoverResult;
@@ -19,6 +36,8 @@ type Props = {
 
 export function LeftoversCard({ result, recipes, busy, onConfirm }: Props) {
   const [left, setLeft] = useState<number[]>(() => result.items.map((i) => i.fraction_left));
+  const [touched, setTouched] = useState<boolean[]>(() => result.items.map(() => false));
+  const [more, setMore] = useState<number | null>(null);
   const confirmed = !!result.confirmed;
 
   const totals = useMemo(() => {
@@ -33,45 +52,86 @@ export function LeftoversCard({ result, recipes, busy, onConfirm }: Props) {
     return {
       kcal: Math.round(kj / KJ_PER_KCAL),
       protein: Math.round(protein * 10) / 10,
-      energyPct: servedKj ? Math.round((100 * kj) / servedKj) : 0,
-      proteinPct: servedProtein ? Math.round((100 * protein) / servedProtein) : 0,
+      energyPct: servedKj ? Math.round((100 * kj) / servedKj) : null,
+      proteinPct: servedProtein ? Math.round((100 * protein) / servedProtein) : null,
     };
   }, [left, recipes]);
 
+  function pick(i: number, eaten: number) {
+    setLeft((prev) => prev.map((v, j) => (j === i ? 1 - eaten : v)));
+    setTouched((prev) => prev.map((v, j) => v || j === i));
+    setMore(null);
+  }
+
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>{confirmed ? 'Eaten (confirmed)' : 'Eaten — check and confirm'}</Text>
+      <View style={[styles.badge, confirmed && styles.badgeDone]}>
+        <Text style={[styles.badgeText, confirmed && { color: c.okText }]}>
+          {confirmed ? '✓ Potvrzený záznam' : '≈ Odhad modelu · zkontrolujte a potvrďte'}
+        </Text>
+      </View>
+      {result.needs_confirmation && !confirmed && (
+        <Banner kind="warn">
+          <Text style={styles.warnText}>Některé složky mají nízkou jistotu. Zkontrolujte zvýrazněné řádky.</Text>
+        </Banner>
+      )}
       {result.items.map((item, i) => {
         const eaten = 1 - (left[i] ?? 1);
-        const nearest = QUARTERS.reduce((a, b) => (Math.abs(b - eaten) < Math.abs(a - eaten) ? b : a));
-        const unsure = item.confidence === 'low' && !confirmed;
+        const unsure = item.confidence === 'low' && !confirmed && !touched[i];
+        const conf = touched[i] && !confirmed ? { text: 'Upraveno sestrou', kind: 'info' as const } : CONFIDENCE[item.confidence];
         return (
           <View key={item.index} style={[styles.row, unsure && styles.unsure]}>
-            <Text style={styles.name} numberOfLines={2}>
-              {item.name.replace(/^\*+/, '')}
-            </Text>
-            {!!item.note && <Text style={styles.note}>{item.note}</Text>}
-            <View style={styles.quarters}>
-              <Text style={styles.note}>eaten</Text>
-              {QUARTERS.map((q, k) => (
-                <Pressable
-                  key={q}
-                  disabled={busy || confirmed}
-                  onPress={() => setLeft((prev) => prev.map((v, j) => (j === i ? 1 - q : v)))}
-                  style={[styles.q, nearest === q && styles.qOn]}
-                >
-                  <Text style={[styles.qText, nearest === q && styles.qTextOn]}>{QUARTER_LABEL[k]}</Text>
-                </Pressable>
-              ))}
-              <Text style={styles.pct}>{Math.round(eaten * 100)}%</Text>
+            <View style={styles.rowHead}>
+              <Text style={styles.name} numberOfLines={2}>
+                {item.name.replace(/^\*+/, '')}
+              </Text>
+              <Text style={styles.pct}>{Math.round(eaten * 100)} %</Text>
             </View>
+            <View style={styles.track}>
+              <View style={[styles.fill, { width: `${Math.round(eaten * 100)}%` }, unsure && { backgroundColor: c.warnLine }]} />
+            </View>
+            <View style={styles.rowFoot}>
+              {!!item.note && <Text style={styles.note}>{item.note}</Text>}
+              <Chip text={conf.text} kind={conf.kind} />
+            </View>
+            {!confirmed && (
+              <>
+                <View style={styles.opts}>
+                  {MAIN.map((o) => (
+                    <Choice key={o.label} label={o.label} on={Math.abs(eaten - o.eaten) < 0.01} disabled={busy} onPress={() => pick(i, o.eaten)} />
+                  ))}
+                  <Choice label={more === i ? 'Méně' : 'Další'} on={false} disabled={busy} onPress={() => setMore(more === i ? null : i)} />
+                </View>
+                {more === i && (
+                  <View style={styles.opts}>
+                    {MORE.map((o) => (
+                      <Choice key={o.label} label={o.label} on={Math.abs(eaten - o.eaten) < 0.01} disabled={busy} onPress={() => pick(i, o.eaten)} />
+                    ))}
+                  </View>
+                )}
+              </>
+            )}
           </View>
         );
       })}
-      <Text style={styles.totals}>
-        {totals.kcal} kcal ({totals.energyPct}%) · protein {totals.protein} g ({totals.proteinPct}%)
-      </Text>
-      {totals.energyPct <= 50 && <Text style={styles.alert}>⚠ Half the meal or less</Text>}
+
+      <View style={styles.totals}>
+        <Text style={styles.totLabel}>{confirmed ? 'Přijatá energie' : 'Odhad přijaté energie'}</Text>
+        {totals.energyPct === null ? (
+          <Text style={styles.totWarn}>Živiny nelze spočítat – chybí receptura.</Text>
+        ) : (
+          <>
+            <Text style={styles.totMain}>
+              {confirmed ? '' : '≈ '}
+              {totals.kcal} kcal <Text style={styles.totProt}>· {totals.protein} g bílkovin</Text>
+            </Text>
+            <Text style={styles.totSub}>
+              {totals.energyPct} % energie · {totals.proteinPct ?? '—'} % bílkovin z podané porce
+            </Text>
+            {totals.energyPct <= 50 && <Text style={styles.totWarn}>⚠ Snědena polovina jídla nebo méně</Text>}
+          </>
+        )}
+      </View>
       {result.warnings.map((w) => (
         <Text key={w} style={styles.warning}>
           ⚠ {w}
@@ -79,33 +139,58 @@ export function LeftoversCard({ result, recipes, busy, onConfirm }: Props) {
       ))}
       {!confirmed && (
         <Pressable
+          accessibilityRole="button"
           onPress={() => onConfirm(left)}
           disabled={busy}
           style={({ pressed }) => [styles.confirm, (pressed || busy) && { opacity: 0.6 }]}
         >
-          {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.confirmText}>Confirm</Text>}
+          {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.confirmText}>Potvrdit a uložit</Text>}
         </Pressable>
       )}
     </View>
   );
 }
 
+function Choice({ label, on, disabled, onPress }: { label: string; on: boolean; disabled: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: on, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.opt, on && styles.optOn]}
+    >
+      <Text style={[styles.optText, on && { color: c.onPrimary }]}>{on ? `✓ ${label}` : label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  card: { alignSelf: 'stretch', backgroundColor: '#f6f8fa', borderRadius: 12, padding: 12, gap: 8 },
-  title: { fontSize: 16, fontWeight: '600' },
-  row: { gap: 4, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#d0d7de' },
-  unsure: { backgroundColor: '#fff4e5', borderRadius: 8, paddingHorizontal: 6 },
-  name: { fontSize: 14, fontWeight: '500', color: '#222' },
-  note: { fontSize: 12, color: '#666' },
-  quarters: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' },
-  q: { minWidth: 36, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: '#c4cbd3', alignItems: 'center' },
-  qOn: { backgroundColor: '#1f6feb', borderColor: '#1f6feb' },
-  qText: { fontSize: 14, color: '#333' },
-  qTextOn: { color: '#fff', fontWeight: '600' },
-  pct: { fontSize: 12, color: '#666', marginLeft: 4, fontVariant: ['tabular-nums'] },
-  totals: { fontSize: 14, fontWeight: '600', marginTop: 4 },
-  alert: { fontSize: 14, color: '#c62828', fontWeight: '600' },
-  warning: { fontSize: 13, color: '#b26a00' },
-  confirm: { backgroundColor: '#1a7f37', paddingVertical: 12, borderRadius: 999, alignItems: 'center', marginTop: 4 },
-  confirmText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  card: { alignSelf: 'stretch', gap: 10 },
+  badge: { borderWidth: 2, borderStyle: 'dashed', borderColor: c.primary, backgroundColor: c.primarySoft, borderRadius: 12, padding: 8 },
+  badgeDone: { borderStyle: 'solid', borderColor: c.okLine, backgroundColor: c.okBg },
+  badgeText: { color: c.primaryInk, fontWeight: '700', fontSize: 14 },
+  warnText: { color: c.warnText, fontSize: 13, fontWeight: '600' },
+  row: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: 17, padding: 12, gap: 8 },
+  unsure: { backgroundColor: c.warnBg, borderColor: c.warnLine, borderWidth: 2 },
+  rowHead: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  rowFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
+  name: { flex: 1, fontSize: 16, fontWeight: '700', color: c.text },
+  pct: { fontSize: 21, fontWeight: '800', color: c.primaryInk },
+  note: { flex: 1, fontSize: 13, color: c.text2 },
+  track: { height: 6, borderRadius: 3, backgroundColor: c.surface2, overflow: 'hidden' },
+  fill: { height: 6, backgroundColor: c.primary },
+  opts: { flexDirection: 'row', gap: 6 },
+  opt: { flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: c.lineStrong, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  optOn: { backgroundColor: c.primary, borderColor: c.primary },
+  optText: { fontSize: 14, fontWeight: '700', color: c.text },
+  totals: { backgroundColor: c.deep, borderRadius: 19, padding: 12, gap: 2 },
+  totLabel: { color: c.deepSub, fontSize: 12 },
+  totMain: { color: '#fff', fontSize: 21, fontWeight: '700' },
+  totProt: { color: '#fff', fontSize: 15, fontWeight: '600' },
+  totSub: { color: c.deepSub, fontSize: 12 },
+  totWarn: { color: c.deepWarn, fontSize: 13, fontWeight: '600' },
+  warning: { fontSize: 13, color: c.warnText },
+  confirm: { backgroundColor: c.primary, minHeight: 56, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  confirmText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 });

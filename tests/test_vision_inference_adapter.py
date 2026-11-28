@@ -9,7 +9,6 @@ import cv2
 import numpy as np
 import pytest
 
-from app.inference import model as inference_model
 from app.vision import inference_adapter as ia
 from app.vision import pipeline
 
@@ -53,14 +52,12 @@ def test_satisfies_inference_model_protocol() -> None:
     m = ia.VisionModel()
     assert isinstance(m.name, str) and m.name
     params = list(inspect.signature(m.predict).parameters)
-    assert params == ["request"]
-    _: inference_model.Model = m  # structural typing: same shape as PlaceholderModel
+    assert params == ["request"]  # shape of the former app.inference Model (removed on main in dcc5ffa)
 
 
 def test_predict_output_keeps_inference_keys(fake_analyze: list[list[object]]) -> None:
     out = ia.VisionModel().predict({"before_image_b64": _jpg_b64(), "after_image_b64": _jpg_b64(), "recipes": RECIPES})
-    placeholder = inference_model.PlaceholderModel().predict({})
-    assert set(placeholder) <= set(out)  # model, components, confidence
+    assert {"model", "components", "confidence"} <= set(out)  # keys of the former PlaceholderModel
     assert {"name", "eaten_fraction"} <= set(out["components"][0])
     meat, soup = out["components"]
     assert meat["eaten_fraction"] == 0.75 and meat["remaining_fraction"] == 0.25
