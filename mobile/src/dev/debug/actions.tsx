@@ -5,10 +5,11 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import type { ReactNode } from 'react';
 
-import { isWristbandCode, resolvePatient, uploadAfterPhoto, uploadPlatePhoto, waitForTray, type IntakeMeal } from '../../api';
+import { isWristbandCode, resolvePatient, uploadAfterPhoto, uploadPlatePhoto, waitForTray } from '../../api';
 import { API_URL } from '../../config';
 import { loadPairedPatient, saveIntroSeen, savePairedPatient, saveRole, shortCode, type Role } from '../../storage';
 import { devServer } from '../DevBridge';
+import { FakeMealForm } from './FakeMealForm';
 import { debugHooks } from './hooks';
 import { PatientQr } from './PatientQr';
 
@@ -102,21 +103,12 @@ export const DEBUG_ACTIONS: DebugAction[] = [
   {
     section: 'Pacient',
     title: 'Přidat falešné jídlo',
-    description: 'Jen v telefonu, na server nic nejde (zmizí po restartu)',
+    description: 'Vybereš jídlo a stav; jen v telefonu, na server nic nejde (zmizí po restartu)',
     when: ({ role }) => role === 'patient',
     run: () => {
-      if (!debugHooks.addMeal) return 'Nejdřív otevři domovskou obrazovku pacienta.';
-      const meal: IntakeMeal = {
-        at: new Date().toISOString(),
-        energy_percent: null,
-        protein_percent: null,
-        status: pick(['preliminary', 'final']),
-        meal: pick(['Sn', 'Ob', 'Ve']),
-        before_document_reference_id: `plonk-${randomCode().slice(0, 8)}`,
-        after_document_reference_id: null,
-      };
-      debugHooks.addMeal(meal);
-      return `Přidáno: ${meal.meal}, ${meal.status === 'final' ? 'potvrzeno' : 'čeká na potvrzení'}`;
+      const add = debugHooks.addMeal;
+      if (!add) return 'Nejdřív otevři domovskou obrazovku pacienta.';
+      return <FakeMealForm onAdd={add} />;
     },
   },
   {
