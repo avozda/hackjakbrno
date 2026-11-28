@@ -8,6 +8,7 @@ export type Role = 'nurse' | 'patient';
 
 const ROLE_KEY = 'porce.role';
 const PATIENT_KEY = 'porce.patient';
+const INTRO_KEY = 'porce.intro';
 
 export async function loadRole(): Promise<Role | null> {
   const value = await AsyncStorage.getItem(ROLE_KEY);
@@ -17,6 +18,15 @@ export async function loadRole(): Promise<Role | null> {
 export async function saveRole(role: Role | null): Promise<void> {
   if (role) await AsyncStorage.setItem(ROLE_KEY, role);
   else await AsyncStorage.removeItem(ROLE_KEY);
+}
+
+// The intro guide is shown once, before the very first role choice.
+export async function loadIntroSeen(): Promise<boolean> {
+  return (await AsyncStorage.getItem(INTRO_KEY)) === '1';
+}
+
+export async function saveIntroSeen(): Promise<void> {
+  await AsyncStorage.setItem(INTRO_KEY, '1');
 }
 
 // The pairing lasts a week (about one hospital stay); after that the patient scans again, so a

@@ -10,6 +10,7 @@ import { NurseTabs } from '../nurse/NurseApp';
 import { PatientInfo } from '../nurse/PatientInfo';
 import { PhotoPair } from '../nurse/ReviewScreen';
 import { PatientHomeView, PatientProfileView, PatientResultView } from '../patient/views';
+import { IntroScreen } from '../IntroScreen';
 import { RoleScreen } from '../RoleScreen';
 
 // Sample data for the dev gallery: the real FNUSA diet-3 Monday lunch and a week of intake.
@@ -79,6 +80,8 @@ const framed = (title: string, children: ReactNode) => (
 );
 
 export const FIXTURES: { name: string; element: ReactNode }[] = [
+  { name: '00a-intro', element: <IntroScreen onDone={noop} /> },
+  { name: '00b-intro-last', element: <IntroScreen onDone={noop} initialStep={3} /> },
   { name: '01-role', element: <RoleScreen onChoose={noop} /> },
   { name: '02-nurse-prehled', element: <NurseTabs patient={patient} data={full} screen="overview" capturing={false} onScreen={noop} onNew={noop} onAfterPhoto={noop} onReview={noop} /> },
   { name: '03-nurse-prehled-empty', element: <NurseTabs patient={patient} data={{ ...base, intake: { days: [], recent_meals: [], meals: [], low_intake: false, rule: '' } }} screen="overview" capturing={false} onScreen={noop} onNew={noop} onAfterPhoto={noop} onReview={noop} /> },
