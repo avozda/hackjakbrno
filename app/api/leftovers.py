@@ -87,7 +87,7 @@ def process_task(task_id: str, backend=None) -> None:
         data = result.dict()
         obs = fhir_store.save_intake_observation(fhir_store.intake_observation(
             patient_id, after_id, before_id, data, tag=match.get("tag"),
-            nutrition_order_id=(match.get("fhir") or {}).get("nutrition_order")), s)
+            nutrition_order_id=(match.get("fhir") or {}).get("nutrition_order"), at=(fake or {}).get("at")), s)
         flag = _sync_patient_flag(patient_id, s)
         data["fhir"] = {"observation": obs["id"], **({"flag": flag["id"]} if flag and flag.get("id") else {})}
         _save(s, task, "completed", output=[

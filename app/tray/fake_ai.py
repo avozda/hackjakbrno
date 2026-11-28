@@ -5,7 +5,10 @@ app/api/fhir.py). Its tag is taken from the menu instead of being read from the 
 leftovers are given instead of estimated. Everything else (NutritionOrder, intake Observation,
 Flag, nurse correction) runs as usual. Results are marked with model / tag source "fake-ai".
 
-Spec (all optional): {"tag": "3/Ob/2026-11-23", "left": [0.5, 0, 1]}; missing parts are random.
+Spec (all optional): {"tag": "3/Ob/2026-11-23" (date "*": any menu day), "left": [0.5, 0, 1], "at": "<ISO time>",
+"flags": ["different-tray", "unsure"]}; missing parts are random. "at" dates the intake
+Observation (a simulated longer stay); "different-tray" makes same_tray false, "unsure" marks the
+first item low-confidence (the nurse's "check" path).
 """
 
 from __future__ import annotations
@@ -26,6 +29,13 @@ FRACTIONS = (0.0, 0.0, 0.25, 0.5, 0.75, 1.0)
 def _tag(spec: dict) -> tuple[int, str, str, list]:
     if spec.get("tag"):
         diet, meal, date = str(spec["tag"]).split("/", 2)
+        if date == "*":  # any menu day with this diet and meal (a simulated stay outside the menu's dates)
+            days = list(_menu_dates())
+            random.shuffle(days)
+            for day in days:
+                recipes = menu.lookup(day, int(diet), meal)
+                if recipes:
+                    return int(diet), meal, day, recipes
         return int(diet), meal, date, menu.lookup(date, int(diet), meal)
     dates = list(_menu_dates())
     for _ in range(40):
@@ -52,8 +62,9 @@ def tray_match(spec: dict, patient_id: str | None) -> TrayMatch:
 def leftovers_result(recipes: list, spec: dict) -> LeftoverResult:
     given = [float(x) for x in spec.get("left") or []]
     left = [given[i] if i < len(given) else random.choice(FRACTIONS) for i in range(len(recipes))]
-    reply = {"items": [{"index": i, "fraction_left": f, "confidence": "high", "note": MODEL}
-                       for i, f in enumerate(left, 1)]}
+    flags = set(spec.get("flags") or [])
+    reply = {"items": [{"index": i, "fraction_left": f, "confidence": "low" if i == 1 and "unsure" in flags else "high",
+                        "note": MODEL} for i, f in enumerate(left, 1)]}
     rows, warnings = combine(recipes, [reply])
     totals = intake.eaten(recipes, [r["fraction_left"] for r in rows])
     for row, eaten_row in zip(rows, totals["items"]):
@@ -61,10 +72,10 @@ def leftovers_result(recipes: list, spec: dict) -> LeftoverResult:
     return LeftoverResult(
         items=rows,
         overall_fraction_left=round(sum(left) / len(left), 3) if left else None,
-        same_tray=True,
+        same_tray="different-tray" not in flags,
         extra_food_seen="",
         intake={k: v for k, v in totals.items() if k != "items"},
-        needs_confirmation=False,
+        needs_confirmation="unsure" in flags or "different-tray" in flags,
         warnings=warnings,
         model=MODEL,
     )
