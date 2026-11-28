@@ -232,6 +232,29 @@ def test_fake_ai_runs_the_flow_without_the_model(fake, monkeypatch):
         assert client.get(f"/v1/photos/{off['document_reference_id']}/tray").json()["result"]["tag"]["source"] != "fake-ai"
 
 
+def test_fake_ai_backdates_and_flags(fake, monkeypatch):
+    monkeypatch.setattr(fake_ai, "_menu_dates", lambda: ["2026-11-20", "2026-11-21"])
+    monkeypatch.setattr(fake_ai.menu, "lookup", lambda date, diet, meal: RECIPES if date == "2026-11-21" else [])
+    monkeypatch.setattr(fake_ai.fhir_store, "save_nutrition_order", lambda *a, **kw: {"id": "no9"})
+    with TestClient(main.app) as client:
+        before = client.post("/v1/patients/p1/photos", files={"file": ("b.jpg", BEFORE)},
+                             headers={"X-Fake-AI": "1", "X-Fake-Tag": "3/Ob/*"}).json()["document_reference_id"]
+        assert client.get(f"/v1/photos/{before}/tray").json()["status"] == "completed"
+        bad = client.post(f"/v1/photos/{before}/after", files={"file": ("a.jpg", AFTER)},
+                          headers={"X-Fake-AI": "1", "X-Fake-At": "yesterday"})
+        assert bad.status_code == 422
+        assert client.post(f"/v1/photos/{before}/after", files={"file": ("a.jpg", AFTER)},
+                           headers={"X-Fake-AI": "1", "X-Fake-Flags": "nope"}).status_code == 422
+        after = client.post(f"/v1/photos/{before}/after", files={"file": ("a.jpg", AFTER)},
+                            headers={"X-Fake-AI": "1", "X-Fake-At": "2026-11-21T12:00:00+01:00",
+                                     "X-Fake-Flags": "different-tray,unsure"}).json()["document_reference_id"]
+        r = client.get(f"/v1/photos/{after}/leftovers").json()["result"]
+    assert r["same_tray"] is False and r["needs_confirmation"] is True
+    assert r["items"][0]["confidence"] == "low"
+    obs = fake.db[("Observation", r["fhir"]["observation"])]
+    assert obs["effectiveDateTime"] == "2026-11-21T12:00:00+01:00"
+
+
 def test_task_view_parses_result():
     task = {"id": "t", "status": "completed", "lastModified": "x",
             "output": [{"type": {"text": "leftovers"}, "valueString": json.dumps({"items": []})}]}

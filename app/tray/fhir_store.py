@@ -137,8 +137,9 @@ def _interpretation(energy_pct: float | None) -> list[dict] | None:
 
 def intake_observation(patient_id: str, after_doc_id: str, before_doc_id: str, leftovers: dict,
                        tag: dict | None = None, nutrition_order_id: str | None = None,
-                       confirmed: bool = False) -> dict:
-    """Observation of what a patient ate from one tray. `leftovers` is LeftoverResult.dict()."""
+                       confirmed: bool = False, at: str | None = None) -> dict:
+    """Observation of what a patient ate from one tray. `leftovers` is LeftoverResult.dict().
+    `at`: when it was eaten (default now; set only by fake-ai simulations)."""
     eaten = leftovers["intake"]["eaten"]
     pct = leftovers["intake"]["percent_eaten"]
     components = [
@@ -165,7 +166,7 @@ def intake_observation(patient_id: str, after_doc_id: str, before_doc_id: str, l
                       "text": "nutrition"}],
         "code": {"coding": [{"system": OBS_SYSTEM, "code": OBS_CODE}], "text": "Meal intake from tray photos"},
         "subject": {"reference": f"Patient/{patient_id}"},
-        "effectiveDateTime": _now(),
+        "effectiveDateTime": at or _now(),
         "valueQuantity": _quantity(energy_pct if energy_pct is not None else 0, "%"),
         "method": {"text": method},
         "derivedFrom": [{"reference": f"DocumentReference/{before_doc_id}"},

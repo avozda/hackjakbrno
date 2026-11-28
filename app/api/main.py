@@ -29,8 +29,16 @@ log = logging.getLogger("api")
 ALLOWED_TYPES = {"image/jpeg", "image/png"}
 
 
+FAKE_FLAGS = {"different-tray", "unsure"}
+
+
 def fake_ai(request: Request) -> dict | None:
-    """X-Fake-AI: 1 (+ optional X-Fake-Tag: 3/Ob/2026-11-23, X-Fake-Left: 0.5,0,1): skip the model."""
+    """X-Fake-AI: 1 (+ optional X-Fake-Tag: 3/Ob/2026-11-23 or 3/Ob/* for any menu day, X-Fake-Left: 0.5,0,1): skip the model.
+
+    For simulating a longer stay and edge cases (debug menu), also optional: X-Fake-At (ISO time
+    the intake Observation is dated, e.g. 2026-11-21T12:00:00+01:00) and X-Fake-Flags
+    (comma-separated: different-tray, unsure).
+    """
     if not config.ALLOW_FAKE_AI or request.headers.get("x-fake-ai", "").strip().lower() not in ("1", "true"):
         return None
     spec: dict = {}
@@ -41,6 +49,17 @@ def fake_ai(request: Request) -> dict | None:
             spec["left"] = [float(x) for x in request.headers["x-fake-left"].split(",") if x.strip()]
         except ValueError:
             raise HTTPException(422, "X-Fake-Left: comma-separated fractions, e.g. 0.5,0,1")
+    if request.headers.get("x-fake-at"):
+        try:
+            at = datetime.fromisoformat(request.headers["x-fake-at"].strip())
+        except ValueError:
+            raise HTTPException(422, "X-Fake-At: ISO date-time, e.g. 2026-11-21T12:00:00+01:00")
+        spec["at"] = (at if at.tzinfo else at.replace(tzinfo=timezone.utc)).isoformat(timespec="seconds")
+    if request.headers.get("x-fake-flags"):
+        flags = {f.strip() for f in request.headers["x-fake-flags"].split(",") if f.strip()}
+        if flags - FAKE_FLAGS:
+            raise HTTPException(422, f"X-Fake-Flags: any of {', '.join(sorted(FAKE_FLAGS))}")
+        spec["flags"] = sorted(flags)
     return spec
 
 
@@ -161,7 +180,7 @@ async def health():
     commit = os.getenv("RAILWAY_GIT_COMMIT_SHA", "").strip()[:7] or None
     rows, source = _meal_context_info()
     return {"status": "ok", "commit": commit, "meal_context_rows": rows, "meal_context_source": source,
-            "fake_ai": config.ALLOW_FAKE_AI}
+            "fake_ai": config.ALLOW_FAKE_AI, "fake_stay": config.ALLOW_FAKE_AI}
 
 
 @app.post("/v1/patients/resolve", response_model=PatientOut)
