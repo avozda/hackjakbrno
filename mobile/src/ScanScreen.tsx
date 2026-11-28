@@ -107,8 +107,13 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit }: Props) {
       <View className="px-4" style={{ paddingBottom: insets.bottom + 16 }}>
         <Card>
           <Card.Body className="gap-3">
-            <Card.Title>{title}</Card.Title>
-            {hint && <Card.Description>{hint}</Card.Description>}
+            <View className="flex-row items-center gap-3">
+              <Mascot mood={busy ? 'thinking' : 'photo'} size={56} />
+              <View className="flex-1 gap-1">
+                <Card.Title>{title}</Card.Title>
+                {hint && <Card.Description>{hint}</Card.Description>}
+              </View>
+            </View>
             {busy && <Spinner />}
             {error && <Notice status="danger">{error}</Notice>}
           </Card.Body>

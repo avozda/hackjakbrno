@@ -1,9 +1,10 @@
-import { Avatar, Button, Card, ListGroup, Typography } from 'heroui-native';
+import { Button, Card, ListGroup, Typography } from 'heroui-native';
 import { View } from 'react-native';
 
 import type { Patient } from '../api';
 import { Icon } from '../icons';
 import { Page, TopBar } from '../layout';
+import { Mascot } from '../Mascot';
 import { shortCode } from '../storage';
 import { LOW_RULE } from './intake';
 
@@ -28,9 +29,7 @@ export function PatientInfo({ patient, onBack, onScanAnother, onSwitchRole }: Pr
       >
         <Card>
           <Card.Body className="items-center gap-2 py-2">
-            <Avatar size="lg" alt="Pacient">
-              <Avatar.Fallback />
-            </Avatar>
+            <Mascot size={96} />
             <Typography type="h4" weight="bold">
               Pacient {shortCode(patient.code)}
             </Typography>

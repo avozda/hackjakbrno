@@ -1,10 +1,10 @@
-import { Avatar, Button, Card, Chip, ListGroup, Spinner, Typography } from 'heroui-native';
+import { Button, Card, Chip, ListGroup, Spinner, Typography } from 'heroui-native';
 import { Image, View } from 'react-native';
 
 import type { IntakeMeal, Patient } from '../api';
 import { Icon } from '../icons';
 import { Notice, Page, TopBar } from '../layout';
-import { Mascot, MascotEmpty } from '../Mascot';
+import { Mascot, MascotDot, MascotEmpty } from '../Mascot';
 import { formatDay, formatTime, isToday } from '../nurse/intake';
 import { MEALS } from '../nurse/TrayFlow';
 import { shortCode } from '../storage';
@@ -29,9 +29,7 @@ export function PatientHomeView({ patient, waiting, meals, busy, error, refreshi
   const mealName = waiting?.meal ? MEALS[waiting.meal] ?? null : null;
   const patientButton = (
     <Button variant="secondary" size="md" onPress={onProfile} accessibilityLabel={`Pacient ${shortCode(patient.code)}, profil`}>
-      <Avatar size="sm" alt="">
-        <Avatar.Fallback />
-      </Avatar>
+      <MascotDot size={22} />
       <Button.Label>{shortCode(patient.code)}</Button.Label>
     </Button>
   );
@@ -110,9 +108,7 @@ export function PatientProfileView({ patient, onBack, onScanAnother, onSwitchRol
       >
         <Card>
           <Card.Body className="items-center gap-2 py-2">
-            <Avatar size="lg" alt="Pacient">
-              <Avatar.Fallback />
-            </Avatar>
+            <Mascot size={96} />
             <Typography type="h4" weight="bold">
               Pacient {shortCode(patient.code)}
             </Typography>
@@ -218,11 +214,7 @@ export function PatientResultView({ status, afterUri, message, onRetry, onRetake
             </>
           )}
           {status === 'sent' && <Mascot mood="happy" size={144} />}
-          {status === 'failed' && (
-            <View className="size-24 items-center justify-center rounded-full bg-danger/15">
-              <Typography className="text-5xl font-bold text-danger">!</Typography>
-            </View>
-          )}
+          {status === 'failed' && <Mascot mood="worried" size={144} />}
           <Typography.Heading type="h3" align="center" accessibilityRole="alert">
             {status === 'sending' ? 'Odesílám fotku…' : status === 'sent' ? 'Fotky odeslány ke kontrole' : 'Fotku se nepodařilo odeslat'}
           </Typography.Heading>

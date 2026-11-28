@@ -1,4 +1,4 @@
-import { Typography, useThemeColor } from 'heroui-native';
+import { Spinner, Typography, useThemeColor } from 'heroui-native';
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
@@ -37,6 +37,16 @@ export function MascotEmpty({ text }: { text: string }) {
       <Typography color="muted" align="center">
         {text}
       </Typography>
+    </View>
+  );
+}
+
+// Whole-screen or in-page loading: the thinking mascot with a small spinner under it.
+export function MascotLoading({ fill = true }: { fill?: boolean }) {
+  return (
+    <View className={`items-center justify-center gap-2 ${fill ? 'flex-1 bg-background' : 'py-8'}`}>
+      <Mascot mood="thinking" size={120} />
+      <Spinner size="sm" />
     </View>
   );
 }

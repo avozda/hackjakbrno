@@ -1,4 +1,4 @@
-import { Avatar, Button, Spinner, Typography } from 'heroui-native';
+import { Button, Spinner, Typography } from 'heroui-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { IntakeMeal, Patient } from '../api';
 import { Icon } from '../icons';
 import { TopBar } from '../layout';
+import { MascotDot } from '../Mascot';
 import { ScanScreen } from '../ScanScreen';
 import { shortCode } from '../storage';
 import { formatDay, usePatientData, type PatientData } from './intake';
@@ -131,9 +132,7 @@ type NurseTabsProps = {
 export function NurseTabs({ patient, data, screen, capturing, onScreen, onNew, onAfterPhoto, onReview }: NurseTabsProps) {
   const patientButton = (
     <Button variant="secondary" size="md" onPress={() => onScreen('patient')} accessibilityLabel={`Pacient ${shortCode(patient.code)}, detail`}>
-      <Avatar size="sm" alt="">
-        <Avatar.Fallback />
-      </Avatar>
+      <MascotDot size={22} />
       <Button.Label>{shortCode(patient.code)}</Button.Label>
     </Button>
   );

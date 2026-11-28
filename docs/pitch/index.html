@@ -63,6 +63,8 @@ section {
 
 /* celá postava maskota v pravém horním rohu slidu */
 .mascot { position: absolute; top: 72px; right: 128px; width: 184px; height: 184px; }
+/* pro slidy, kde nadpis zabírá celou šířku: volné místo pod kartami */
+.mascot-low { top: auto; bottom: 170px; }
 
 /* titulní slide: Porcík s telefonem u rohu fotky podnosu */
 .photo-wrap { position: relative; flex: none; }
@@ -203,6 +205,7 @@ h3 {
 </section>
 <section id="postup" data-transition="fade">
 <p class="brand">porce<img class="dot" src="../maskot/porcik-dot.svg" alt=""></p>
+<img class="mascot" src="../maskot/porcik-photo.svg" alt="">
 <h2>Dvě fotky. Fotí ten, kdo podnos stejně drží.</h2>
 <div class="row" style="gap:40px">
 <div class="col grow">
@@ -232,6 +235,7 @@ h3 {
 </section>
 <section id="duvera" data-transition="fade">
 <p class="brand">porce<img class="dot" src="../maskot/porcik-dot.svg" alt=""></p>
+<img class="mascot mascot-low" src="../maskot/porcik-thinking.svg" alt="">
 <h2>Model odhaduje jen množství. Zbytek hlídáme my.</h2>
 <div class="row" style="gap:20px">
 <div class="card grow">
@@ -264,7 +268,7 @@ h3 {
 </section>
 <section id="cisla" data-transition="fade">
 <p class="brand">porce<img class="dot" src="../maskot/porcik-dot.svg" alt=""></p>
-<img class="mascot" src="../maskot/porcik-default.svg" alt="">
+<img class="mascot" src="../maskot/porcik-happy.svg" alt="">
 <h2>Co máme změřeno</h2>
 <div class="row">
 <div class="card" style="flex:1.25; min-width:0">

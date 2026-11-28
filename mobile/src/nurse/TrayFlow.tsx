@@ -195,6 +195,11 @@ export function TrayFlow({ patient, start, onClose }: { patient: Patient; start:
         {state.name === 'tray' && state.tray.recipes.length > 0 && <TrayCard tray={state.tray} />}
         {state.name === 'tray' && !issue && <Notice status="success">Uloženo. Po jídle vyfoťte zbytky.</Notice>}
 
+        {state.name === 'saved' && (
+          <View className="items-center">
+            <Mascot mood="happy" size={120} />
+          </View>
+        )}
         {(state.name === 'review' || state.name === 'saved') && (
           <LeftoversReview
             result={state.result}

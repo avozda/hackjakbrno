@@ -1,9 +1,8 @@
 import './global.css';
 
 import { StatusBar } from 'expo-status-bar';
-import { HeroUINativeProvider, Spinner } from 'heroui-native';
+import { HeroUINativeProvider } from 'heroui-native';
 import { useEffect, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -11,6 +10,7 @@ import { DevBridge } from './src/dev/DevBridge';
 import { NurseApp } from './src/nurse/NurseApp';
 import { PatientApp } from './src/patient/PatientApp';
 import { IntroScreen } from './src/IntroScreen';
+import { MascotLoading } from './src/Mascot';
 import { RoleScreen } from './src/RoleScreen';
 import { loadIntroSeen, loadRole, saveIntroSeen, saveRole, type Role } from './src/storage';
 import { TrayCameraHost } from './src/TrayCameraModal';
@@ -46,9 +46,7 @@ export default function App() {
           {/* DevBridge: development-only screenshot bridge to the PC (src/dev). */}
           <Shell>
             {role === undefined || introSeen === undefined ? (
-              <View className="flex-1 items-center justify-center bg-background">
-                <Spinner />
-              </View>
+              <MascotLoading />
             ) : role === 'nurse' ? (
               <NurseApp onSwitchRole={() => choose(null)} />
             ) : role === 'patient' ? (

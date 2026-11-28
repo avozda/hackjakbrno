@@ -1,9 +1,8 @@
 import * as Haptics from 'expo-haptics';
-import { Spinner } from 'heroui-native';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
 
 import { photoImageUrl, uploadAfterPhoto, uploadPlatePhoto, waitForTray, type Patient } from '../api';
+import { MascotLoading } from '../Mascot';
 import { mealsNewestFirst, usePatientData } from '../nurse/intake';
 import { capturePlatePhoto, type CapturedPhoto } from '../photo';
 import { ScanScreen } from '../ScanScreen';
@@ -111,13 +110,7 @@ export function PatientApp({ onSwitchRole }: { onSwitchRole: () => void }) {
     data.reload();
   }
 
-  if (step.name === 'loading') {
-    return (
-      <View className="flex-1 items-center justify-center bg-background">
-        <Spinner />
-      </View>
-    );
-  }
+  if (step.name === 'loading') return <MascotLoading />;
 
   if (step.name === 'pair' || !patient) {
     return (

@@ -1,11 +1,11 @@
-import { Chip, ListGroup, Spinner, Typography } from 'heroui-native';
+import { Chip, ListGroup, Typography } from 'heroui-native';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import type { IntakeMeal } from '../api';
 import { Icon } from '../icons';
 import { Notice, Page } from '../layout';
-import { MascotEmpty } from '../Mascot';
+import { MascotEmpty, MascotLoading } from '../Mascot';
 import { shortDate } from '../text';
 import { formatDay, formatTime, isToday, LOW_PERCENT, mealsNewestFirst, type PatientData } from './intake';
 import { MEALS } from './TrayFlow';
@@ -20,13 +20,7 @@ const hasPhotos = (m: IntakeMeal) => !!m.before_document_reference_id && !!m.aft
 export function MealsTab({ data, onAfterPhoto, onReview }: Props) {
   const { intake, openTray, error, loading, refreshing, reload } = data;
 
-  if (loading) {
-    return (
-      <View className="flex-1 items-center justify-center">
-        <Spinner />
-      </View>
-    );
-  }
+  if (loading) return <MascotLoading />;
 
   const meals = mealsNewestFirst(intake);
   const unconfirmed = meals.filter((m) => m.status !== 'final');

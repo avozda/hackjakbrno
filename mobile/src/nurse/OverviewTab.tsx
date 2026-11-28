@@ -1,9 +1,9 @@
-import { Card, Spinner, Typography } from 'heroui-native';
+import { Card, Typography } from 'heroui-native';
 import { View } from 'react-native';
 
 import type { IntakeMeal } from '../api';
 import { Notice, Page } from '../layout';
-import { MascotEmpty } from '../Mascot';
+import { Mascot, MascotEmpty, MascotLoading } from '../Mascot';
 import { formatTime, isToday, KJ_PER_KCAL, LOW_PERCENT, LOW_RULE, mealsNewestFirst, type PatientData } from './intake';
 
 const PLOT = 150; // px for 100 %
@@ -14,13 +14,7 @@ const weekday = new Intl.DateTimeFormat('cs-CZ', { weekday: 'short' });
 export function OverviewTab({ data }: { data: PatientData }) {
   const { intake, error, loading, refreshing, reload } = data;
 
-  if (loading) {
-    return (
-      <View className="flex-1 items-center justify-center">
-        <Spinner />
-      </View>
-    );
-  }
+  if (loading) return <MascotLoading />;
 
   const today = intake?.days.find((d) => isToday(d.date));
   const meals = mealsNewestFirst(intake).slice(0, 8).reverse(); // chronological, newest on the right
@@ -33,14 +27,17 @@ export function OverviewTab({ data }: { data: PatientData }) {
       {intake?.low_intake && <Notice status="warning">{LOW_RULE}</Notice>}
 
       <Card>
-        <Card.Body className="gap-1">
-          <Card.Description>Dnes snědeno</Card.Description>
-          <Typography type="h2" weight="bold" className="text-accent">
-            {today ? Math.round(today.energy_kj / KJ_PER_KCAL) : 0} kcal
-          </Typography>
-          <Typography color="muted">
-            Bílkoviny {today ? Math.round(today.protein_g) : 0} g · jídel: {today?.meals ?? 0}
-          </Typography>
+        <Card.Body className="flex-row items-center gap-3">
+          <View className="flex-1 gap-1">
+            <Card.Description>Dnes snědeno</Card.Description>
+            <Typography type="h2" weight="bold" className="text-accent">
+              {today ? Math.round(today.energy_kj / KJ_PER_KCAL) : 0} kcal
+            </Typography>
+            <Typography color="muted">
+              Bílkoviny {today ? Math.round(today.protein_g) : 0} g · jídel: {today?.meals ?? 0}
+            </Typography>
+          </View>
+          <Mascot mood={intake?.low_intake ? 'worried' : today?.meals ? 'happy' : 'default'} size={84} />
         </Card.Body>
       </Card>
 
