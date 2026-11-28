@@ -137,6 +137,38 @@ def correct(after_id: str, fractions_left: list[float]) -> dict:
     return data
 
 
+def discard(after_id: str, retake_before: bool = False) -> dict:
+    """Throw away an after photo taken of the wrong tray (or paired with the wrong before photo).
+
+    The leftovers Task and its intake Observation become cancelled, so the meal no longer counts
+    and the tray waits for an after photo again. `retake_before`: the before photo was the wrong one,
+    so its tray Task is cancelled as well and a new before photo starts over."""
+    s = fhir_store._session()
+    task = fhir_store._search_one(s, "Task", {"identifier": f"{LEFTOVERS_ID_SYSTEM}|{after_id}"})
+    if not task:
+        raise LookupError(f"no leftovers job for DocumentReference/{after_id}")
+    if task.get("status") in ("requested", "in-progress"):
+        raise ValueError("leftovers are still being estimated")
+    reason = {"text": "before photo retaken" if retake_before else "after photo retaken"}
+    if task.get("status") != "cancelled":
+        _save(s, task, "cancelled", statusReason=reason)
+    obs_ref = output(task, "intake-observation")
+    if obs_ref:
+        obs = fhir_store.get("Observation", _ref_id(obs_ref["reference"], "Observation"), s)
+        if obs.get("status") != "cancelled":
+            fhir_store._write(s, "PUT", f"Observation/{obs['id']}",
+                              {k: v for k, v in obs.items() if k != "meta"} | {"status": "cancelled"})
+    before_id = before_doc_id(task)
+    if retake_before and before_id:
+        before_task = fhir_store._search_one(s, "Task", {"identifier": f"{TASK_ID_SYSTEM}|{before_id}"})
+        if before_task and before_task.get("status") != "cancelled":
+            _save(s, before_task, "cancelled", statusReason=reason)
+    patient_id = _ref_id(task["for"]["reference"], "Patient")
+    _sync_patient_flag(patient_id, s)
+    return {"after_document_reference_id": after_id, "before_document_reference_id": before_id,
+            "before_cancelled": bool(retake_before and before_id)}
+
+
 def unfinished_task_ids() -> list[str]:
     s = fhir_store._session()
     bundle = fhir_store._check(s.get(fhir_store._url("Task"), params={
@@ -161,7 +193,7 @@ def task_view(task: Resource) -> dict:
 def pick_open_tray(tray_tasks: list[Resource], leftover_tasks: list[Resource]) -> Resource | None:
     """Newest completed, menu-matched before-photo Task that has no after photo yet."""
     done = {i["value"] for t in leftover_tasks for i in t.get("identifier", [])
-            if i.get("system") == LEFTOVERS_OF_SYSTEM and t.get("status") != "failed"}
+            if i.get("system") == LEFTOVERS_OF_SYSTEM and t.get("status") not in ("failed", "cancelled")}
     for t in tray_tasks:  # newest first
         doc = _ref_id(t.get("focus", {}).get("reference"), "DocumentReference")
         match = output(t, "tray-match")

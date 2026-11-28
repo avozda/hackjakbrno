@@ -237,3 +237,29 @@ def test_task_view_parses_result():
             "output": [{"type": {"text": "leftovers"}, "valueString": json.dumps({"items": []})}]}
     assert leftovers.task_view(task) == {"status": "completed", "task_id": "t", "updated_at": "x",
                                          "result": {"items": []}}
+
+
+def test_discard_wrong_tray(fake):
+    with TestClient(main.app) as client:
+        before_id = client.post("/v1/patients/p1/photos", files={"file": ("b.jpg", BEFORE)}).json()["document_reference_id"]
+        after_id = client.post(f"/v1/photos/{before_id}/after", files={"file": ("a.jpg", AFTER)}).json()["document_reference_id"]
+        obs_id = client.get(f"/v1/photos/{after_id}/leftovers").json()["result"]["fhir"]["observation"]
+        assert client.get("/v1/patients/p1/open-tray").json()["before_document_reference_id"] is None
+
+        # wrong after photo: the meal no longer counts and the tray waits for an after photo again
+        r = client.post(f"/v1/photos/{after_id}/discard", json={"retake": "after"})
+        assert r.status_code == 200, r.text
+        assert r.json()["before_cancelled"] is False
+        assert client.get(f"/v1/photos/{after_id}/leftovers").json()["status"] == "cancelled"
+        assert fake.db[("Observation", obs_id)]["status"] == "cancelled"
+        assert client.get("/v1/patients/p1/open-tray").json()["before_document_reference_id"] == before_id
+
+        # a new after photo, then the before photo turns out to be the wrong one
+        after2 = client.post(f"/v1/photos/{before_id}/after", files={"file": ("a.jpg", AFTER)}).json()["document_reference_id"]
+        r = client.post(f"/v1/photos/{after2}/discard", json={"retake": "before"})
+        assert r.json()["before_cancelled"] is True
+        assert client.get(f"/v1/photos/{before_id}/tray").json()["status"] == "cancelled"
+        assert client.get("/v1/patients/p1/open-tray").json()["before_document_reference_id"] is None
+
+        assert client.post("/v1/photos/nope/discard", json={}).status_code == 404
+        assert client.post(f"/v1/photos/{after2}/discard", json={"retake": "x"}).status_code == 422
