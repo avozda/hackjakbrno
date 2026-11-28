@@ -17,7 +17,8 @@ import { ScanScreen } from '../ScanScreen';
 import { RoleScreen } from '../RoleScreen';
 
 // Sample data for the dev gallery: the real FNUSA diet-3 Monday lunch and a week of intake.
-const patient: Patient = { patient_id: '6', code: 'c71a02b80e60ac9be215834f435f984e' };
+// Made-up patient: no real record behind this id or code.
+const patient: Patient = { patient_id: 'sample', code: '000000000000000000000000dev0984e' };
 const noop = () => undefined;
 
 const at = (daysAgo: number, hour: number) => {
