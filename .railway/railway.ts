@@ -67,8 +67,21 @@ export default defineRailway(() => {
     },
   });
 
+  // Live demo: the Expo app built for web (react-native-web), served by Caddy. Railway builds it
+  // from mobile/ (mobile/Dockerfile.web: `expo export --platform web`, then a static SPA).
+  const web = service("web", {
+    source: github(REPO, { branch: "main", rootDirectory: "mobile", checkSuites: true }),
+    // No watch patterns: they would also filter `railway up mobile --path-as-root` uploads.
+    build: { builder: "DOCKERFILE", dockerfilePath: "Dockerfile.web" },
+    replicas: { [REGION]: 1 },
+    deploy: { restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 5 },
+    env: {
+      EXPO_PUBLIC_API_URL: "https://api-production-7a0605e8.up.railway.app", // inlined into the bundle at build time
+    },
+  });
+
   return project("hackjakbrno", {
     variables: { managed: true },
-    resources: [iris, api, irisData],
+    resources: [iris, api, web, irisData],
   });
 });

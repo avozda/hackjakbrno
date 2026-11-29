@@ -1,4 +1,5 @@
 import { File } from 'expo-file-system';
+import { Platform } from 'react-native';
 
 import { API_URL } from './config';
 
@@ -80,13 +81,26 @@ export async function resolvePatient(code: string): Promise<Patient> {
   return parse<Patient>(res, 'Patient lookup');
 }
 
+// Native: expo-file-system's File (SDK 58's fetch wants Blob-like parts with bytes()).
+// Web: expo-file-system has no File there; the photo URI is a blob:/data: URL, so read it as a Blob.
+async function photoForm(photo: PhotoFile): Promise<FormData> {
+  const form = new FormData();
+  if (Platform.OS === 'web') {
+    const blob = await (await globalThis.fetch(photo.uri)).blob();
+    const ext = blob.type === 'image/png' ? 'png' : 'jpg';
+    form.append('file', blob, `photo.${ext}`);
+  } else {
+    form.append('file', new File(photo.uri));
+  }
+  return form;
+}
+
 // `headers`: extra request headers, e.g. X-Fake-AI from the debug menu (app/tray/fake_ai.py).
 export async function uploadPlatePhoto(patientId: string, photo: PhotoFile, headers: Record<string, string> = {}): Promise<StoredPhoto> {
   // SDK 58's global fetch (expo/fetch) only accepts Blob-like parts with bytes(), not React
   // Native's old { uri, name, type } objects. expo-file-system's File is one; its name and
   // MIME type (from the .jpg extension) become the part's filename and Content-Type.
-  const form = new FormData();
-  form.append('file', new File(photo.uri));
+  const form = await photoForm(photo);
   const res = await fetch(url(`/v1/patients/${encodeURIComponent(patientId)}/photos`), {
     method: 'POST',
     headers: { Accept: 'application/json', ...headers },
@@ -200,8 +214,7 @@ export async function uploadAfterPhoto(
   photo: PhotoFile,
   headers: Record<string, string> = {},
 ): Promise<AfterPhoto> {
-  const form = new FormData();
-  form.append('file', new File(photo.uri));
+  const form = await photoForm(photo);
   const res = await fetch(url(`/v1/photos/${encodeURIComponent(beforeDocumentReferenceId)}/after`), {
     method: 'POST',
     headers: { Accept: 'application/json', ...headers },

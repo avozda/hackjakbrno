@@ -1,4 +1,1 @@
-"""Vision pipeline: before/after tray photos -> eaten fraction per component -> energy and protein.
-
-See docs/model.md for the design.
-"""
+"""Kitchen meal context (menu.py + kontext_jidel.csv) for the leftover prompt."""

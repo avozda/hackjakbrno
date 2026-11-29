@@ -23,17 +23,9 @@ SATURDAY_D3 = [
     Recipe("Ob", "*rizoto s masem,zeleninou a sýrem d.3,9,BLP", 3491.50, 43.13, 0, 0),
     Recipe("Ob", "salát okurkový - N", 226.56, 0.61, 0, 0),
 ]
-HINTS = [
-    {"name": RECIPES[0].name, "fraction_left": 0.4, "confidence": "ok", "method": "soup_level"},
-    {"name": RECIPES[1].name, "fraction_left": None, "confidence": "neurceno", "method": "not_found"},
-    {"name": RECIPES[2].name, "fraction_left": 0.0, "confidence": "nizka", "method": "area"},
-    {"name": RECIPES[3].name, "fraction_left": 1.0, "confidence": "ok", "method": "area"},
-]
-# sha256 of the texts produced by the committed app/tray/leftovers.py build_prompt(RECIPES) and
-# app/vision/hints.py prompt_block(HINTS) before the switches existed (checked at 3b12ad6): the default
-# must not drift.
+# sha256 of the text produced by the committed app/tray/leftovers.py build_prompt(RECIPES) before the
+# switches existed (checked at 3b12ad6): the default must not drift.
 HEAD_PROMPT_SHA = "46c3aaf768ff31efcd93de7b176fe7266401b6a0de3954213eca0921dae38de8"
-HEAD_HINTS_BLOCK_SHA = "9a7e0213d847b0e630b3fdbd8fb282f73083617d0b46d6407c222af43ff986ab"
 SWITCHES = ("LEFTOVER_PROMPT", "LEFTOVER_HINTS", "LEFTOVER_CROPS", "LEFTOVER_PREPROCESS")
 
 
@@ -102,10 +94,6 @@ def run(backend, recipes=RECIPES, **env):
         mp.undo()
 
 
-def fake_hints(monkeypatch, hints=HINTS):
-    hints_mod = importlib.import_module("app.vision.hints")
-    monkeypatch.setattr(hints_mod, "leftover_hints", lambda b, a, r: hints)
-    return hints_mod
 
 
 # ---------------------------------------------------------------- default v2; v1 = the committed behaviour
@@ -124,13 +112,6 @@ def test_v1_prompt_is_the_committed_one(env):
     assert sha(be.prompts[0]) == HEAD_PROMPT_SHA == sha(leftovers.build_prompt(RECIPES))
 
 
-def test_v1_with_preprocess_appends_the_committed_hints_block(monkeypatch):
-    fake_hints(monkeypatch)
-    be = OldBackend([v1_reply([0.0, 1.0, 0.25, 0.0])])
-    r = run(be, LEFTOVER_PROMPT="v1", LEFTOVER_PREPROCESS="vision")
-    block = be.prompts[0][len(leftovers.build_prompt(RECIPES)):]
-    assert be.prompts[0].startswith(leftovers.build_prompt(RECIPES)) and sha(block) == HEAD_HINTS_BLOCK_SHA
-    assert r.preprocess == HINTS and not any("disagree" in w for w in r.warnings)
 
 
 def test_v1_new_backend_gets_no_extra_arguments():
@@ -384,66 +365,14 @@ def test_saturday_d3_v2_prompt_snapshot():
     assert "served together" not in p  # only the risotto is on a plate
 
 
-# ---------------------------------------------------------------- LEFTOVER_HINTS=check
-def test_check_keeps_numbers_out_and_flags_disagreement(monkeypatch):
-    fake_hints(monkeypatch)
-    be = OldBackend([v1_reply([0.0, 1.0, 0.25, 0.9])])  # kapusta: model 0.9 vs local 1.0 ok; soup 0.0 vs 0.4 off
-    r = run(be, LEFTOVER_PREPROCESS="vision", LEFTOVER_HINTS="check")
-    v2_prompt = leftovers.build_prompt_v2(RECIPES, leftovers._meal_context(RECIPES))
-    assert be.prompts[0] == v2_prompt  # the local numbers do not anchor the model
-    assert "model and local measurement disagree on 'polévka drůbeží s drobením N + D': model 0.00, local 0.40" \
-        in r.warnings
-    assert r.items[0]["confidence"] == "low" and r.items[3]["confidence"] == "high"
-    assert r.needs_confirmation and r.preprocess == HINTS
-
-
-def test_check_agreement_and_prompt_mode(monkeypatch):
-    fake_hints(monkeypatch)
-    r = run(OldBackend([v1_reply([0.3, 1.0, 0.1, 1.0], overall=0.6)]), LEFTOVER_PREPROCESS="vision",
-            LEFTOVER_HINTS="check")
-    assert not r.needs_confirmation and r.warnings == []
-    be = OldBackend([v1_reply([0.0, 1.0, 0.25, 0.9])])
-    r = run(be, LEFTOVER_PREPROCESS="vision")  # default: numbers go into the prompt, no comparison
-    assert "about 40 % left" in be.prompts[0] and not any("local measurement" in w for w in r.warnings)
-
-
 # ---------------------------------------------------------------- LEFTOVER_CROPS=1
 CROPS = [{"items": [2, 3], "before": jpeg(), "after": jpeg()}]
 
 
-def test_crops_on_go_to_the_backend(monkeypatch):
-    hints_mod = importlib.import_module("app.vision.hints")
-    monkeypatch.setattr(hints_mod, "container_crops", lambda b, a, r: CROPS)
-    be = NewBackend([v1_reply([0.0, 1.0, 0.25, 0.0])])
-    r = run(be, LEFTOVER_CROPS="1")
-    assert be.kwargs[0]["crops"] == CROPS and be.prompts[0].endswith(leftovers.CROPS_NOTE)
-    assert r.warnings == []
-    old = OldBackend([v1_reply([0.0, 1.0, 0.25, 0.0])])
-    run(old, LEFTOVER_CROPS="1")  # a 3-argument backend still works, it just gets no close-ups
-    assert len(old.prompts) == 1
 
 
-def test_crops_unavailable_or_off(monkeypatch):
-    hints_mod = importlib.import_module("app.vision.hints")
-    calls = []
-    monkeypatch.setattr(hints_mod, "container_crops", lambda b, a, r: calls.append(1))
-    be = NewBackend([v1_reply([0.0, 1.0, 0.25, 0.0])])
-    r = run(be, LEFTOVER_CROPS="1")
-    assert calls == [1] and be.kwargs[0]["crops"] is None and "container close-ups unavailable" in r.warnings
-    assert be.prompts[0] == leftovers.build_prompt_v2(RECIPES, leftovers._meal_context(RECIPES))
-    run(NewBackend([v1_reply([0.0, 1.0, 0.25, 0.0])]))
-    assert calls == [1]  # off: never computed
 
 
-def test_container_crops_never_raises_and_crop_size():
-    hints_mod = importlib.import_module("app.vision.hints")
-    assert hints_mod.container_crops(b"not a jpeg", b"x", RECIPES) is None
-    assert hints_mod.container_crops(jpeg(), jpeg(), []) is None
-    import numpy as np
-
-    img = np.zeros((1200, 1600, 3), dtype=np.uint8)
-    out = Image.open(io.BytesIO(hints_mod._crop_jpeg(img, (100, 100, 1500, 700))))
-    assert max(out.size) <= hints_mod.CROP_MAX_EDGE
 
 
 # ---------------------------------------------------------------- LlmBackend.ask (LangChain mocked)

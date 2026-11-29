@@ -3,7 +3,7 @@ IAD    := submodules/iris-agentic-dev
 PY     := .venv/bin/python
 
 .PHONY: help setup submodules venv env tools check-llm iris-up iris-down iris-reset iris-shell jupyter data update mobile-install mobile wristband \
-        kitchen fhir-sql iris-interop ollama-model eval-tags synthetic-afters review-afters eval-leftovers api api-image iris-image modal-deploy test
+        kitchen fhir-sql iris-interop ollama-model eval-tags synthetic-afters review-afters eval-leftovers api api-image iris-image modal-deploy web-deploy test
 
 help:            ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -94,6 +94,9 @@ iris-image:      ## Build the Railway IRIS image (IRIS_PASSWORD=... required)
 
 modal-deploy:    ## Deploy the tag model (vLLM, Qwen3-VL-2B) to Modal; MIN_CONTAINERS=1 keeps a GPU warm
 	MIN_CONTAINERS=$(or $(MIN_CONTAINERS),0) .venv/bin/modal deploy deploy/modal/tag_model.py
+
+web-deploy:      ## Deploy the web build of the app (react-native-web) to Railway's `web` service; Railway builds it
+	PATH=$$HOME/.railway/bin:$$PATH railway up mobile --path-as-root --service web --ci
 
 test:            ## Run the unit tests
 	$(PY) -m pytest -q tests

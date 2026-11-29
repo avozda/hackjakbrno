@@ -18,6 +18,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Request, Response, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -108,6 +109,15 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="stoptusinapp api", lifespan=lifespan)
+# The web build of the app (Railway `web` service) calls the api from another origin. No cookies are
+# used, so any origin is fine; CORS_ORIGINS (comma-separated) narrows it.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o.strip() for o in os.environ.get("CORS_ORIGINS", "*").split(",") if o.strip()],
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["*"],
+)
 
 from app.api import patients  # noqa: E402  the nurse's recent-patient list
 

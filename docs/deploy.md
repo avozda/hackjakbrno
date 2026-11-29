@@ -63,6 +63,7 @@ railway domain --service api    # public https URL for the app (EXPO_PUBLIC_API_
 | Task | Command |
 |---|---|
 | Redeploy the api after code changes | `railway up --service api` |
+| Live demo (Expo web build, https://web-production-43f31dba.up.railway.app) | pushes to main touching `mobile/` redeploy it; manual: `make web-deploy`. Railway builds `mobile/Dockerfile.web` (`expo export --platform web`, Caddy SPA) |
 | Logs | `railway logs --service api` / `--service iris`, `modal app logs tag-model` |
 | Keep a GPU warm for a demo (~$0.8/h on L4) | `MIN_CONTAINERS=1 make modal-deploy`, back to `make modal-deploy` afterwards |
 | Change Railway settings | edit `.railway/railway.ts`, `railway config plan`, `railway config apply` |
