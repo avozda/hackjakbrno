@@ -2,9 +2,13 @@ import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
 
 import { API_URL } from './config';
+import { simulatedFetch } from './dev/netSim';
 
 // Client for the api service (app/api/main.py). The server resolves wristbands to FHIR
 // Patients, stores photos in IRIS and reads each photo's tray tag in the background.
+
+// Every api call goes through this; in development the debug menu can make it a bad network.
+const fetch = simulatedFetch;
 
 export type Patient = { patient_id: string; code: string };
 
@@ -121,10 +125,11 @@ export async function getTrayStatus(documentReferenceId: string): Promise<TraySt
 export async function waitForTray(
   documentReferenceId: string,
   onUpdate?: (status: TrayStatus) => void,
-  { intervalMs = 2000, timeoutMs = 4 * 60 * 1000 } = {},
+  { intervalMs = 2000, timeoutMs = 4 * 60 * 1000, stopped = (): boolean => false } = {},
 ): Promise<TrayStatus> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
+    if (stopped()) throw new Error('stopped');
     const status = await getTrayStatus(documentReferenceId);
     onUpdate?.(status);
     if (status.status === 'completed' || status.status === 'failed') return status;
@@ -232,10 +237,11 @@ export async function getLeftovers(afterDocumentReferenceId: string): Promise<Le
 
 export async function waitForLeftovers(
   afterDocumentReferenceId: string,
-  { intervalMs = 2000, timeoutMs = 4 * 60 * 1000 } = {},
+  { intervalMs = 2000, timeoutMs = 4 * 60 * 1000, stopped = (): boolean => false } = {},
 ): Promise<LeftoverStatus> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
+    if (stopped()) throw new Error('stopped'); // the screen waiting for it is gone
     const status = await getLeftovers(afterDocumentReferenceId);
     if (status.status === 'completed' || status.status === 'failed') return status;
     if (Date.now() > deadline) throw new Error('Leftover estimate is taking too long, try again later');
@@ -271,7 +277,7 @@ export async function getIntake(patientId: string): Promise<IntakeSummary> {
 
 // --- Recent patients (nurse view) -------------------------------------------------------------
 
-// Newest tray of a patient as GET /v1/ward/patients reports it (app/api/ward.py tray_state).
+// Newest tray of a patient as GET /v1/ward/patients reports it (app/api/patients.py tray_state).
 export type TrayState = {
   state: 'none' | 'reading' | 'failed' | 'unmatched' | 'served' | 'estimating' | 'collected';
   before_document_reference_id?: string;
@@ -281,7 +287,7 @@ export type TrayState = {
   at?: string;
 };
 
-export type PatientState = { patient_id: string; code: string | null; found: boolean; low_intake: boolean; tray: TrayState };
+export type PatientState = { patient_id: string; found: boolean; low_intake: boolean; tray: TrayState };
 
 // State of several patients in one call, in the order asked for.
 export async function getPatientStates(ids: string[]): Promise<PatientState[]> {

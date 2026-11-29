@@ -1,7 +1,7 @@
-import { ListGroup, Typography } from 'heroui-native';
+import { Button, ListGroup, Typography } from 'heroui-native';
 import { View } from 'react-native';
 
-import { getLang, LANGS, setLang, t, tIn, useLang, type Lang } from './i18n';
+import { LANGS, setLang, t, tIn, useLang, type Lang } from './i18n';
 import { Icon } from './icons';
 import { Page, TopBar } from './layout';
 import { Mascot } from './Mascot';
@@ -40,22 +40,30 @@ export function LanguagePicker({ title = true, onPick }: { title?: boolean; onPi
 }
 
 // Very first screen: the language, before the intro. The heading is in all three languages,
-// the phone's own one first, since nobody can be expected to read the others yet.
+// the phone's own one first, since nobody can be expected to read the others yet. A tap only
+// selects (the screen switches to that language at once, so the choice can be read); the button
+// confirms, so a mis-tap is not carried into the rest of the app.
 export function LanguageScreen({ onDone }: { onDone: () => void }) {
-  const first = getLang();
+  const first = useLang();
   const others = LANGS.filter((l) => l.code !== first).map((l) => tIn(l.code, 'lang.title'));
   return (
     <View className="flex-1 bg-background">
       <TopBar />
-      <Page>
+      <Page
+        footer={
+          <Button size="lg" onPress={onDone}>
+            {t('lang.continue')}
+          </Button>
+        }
+      >
         <View className="items-center pt-2">
-          <Mascot size={96} />
+          <Mascot size={72} />
         </View>
         <View className="gap-1">
           <Typography.Heading type="h3">{tIn(first, 'lang.title')}</Typography.Heading>
           <Typography color="muted">{others.join(' · ')}</Typography>
         </View>
-        <LanguagePicker title={false} onPick={onDone} />
+        <LanguagePicker title={false} />
       </Page>
     </View>
   );

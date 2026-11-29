@@ -49,6 +49,17 @@ export async function saveNurseScanned(): Promise<void> {
   await AsyncStorage.setItem(NURSE_SCANNED_KEY, '1');
 }
 
+// One-time tips (coach marks), e.g. 'savedMeal': where a confirmed meal went. Shown once per phone.
+const TIP_PREFIX = 'porce.tip.';
+
+export async function loadTipSeen(tip: string): Promise<boolean> {
+  return (await AsyncStorage.getItem(TIP_PREFIX + tip)) === '1';
+}
+
+export async function saveTipSeen(tip: string): Promise<void> {
+  await AsyncStorage.setItem(TIP_PREFIX + tip, '1');
+}
+
 // Nurse view: the patients scanned on this phone, last opened first, so the nurse switches between
 // them from a list instead of scanning the wristband again.
 const RECENT_KEY = 'porce.nurseRecent';

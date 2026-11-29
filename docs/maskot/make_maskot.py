@@ -54,7 +54,7 @@ CIRC = 2 * math.pi * R
 MOODS: dict[str, tuple[str, str, float, str]] = {
     "default": ("Základní", "úvod, prázdné stavy", 1.0, "red"),
     "happy": ("Snědeno", "odesláno, porce snědená", 1.0, "red"),
-    "worried": ("Málo snědeno", "upozornění na nízký příjem", 0.3, "warn"),
+    "worried": ("Málo snědeno", "upozornění na nízký příjem", 0.0, "warn"),
     "photo": ("Fotí", "výzva k focení tácu", 1.0, "red"),
     "thinking": ("Přemýšlí", "čekání na odhad", 0.65, "red"),
 }
@@ -279,6 +279,21 @@ export function mascotSvg(mood: MascotMood, c: MascotColors, fraction?: number):
   const ring = RINGS[mood];
   const [behind, front] = PARTS[mood];
   return `{SVG_OPEN}${{fill(behind, c)}}${{plate(c, fraction ?? ring.fraction, c[ring.color])}}${{fill(front, c)}}</svg>`;
+}}
+
+// The same figure split for animating the rim natively (Mascot.tsx): `back` is everything up to
+// the plate with its empty track, `front` the face and hands on top; the coloured arc goes between
+// them, drawn from PLATE. `ring` is what the rim shows without a real fraction.
+export const PLATE = {{ cx: CX, cy: CY, r: R, width: 13, circ: CIRC }};
+
+export function mascotLayers(mood: MascotMood, c: MascotColors): {{ back: string; front: string; ring: {{ fraction: number; color: string }} }} {{
+  const ring = RINGS[mood];
+  const [behind, front] = PARTS[mood];
+  return {{
+    back: `{SVG_OPEN}${{fill(behind, c)}}${{plate(c, 0, '')}}</svg>`,
+    front: `{SVG_OPEN}${{fill(front, c)}}</svg>`,
+    ring: {{ fraction: ring.fraction, color: c[ring.color] }},
+  }};
 }}
 
 // Smallest form (16-32 px): the dot of the wordmark, viewBox 64 x 64.

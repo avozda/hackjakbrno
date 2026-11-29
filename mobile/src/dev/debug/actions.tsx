@@ -9,7 +9,11 @@ import { isWristbandCode, resolvePatient, uploadAfterPhoto, uploadPlatePhoto, wa
 import { API_URL } from '../../config';
 import { loadPairedPatient, saveIntroSeen, savePairedPatient, saveRole, shortCode, type Role } from '../../storage';
 import { devServer } from '../DevBridge';
+import { fakeAiHeaders, fakeAiProblem } from '../fakeAi';
 import { FakeMealForm } from './FakeMealForm';
+import { samplePair } from './samples';
+import { StayForm } from './StayForm';
+import { NetworkForm } from './NetworkForm';
 import { debugHooks } from './hooks';
 import { PatientQr } from './PatientQr';
 
@@ -35,21 +39,6 @@ async function appKeys(): Promise<string[]> {
   return (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(APP_PREFIX));
 }
 
-const pick = <T,>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
-
-// A random before/after pair from the repo (served by the Metro dev server, metro.config.js),
-// downloaded to the phone's cache so it can be uploaded like a camera photo.
-async function samplePair(base: string): Promise<{ name: string; before: File; after: File }> {
-  const pairs = (await (await fetch(`${base}/__dev/samples`)).json()) as { before: string; after: string }[];
-  if (!pairs.length) throw new Error('Dev server nemá žádné ukázkové fotky.');
-  const pair = pick(pairs);
-  const dir = new Directory(Paths.cache, 'debug-samples');
-  dir.create({ idempotent: true, intermediates: true });
-  const get = (kind: 'before' | 'after', name: string) =>
-    File.downloadFileAsync(`${base}/__dev/sample/${kind}/${name}`, new File(dir, `${kind}-${name}`), { idempotent: true });
-  return { name: pair.after.replace(/\.jpg$/, ''), before: await get('before', pair.before), after: await get('after', pair.after) };
-}
-
 // A random before/after pair through the real api for the paired patient. fakeAi: the api skips
 // the vision model (X-Fake-AI, app/tray/fake_ai.py); the rest of the flow runs as usual.
 async function sendTestMeal(fakeAi: boolean): Promise<string> {
@@ -59,10 +48,11 @@ async function sendTestMeal(fakeAi: boolean): Promise<string> {
   if (!base) return 'Neznám adresu dev serveru.';
   if (fakeAi) {
     // An api without fake-ai support would ignore the header and call Gemini: check first.
-    const health = (await (await fetch(`${API_URL}/health`)).json()) as { fake_ai?: boolean };
-    if (!health.fake_ai) return 'Server zatím neumí testovací jídla bez AI (není nasazený, nebo ALLOW_FAKE_AI=0).';
+    const health = (await (await fetch(`${API_URL}/health`)).json()) as { fake_ai?: boolean; fake_ai_key?: boolean };
+    const problem = fakeAiProblem(health);
+    if (problem) return problem;
   }
-  const headers: Record<string, string> = fakeAi ? { 'X-Fake-AI': '1' } : {};
+  const headers: Record<string, string> = fakeAi ? fakeAiHeaders() : {};
   const pair = await samplePair(base);
   const stored = await uploadPlatePhoto(patient.patient_id, { uri: pair.before.uri }, headers);
   const tray = await waitForTray(stored.document_reference_id, undefined, { intervalMs: fakeAi ? 700 : 2000 });
@@ -93,6 +83,18 @@ function randomCode(): string {
 }
 
 export const DEBUG_ACTIONS: DebugAction[] = [
+  {
+    section: 'Simulace',
+    title: 'Simulovat pobyt v nemocnici',
+    description: 'Nový testovací pacient s 1–14 dny jídel se zpětným datem (bez AI): přehled, graf, varování',
+    run: ({ role, close }) => <StayForm role={role} close={close} />,
+  },
+  {
+    section: 'Simulace',
+    title: 'Simulovat špatnou síť',
+    description: 'Pomalá, výpadková, nemocniční Wi-Fi, zaseknutá nebo offline; jen volání api',
+    run: () => <NetworkForm />,
+  },
   {
     section: 'Pacient',
     title: 'QR náramku',
