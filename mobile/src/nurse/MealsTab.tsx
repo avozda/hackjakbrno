@@ -134,7 +134,7 @@ function Section({ title, count, children }: { title: string; count?: number; ch
 }
 
 // The section says the status; the row shows what was left (the after photo) and how much was
-// eaten: one bar for energy (red to green, see intakeTier), protein as text beside it.
+// eaten: one bar for energy (red, grey when low; see intakeTier), protein as text beside it.
 type RowProps = { meal: IntakeMeal; onPress?: () => void; showDay?: boolean; glow?: boolean; onFound?: (rect: Rect) => void };
 
 function MealRow({ meal, onPress, showDay = true, glow = false, onFound }: RowProps) {

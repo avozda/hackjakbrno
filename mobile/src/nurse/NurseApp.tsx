@@ -64,7 +64,7 @@ export function NurseApp({ onSwitchRole }: { onSwitchRole: () => void }) {
     setScreen('meals');
     setJustSaved(s.afterId);
     toast.show({
-      variant: 'success',
+      variant: 'default',
       label: t('review.savedToast', { meal: s.title ?? t('common.meal') }),
       description: s.percent == null ? undefined : t('review.savedPercent', { percent: Math.round(s.percent) }),
       icon: <Mascot mood="happy" size={40} />,

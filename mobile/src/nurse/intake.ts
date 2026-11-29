@@ -9,8 +9,9 @@ export const LOW_PERCENT = 50; // a meal at or under this share of the served en
 // Server rule (app/api/leftovers.py): 2 of the last 3 meals at or under LOW_PERCENT.
 export const lowRule = () => t('nurse.lowRule', { percent: LOW_PERCENT });
 
-// Colour of an eaten share (0-100 %) in tiers, from red to green: very low, low (the warning line),
-// most, nearly all. Bars use `bar`; numbers use `text` (only the low tiers are coloured, so text
+// Colour of an eaten share (0-100 %) in tiers: very low, low (the warning line), most, nearly all.
+// No green in the app: a bar is the brand red when enough was eaten and grey when it was low.
+// Bars use `bar`; numbers use `text` (only the low tiers are coloured, so text
 // stays readable). The number is always shown next to the colour, so it doesn't rely on hue alone.
 export type IntakeTier = 'veryLow' | 'low' | 'most' | 'all';
 export function intakeTier(percent: number | null | undefined): IntakeTier | null {
@@ -20,13 +21,13 @@ export function intakeTier(percent: number | null | undefined): IntakeTier | nul
   if (percent < 80) return 'most';
   return 'all';
 }
-const BAR: Record<IntakeTier, string> = { veryLow: 'bg-danger', low: 'bg-warning', most: 'bg-success/60', all: 'bg-success' };
+const BAR: Record<IntakeTier, string> = { veryLow: 'bg-muted', low: 'bg-muted', most: 'bg-accent', all: 'bg-accent' };
 const TEXT: Record<IntakeTier, string> = { veryLow: 'text-danger', low: 'text-warning', most: '', all: '' };
 export const intakeBar = (percent: number | null | undefined) => BAR[intakeTier(percent) ?? 'veryLow'];
 export const intakeText = (percent: number | null | undefined) => TEXT[intakeTier(percent) ?? 'all'];
-export const intakeChip = (percent: number | null | undefined): 'danger' | 'warning' | 'success' => {
+export const intakeChip = (percent: number | null | undefined): 'danger' | 'warning' | 'default' => {
   const tier = intakeTier(percent);
-  return tier === 'veryLow' ? 'danger' : tier === 'low' ? 'warning' : 'success';
+  return tier === 'veryLow' ? 'danger' : tier === 'low' ? 'warning' : 'default';
 };
 
 // Newest first; older servers only send the last 3.

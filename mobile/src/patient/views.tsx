@@ -203,7 +203,7 @@ function useStepMotion(state: StepState) {
 
 function StepRow({ n, state, title, text, line = false, thumb, onThumb }: StepRowProps) {
   const motion = useStepMotion(state);
-  const circle = state === 'done' ? 'bg-success' : state === 'active' ? 'bg-accent' : 'bg-surface-secondary';
+  const circle = state === 'done' ? 'bg-muted' : state === 'active' ? 'bg-accent' : 'bg-surface-secondary';
   return (
     <View className="flex-row gap-3" accessibilityLabel={`${n}. ${title}. ${state === 'done' ? `${t('common.done')}. ` : ''}${text}`}>
       <View className="items-center">
@@ -218,7 +218,7 @@ function StepRow({ n, state, title, text, line = false, thumb, onThumb }: StepRo
         </Animated.View>
         {line && (
           <Animated.View
-            className={`my-1 w-0.5 flex-1 rounded-full ${state === 'done' ? 'bg-success' : 'bg-border'}`}
+            className={`my-1 w-0.5 flex-1 rounded-full ${state === 'done' ? 'bg-muted' : 'bg-border'}`}
             style={[{ transformOrigin: 'top' }, motion.lineStyle]}
           />
         )}

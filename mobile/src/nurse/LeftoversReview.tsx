@@ -268,17 +268,27 @@ export function LeftoversReview({ result, recipes, editable = false, initialOpen
 
 // Pinned footer of a review: while some items still need a look it takes the nurse to the next
 // one (scrolls there and opens it); then it confirms.
-export function ConfirmFooter({ unsure, busy, onCheck, onConfirm }: { unsure: number; busy: boolean; onCheck: () => void; onConfirm: () => void }) {
-  if (unsure > 0) {
-    return (
-      <Button size="lg" variant="secondary" onPress={onCheck} className="border border-warning">
-        {unsure === 1 ? t('leftovers.toCheckOne') : t('leftovers.toCheckMany', { n: unsure })}
-      </Button>
-    );
-  }
+// `onDecline`: the comparison itself is invalid (e.g. the same photo sent twice), so there is
+// nothing to correct: the nurse drops the meal instead of confirming it.
+type ConfirmFooterProps = { unsure: number; busy: boolean; onCheck: () => void; onConfirm: () => void; onDecline?: () => void };
+
+export function ConfirmFooter({ unsure, busy, onCheck, onConfirm, onDecline }: ConfirmFooterProps) {
   return (
-    <Button size="lg" isDisabled={busy} onPress={onConfirm}>
-      {t('leftovers.confirm')}
-    </Button>
+    <>
+      {unsure > 0 ? (
+        <Button size="lg" variant="secondary" onPress={onCheck} className="border border-warning">
+          {unsure === 1 ? t('leftovers.toCheckOne') : t('leftovers.toCheckMany', { n: unsure })}
+        </Button>
+      ) : (
+        <Button size="lg" isDisabled={busy} onPress={onConfirm}>
+          {t('leftovers.confirm')}
+        </Button>
+      )}
+      {onDecline && (
+        <Button variant="ghost" size="sm" isDisabled={busy} onPress={onDecline}>
+          <Button.Label className="text-danger">{t('review.decline')}</Button.Label>
+        </Button>
+      )}
+    </>
   );
 }

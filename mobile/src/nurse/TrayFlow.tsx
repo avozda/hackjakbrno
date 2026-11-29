@@ -170,7 +170,16 @@ export function TrayFlow({ patient, start, onClose, onLeave, onRetake }: TrayFlo
   const trayQuestion = state.name === 'review' && current.kind === 'after' && state.result.same_tray === false && !sameTray && !!onRetake;
   if (state.name === 'review' && !trayQuestion) {
     const { afterId, tray } = state;
-    footer = <ConfirmFooter unsure={unsure} busy={saving} onCheck={checkNext} onConfirm={() => confirm(afterId, tray)} />;
+    const beforeId = current.kind === 'after' ? current.beforeId : null;
+    footer = (
+      <ConfirmFooter
+        unsure={unsure}
+        busy={saving}
+        onCheck={checkNext}
+        onConfirm={() => confirm(afterId, tray)}
+        onDecline={onRetake && beforeId ? () => onRetake('discard', beforeId, afterId) : undefined}
+      />
+    );
   } else if (state.name === 'tray' && !issue) {
     // The tag is read and stored; the nurse only says whether it matches the paper tag.
     footer = (

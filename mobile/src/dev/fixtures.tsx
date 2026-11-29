@@ -4,7 +4,8 @@ import { View } from 'react-native';
 import type { IntakeMeal, LeftoverResult, Patient, Recipe } from '../api';
 import { Page, TopBar } from '../layout';
 import type { PatientData } from '../nurse/intake';
-import { LeftoversReview } from '../nurse/LeftoversReview';
+import { CoachMark } from '../CoachMark';
+import { ConfirmFooter, LeftoversReview } from '../nurse/LeftoversReview';
 import { MacroCard } from '../nurse/MacroCard';
 import { NurseTabs } from '../nurse/NurseApp';
 import { PatientInfo } from '../nurse/PatientInfo';
@@ -76,10 +77,10 @@ const detailIntake = {
   percent_eaten: { energy: 49, protein: 43 },
 };
 
-const framed = (title: string, children: ReactNode) => (
+const framed = (title: string, children: ReactNode, footer?: ReactNode) => (
   <View className="flex-1 bg-background">
     <TopBar onBack={noop} title={title} />
-    <Page>{children}</Page>
+    <Page footer={footer}>{children}</Page>
   </View>
 );
 
@@ -91,7 +92,8 @@ export const FIXTURES: { name: string; element: ReactNode }[] = [
   { name: '02-nurse-prehled', element: <NurseTabs patient={patient} data={full} screen="overview" capturing={false} onScreen={noop} onNew={noop} onAfterPhoto={noop} onReview={noop} /> },
   { name: '03-nurse-prehled-empty', element: <NurseTabs patient={patient} data={{ ...base, intake: { days: [], recent_meals: [], meals: [], low_intake: false, rule: '' } }} screen="overview" capturing={false} onScreen={noop} onNew={noop} onAfterPhoto={noop} onReview={noop} /> },
   { name: '04-nurse-jidla', element: <NurseTabs patient={patient} data={waiting} screen="meals" capturing={false} onScreen={noop} onNew={noop} onAfterPhoto={noop} onReview={noop} /> },
-  { name: '05-nurse-kontrola', element: framed('Kontrola · …984e', <LeftoversReview result={estimate} recipes={recipes} editable />) },
+  { name: '04c-nurse-coach', element: <><View className="flex-1 bg-background"><View className="absolute left-4 right-4 h-24 rounded-3xl bg-surface" style={{ top: 208 }} /></View><CoachMark target={{ x: 16, y: 208, width: 382, height: 96 }} title="Jídlo je uložené" text="Potvrzená jídla najdete tady v Jídlech." button="Rozumím" onDone={noop} /></> },
+  { name: '05-nurse-kontrola', element: framed('Kontrola · …984e', <LeftoversReview result={estimate} recipes={recipes} editable />, <ConfirmFooter unsure={0} busy={false} onCheck={noop} onConfirm={noop} onDecline={noop} />) },
   { name: '05b-nurse-kontrola-edit', element: framed('Kontrola · …984e', <LeftoversReview result={estimate} recipes={recipes} editable initialOpen={2} />) },
   { name: '06-nurse-kontrola-saved', element: framed('Kontrola · …984e', <LeftoversReview result={{ ...estimate, confirmed: true }} recipes={recipes} />) },
   { name: '06b-nurse-detail', element: framed('Oběd · so 28. 11.', <><LeftoversReview result={{ ...estimate, confirmed: true }} recipes={recipes} hideTotals summary={<MacroCard intake={detailIntake} />} /></>) },

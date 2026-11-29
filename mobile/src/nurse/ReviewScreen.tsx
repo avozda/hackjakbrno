@@ -70,7 +70,7 @@ export function ReviewScreen({ patient, target, onClose, onRetake }: Props) {
   return (
     <View className="flex-1 bg-background">
       <TopBar onBack={() => onClose()} title={target.title ?? `${target.readOnly ? t('review.detail') : t('tray.review')} · ${shortCode(patient.code)}`} />
-      <Page scrollRef={scroll} footer={editable && !trayQuestion ? <ConfirmFooter unsure={unsure} busy={saving} onCheck={checkNext} onConfirm={confirm} /> : undefined}>
+      <Page scrollRef={scroll} footer={editable && !trayQuestion ? <ConfirmFooter unsure={unsure} busy={saving} onCheck={checkNext} onConfirm={confirm} onDecline={onRetake ? () => onRetake('discard', target.beforeId, target.afterId) : undefined} /> : undefined}>
         <PhotoPair before={photoImageUrl(target.beforeId)} after={photoImageUrl(target.afterId)} />
         {error && <Notice status="danger">{error}</Notice>}
         {!data && !error && <MascotLoading fill={false} />}

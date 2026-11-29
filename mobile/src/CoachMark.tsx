@@ -9,6 +9,8 @@ export type Rect = { x: number; y: number; width: number; height: number };
 type Props = { target: Rect | null; title: string; text: string; button: string; onDone: () => void };
 
 const PAD = 6;
+const RADIUS = 28; // of the cut-out: the card's own corner plus PAD, so the two curves run parallel
+const FRAME = 2000; // width of the dim frame around the cut-out: more than any screen
 const DIM = 'rgba(0,0,0,0.62)';
 
 export function CoachMark({ target, title, text, button, onDone }: Props) {
@@ -24,13 +26,24 @@ export function CoachMark({ target, title, text, button, onDone }: Props) {
     <Modal visible transparent animationType="none" onRequestClose={onDone} statusBarTranslucent>
       <Animated.View entering={FadeIn.duration(220)} style={{ flex: 1 }}>
         <Pressable style={{ flex: 1 }} onPress={onDone} accessibilityLabel={button}>
-          <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: top, backgroundColor: DIM }} />
-          <View style={{ position: 'absolute', left: 0, right: 0, top: bottom, bottom: 0, backgroundColor: DIM }} />
-          <View style={{ position: 'absolute', left: 0, width: left, top, height: bottom - top, backgroundColor: DIM }} />
-          <View style={{ position: 'absolute', left: right, right: 0, top, height: bottom - top, backgroundColor: DIM }} />
+          {/* One view whose very thick border is the dimming: its transparent middle is the cut-out,
+              so the hole gets rounded corners (four rectangles around it could only make a box). */}
           <View
-            className="rounded-2xl border-2 border-accent"
-            style={{ position: 'absolute', left, top, width: right - left, height: bottom - top }}
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: left - FRAME,
+              top: top - FRAME,
+              width: right - left + 2 * FRAME,
+              height: bottom - top + 2 * FRAME,
+              borderWidth: FRAME,
+              borderColor: DIM,
+              borderRadius: RADIUS + FRAME,
+            }}
+          />
+          <View
+            className="border-2 border-accent"
+            style={{ position: 'absolute', left, top, width: right - left, height: bottom - top, borderRadius: RADIUS }}
           />
         </Pressable>
         <View className="absolute left-4 right-4 gap-3 rounded-2xl bg-surface p-4" style={below ? { top: bottom + 12 } : { bottom: height - top + 12 }}>

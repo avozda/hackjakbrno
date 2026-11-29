@@ -183,6 +183,7 @@
 "review.differentTrayHint","Under it: confirming is blocked until one of the three buttons is chosen","Vyberte, jak pokračovat.","Choose how to continue.","Виберіть, як продовжити."
 "review.sameTray","Button: the model is wrong, it is the same tray; unblocks confirming","Je to stejný podnos","It is the same tray","Це той самий піднос"
 "review.retakeAfter","Button: the after photo was wrong, take it again","Vyfotit znovu po jídle","Retake the photo after eating","Сфотографувати знову після їжі"
+"review.decline","Button under Confirm in the leftovers review: the comparison is invalid (e.g. the same photo twice), drop the meal; asks to confirm first","Zamítnout a smazat","Decline and delete","Відхилити й видалити"
 "review.discardMeal","Button + confirm title: drop the whole meal (the before photo was the wrong meal)","Zahodit toto jídlo","Discard this meal","Видалити цей прийом їжі"
 "review.discardMealText","Confirm text before dropping the meal","Fotka před jídlem i po jídle se zahodí a jídlo se nezapočítá do příjmu.","Both photos are discarded and the meal won't count towards intake.","Обидва фото буде видалено, і цей прийом їжі не врахується."
 "leftovers.enterNumber","Input validation","Zadejte číslo.","Enter a number.","Введіть число."
