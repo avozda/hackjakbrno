@@ -4,7 +4,8 @@ import { View } from 'react-native';
 import type { LeftoverResult } from '../api';
 import { t, type StringKey } from '../i18n';
 import { Mascot } from '../Mascot';
-import { LOW_PERCENT } from './intake';
+import { Grow, useGrowOnce } from '../motion';
+import { intakeBar, LOW_PERCENT } from './intake';
 
 type Intake = LeftoverResult['intake'];
 
@@ -18,6 +19,7 @@ const ROWS: { label: StringKey; key: 'energy_kcal' | 'protein_g' | 'carbs_g' | '
 // Eaten vs served for energy and the three macronutrients of one meal.
 export function MacroCard({ intake }: { intake: Intake }) {
   // The mascot's rim shows the eaten share of the energy; worried at or under the low-intake line.
+  const grow = useGrowOnce(`macro:${intake.eaten.energy_kcal}:${intake.served.energy_kcal}`);
   const energy = intake.served.energy_kcal ? (intake.eaten.energy_kcal ?? 0) / intake.served.energy_kcal : null;
   return (
     <Card>
@@ -51,7 +53,7 @@ export function MacroCard({ intake }: { intake: Intake }) {
                 </Typography>
               </View>
               <View className="h-1.5 overflow-hidden rounded-full bg-surface-secondary">
-                <View className="h-1.5 bg-accent" style={{ width: `${Math.min(percent ?? 0, 100)}%` }} />
+                <Grow play={grow} axis="x" className={`h-1.5 ${intakeBar(percent)}`} style={{ width: `${Math.min(percent ?? 0, 100)}%` }} />
               </View>
             </View>
           );

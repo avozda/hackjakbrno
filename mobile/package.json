@@ -42,7 +42,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "i18n": "node scripts/i18n.mjs",
-    "i18n:pull": "node scripts/i18n.mjs --pull"
+    "i18n:pull": "node scripts/i18n.mjs --pull",
+    "i18n:check": "node scripts/i18n.mjs --check"
   },
   "private": true
 }

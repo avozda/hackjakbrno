@@ -34,7 +34,7 @@ const RINGS: Record<MascotMood, { fraction: number; color: 'red' | 'warn' }> = {
     "color": "red"
   },
   "worried": {
-    "fraction": 0.3,
+    "fraction": 0.0,
     "color": "warn"
   },
   "photo": {
@@ -99,6 +99,21 @@ export function mascotSvg(mood: MascotMood, c: MascotColors, fraction?: number):
   const ring = RINGS[mood];
   const [behind, front] = PARTS[mood];
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 280">${fill(behind, c)}${plate(c, fraction ?? ring.fraction, c[ring.color])}${fill(front, c)}</svg>`;
+}
+
+// The same figure split for animating the rim natively (Mascot.tsx): `back` is everything up to
+// the plate with its empty track, `front` the face and hands on top; the coloured arc goes between
+// them, drawn from PLATE. `ring` is what the rim shows without a real fraction.
+export const PLATE = { cx: CX, cy: CY, r: R, width: 13, circ: CIRC };
+
+export function mascotLayers(mood: MascotMood, c: MascotColors): { back: string; front: string; ring: { fraction: number; color: string } } {
+  const ring = RINGS[mood];
+  const [behind, front] = PARTS[mood];
+  return {
+    back: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 280">${fill(behind, c)}${plate(c, 0, '')}</svg>`,
+    front: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 280">${fill(front, c)}</svg>`,
+    ring: { fraction: ring.fraction, color: c[ring.color] },
+  };
 }
 
 // Smallest form (16-32 px): the dot of the wordmark, viewBox 64 x 64.

@@ -1,6 +1,6 @@
 import { Alert, Button, Typography } from 'heroui-native';
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View } from 'react-native';
+import type { ReactNode, Ref } from 'react';
+import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useBackGesture } from './backGesture';
@@ -49,17 +49,19 @@ type PageProps = {
   scroll?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void; // enables pull to refresh
+  scrollRef?: Ref<ScrollViewInstance>; // lets a screen scroll to something (e.g. the next item to check)
 };
 
 // Content area below a TopBar: scrolls by default, optional pinned footer (main action).
 // Keeps focused inputs above the keyboard and lets buttons work while it is open.
-export function Page({ children, footer, scroll = true, refreshing = false, onRefresh }: PageProps) {
+export function Page({ children, footer, scroll = true, refreshing = false, onRefresh, scrollRef }: PageProps) {
   const insets = useSafeAreaInsets();
   const body = <View className="gap-3 p-4">{children}</View>;
   return (
     <KeyboardAvoidingView className="flex-1 bg-background" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {scroll ? (
         <ScrollView
+          ref={scrollRef}
           className="flex-1"
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"

@@ -1,21 +1,22 @@
 import { Spinner, Typography, useThemeColor } from 'heroui-native';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { View } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
+  FadeIn,
+  useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withDelay,
   withRepeat,
   withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { SvgXml } from 'react-native-svg';
+import Svg, { Circle, G, SvgXml } from 'react-native-svg';
 
-import { MASCOT_LIGHT, dotSvg, mascotSvg, type MascotColors, type MascotMood } from './mascotSvg';
+import { MASCOT_LIGHT, PLATE, dotSvg, mascotLayers, type MascotColors, type MascotMood } from './mascotSvg';
 
 // Porcík, the porce. mascot: the white plate from the FNUSA tray, which is also the dot of the
 // wordmark. Decorative, so hidden from screen readers; the text next to it carries the message.
@@ -43,8 +44,11 @@ function useMascotMotion(mood: MascotMood, size: number, animated: boolean) {
   const turn = useSharedValue(0);
   const scale = useSharedValue(1);
   const opacity = useSharedValue(1);
+  const mounted = useRef(false);
 
   useEffect(() => {
+    const changed = mounted.current; // the mood changed while on screen (not a fresh mount)
+    mounted.current = true;
     const values = [y, turn, scale, opacity];
     values.forEach((v) => cancelAnimation(v));
     y.value = 0;
@@ -67,23 +71,21 @@ function useMascotMotion(mood: MascotMood, size: number, animated: boolean) {
 
     switch (mood) {
       case 'happy':
-        // a little jump for joy, then a light bounce
+        // one little jump for joy, then still
         scale.value = withSequence(withTiming(1.06, { duration: 200 }), withSpring(1, { damping: 13, stiffness: 300 }));
-        y.value = withSequence(
-          withTiming(-lift * 4, { duration: 200, easing: Easing.out(Easing.quad) }),
-          withSpring(0, { damping: 12, stiffness: 300 }),
-          ...(loop ? [withDelay(400, bob(lift, 700))] : []),
-        );
+        y.value = withSequence(withTiming(-lift * 4, { duration: 200, easing: Easing.out(Easing.quad) }), withSpring(0, { damping: 12, stiffness: 300 }));
         break;
       case 'worried':
-        // a short shake, then a slow, heavy breath
-        scale.value = withSpring(1, SETTLE);
-        turn.value = withSequence(withTiming(-5, { duration: 70 }), withRepeat(withTiming(5, { duration: 140 }), 4, true), withTiming(0, { duration: 70 }));
-        if (loop) y.value = withDelay(800, bob(lift * 0.6, 1800));
+        // a sigh, only when the mood turns worried on screen: re-showing a screen (tab switch) stays calm
+        if (changed) {
+          scale.value = withSequence(withTiming(1.02, { duration: 300, easing: SMOOTH }), withTiming(1, { duration: 300, easing: SMOOTH }));
+          y.value = withSequence(withTiming(-lift, { duration: 300, easing: SMOOTH }), withTiming(0, { duration: 300, easing: SMOOTH }));
+        } else scale.value = withSpring(1, SETTLE);
         break;
       case 'thinking':
+        // the rim spins (see Rim); the body only leans a little around its feet
         scale.value = withSpring(1, SETTLE);
-        if (loop) turn.value = sway(4, 1100);
+        if (loop) turn.value = sway(3, 1400);
         break;
       case 'photo':
         scale.value = withSpring(1, SETTLE);
@@ -105,28 +107,6 @@ function useMascotMotion(mood: MascotMood, size: number, animated: boolean) {
   }));
 }
 
-// The rim fills up to the eaten fraction when it first shows (about 0.7 s); static with reduced motion.
-function useFilledFraction(target: number | undefined, animated: boolean): number | undefined {
-  const reduced = useReducedMotion();
-  const [shown, setShown] = useState(target === undefined || !animated || reduced ? target : 0);
-  useEffect(() => {
-    if (target === undefined || !animated || reduced) {
-      setShown(target);
-      return;
-    }
-    let frame = 0;
-    const start = Date.now();
-    const step = () => {
-      const t = Math.min((Date.now() - start) / 700, 1);
-      setShown(target * (1 - Math.pow(1 - t, 3)));
-      if (t < 1) frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [target, animated, reduced]);
-  return shown;
-}
-
 type Props = {
   mood?: MascotMood;
   size?: number;
@@ -134,15 +114,71 @@ type Props = {
   animated?: boolean;
 };
 
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const FILL_MS = 700;
+
+// The coloured rim between the two static layers. A real fraction fills up once (0.7 s); the
+// waiting mood's arc spins around the plate. Both run on the UI thread (no re-render, no SVG
+// re-parse per frame) and stay still with reduced motion.
+function Rim({ size, fraction, color, spin, animated }: { size: number; fraction: number; color: string; spin: boolean; animated: boolean }) {
+  const reduced = useReducedMotion();
+  const move = animated && !reduced;
+  const shown = useSharedValue(move ? 0 : fraction);
+  const turn = useSharedValue(0);
+  useEffect(() => {
+    shown.value = move ? withTiming(fraction, { duration: FILL_MS, easing: Easing.out(Easing.cubic) }) : fraction;
+  }, [fraction, move, shown]);
+  useEffect(() => {
+    if (!spin || !move) return;
+    turn.value = withRepeat(withTiming(360, { duration: 1100, easing: Easing.linear }), -1);
+    return () => {
+      cancelAnimation(turn);
+      turn.value = 0;
+    };
+  }, [spin, move, turn]);
+  const props = useAnimatedProps(() => ({
+    strokeDashoffset: PLATE.circ * (1 - Math.min(shown.value, 1)),
+    strokeOpacity: shown.value > 0.005 ? 1 : 0,
+  }));
+  const k = size / 280; // viewBox → px
+  const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value}deg` }] }));
+  return (
+    <Animated.View style={[{ position: 'absolute', width: size, height: size, transformOrigin: [PLATE.cx * k, PLATE.cy * k, 0] }, style]}>
+      <Svg width={size} height={size} viewBox="0 0 280 280">
+        <G rotation={-90} origin={`${PLATE.cx}, ${PLATE.cy}`}>
+          <AnimatedCircle
+            cx={PLATE.cx}
+            cy={PLATE.cy}
+            r={PLATE.r}
+            fill="none"
+            stroke={color}
+            strokeWidth={PLATE.width}
+            strokeLinecap="round"
+            strokeDasharray={`${PLATE.circ} ${PLATE.circ}`}
+            animatedProps={props}
+          />
+        </G>
+      </Svg>
+    </Animated.View>
+  );
+}
+
 export function Mascot({ mood = 'default', size = 160, fraction, animated = true }: Props) {
   const colors = useMascotColors();
-  const rim = useFilledFraction(fraction, animated);
-  const xml = useMemo(() => mascotSvg(mood, colors, rim), [mood, colors, rim]);
+  const layers = useMemo(() => mascotLayers(mood, colors), [mood, colors]);
   const motion = useMascotMotion(mood, size, animated);
   return (
     // rotate around the feet, so it sways instead of spinning
     <Animated.View style={[{ width: size, height: size, transformOrigin: 'center bottom' }, motion]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <SvgXml xml={xml} width={size} height={size} />
+      <SvgXml xml={layers.back} width={size} height={size} style={{ position: 'absolute' }} />
+      <Rim
+        size={size}
+        fraction={fraction ?? layers.ring.fraction}
+        color={layers.ring.color}
+        spin={mood === 'thinking' && fraction === undefined && size >= LOOP_FROM}
+        animated={animated && (fraction !== undefined || mood === 'thinking')}
+      />
+      <SvgXml xml={layers.front} width={size} height={size} style={{ position: 'absolute' }} />
     </Animated.View>
   );
 }
@@ -159,12 +195,17 @@ export function MascotEmpty({ text }: { text: string }) {
   );
 }
 
-// Whole-screen or in-page loading: the thinking mascot with a small spinner under it.
+// Whole-screen or in-page loading: the thinking mascot, its rim spinning. Shows up only after
+// 0.6 s, so a quick answer doesn't flash it. With reduced motion nothing spins, so a small
+// spinner says that something is still happening.
 export function MascotLoading({ fill = true }: { fill?: boolean }) {
+  const reduced = useReducedMotion();
   return (
-    <View className={`items-center justify-center gap-2 ${fill ? 'flex-1 bg-background' : 'py-8'}`}>
-      <Mascot mood="thinking" size={120} />
-      <Spinner size="sm" />
+    <View className={`items-center justify-center ${fill ? 'flex-1 bg-background' : 'py-8'}`}>
+      <Animated.View entering={reduced ? undefined : FadeIn.delay(600).duration(180)} style={{ alignItems: 'center', gap: 8 }}>
+        <Mascot mood="thinking" size={120} />
+        {reduced && <Spinner size="sm" />}
+      </Animated.View>
     </View>
   );
 }

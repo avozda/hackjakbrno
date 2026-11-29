@@ -2,13 +2,11 @@ import './global.css';
 
 import { StatusBar } from 'expo-status-bar';
 import { HeroUINativeProvider } from 'heroui-native';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { EdgeSwipeBack } from './src/backGesture';
-import { DevBridge } from './src/dev/DevBridge';
-import { DebugMenu } from './src/dev/debug/DebugMenu';
 import { useDebugHook } from './src/dev/debug/hooks';
 import { NurseApp } from './src/nurse/NurseApp';
 import { PatientApp } from './src/patient/PatientApp';
@@ -16,9 +14,18 @@ import { loadLang, useLang } from './src/i18n';
 import { IntroScreen } from './src/IntroScreen';
 import { LanguageScreen } from './src/LanguagePicker';
 import { MascotLoading } from './src/Mascot';
+import { ScreenMotion } from './src/motion';
 import { RoleScreen } from './src/RoleScreen';
 import { loadIntroSeen, loadRole, saveIntroSeen, saveRole, type Role } from './src/storage';
 import { TrayCameraHost } from './src/TrayCameraModal';
+import { ChoiceHost } from './src/ChoiceDialog';
+
+// Development tools (debug menu, screenshot bridge, sample screens) load only in development
+// builds: with __DEV__ false Metro folds these requires away, so they are not in a release bundle.
+/* eslint-disable @typescript-eslint/no-require-imports */
+const DevBridge: ComponentType<{ children: ReactNode }> | null = __DEV__ ? require('./src/dev/DevBridge').DevBridge : null;
+const DebugMenu: ComponentType | null = __DEV__ ? require('./src/dev/debug/DebugMenu').DebugMenu : null;
+/* eslint-enable @typescript-eslint/no-require-imports */
 
 // Two views of one app: the nurse (intake, warnings, review) and the patient (photos only).
 // The chosen view is remembered on the phone.
@@ -62,20 +69,31 @@ export default function App() {
               {role === undefined || introSeen === undefined || langChosen === undefined ? (
                 <MascotLoading />
               ) : !langChosen ? (
-                <LanguageScreen onDone={() => setLangChosen(true)} />
+                <ScreenMotion id="lang" depth={0}>
+                  <LanguageScreen onDone={() => setLangChosen(true)} />
+                </ScreenMotion>
               ) : role === 'nurse' ? (
-                <NurseApp onSwitchRole={() => choose(null)} />
+                <ScreenMotion id="nurse" depth={3}>
+                  <NurseApp onSwitchRole={() => choose(null)} />
+                </ScreenMotion>
               ) : role === 'patient' ? (
-                <PatientApp onSwitchRole={() => choose(null)} />
+                <ScreenMotion id="patient" depth={3}>
+                  <PatientApp onSwitchRole={() => choose(null)} />
+                </ScreenMotion>
               ) : !introSeen ? (
-                <IntroScreen onDone={finishIntro} />
+                <ScreenMotion id="intro" depth={1}>
+                  <IntroScreen onDone={finishIntro} />
+                </ScreenMotion>
               ) : (
-                <RoleScreen onChoose={choose} />
+                <ScreenMotion id="role" depth={2}>
+                  <RoleScreen onChoose={choose} />
+                </ScreenMotion>
               )}
             </Shell>
           </EdgeSwipeBack>
           <TrayCameraHost />
-          <DebugMenu />
+          <ChoiceHost />
+          {DebugMenu && <DebugMenu />}
           <StatusBar style="auto" />
         </HeroUINativeProvider>
       </SafeAreaProvider>
@@ -84,5 +102,5 @@ export default function App() {
 }
 
 function Shell({ children }: { children: ReactNode }) {
-  return __DEV__ ? <DevBridge>{children}</DevBridge> : <>{children}</>;
+  return DevBridge ? <DevBridge>{children}</DevBridge> : <>{children}</>;
 }

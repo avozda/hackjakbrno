@@ -1,8 +1,9 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
 import { Button, Card, Spinner, Typography } from 'heroui-native';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Image, Linking, useWindowDimensions, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from './i18n';
@@ -26,6 +27,11 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit, intro }: Pr
   const [permission, requestPermission] = useCameraPermissions();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [found, setFound] = useState(false); // a short beat of feedback before moving on
+  const reduced = useReducedMotion();
+  const pulse = useSharedValue(0);
+  const frameStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.04 * pulse.value }] }));
+  const foundStyle = useAnimatedStyle(() => ({ opacity: pulse.value > 0 ? 1 : 0 }));
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   // The card must leave the scan frame free: smaller picture on small phones, frame shrinks too.
@@ -34,12 +40,7 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit, intro }: Pr
   // onBarcodeScanned fires many times per second while a code is in view.
   const handling = useRef(false);
 
-  // An error about a wrong code should not linger once the camera has moved on.
-  useEffect(() => {
-    if (!error) return;
-    const timer = setTimeout(() => setError(null), 4000);
-    return () => clearTimeout(timer);
-  }, [error]);
+  // An error stays until the next scan replaces it: 4 s was too short to read for some patients.
 
   async function onScanned({ data }: BarcodeScanningResult) {
     if (handling.current) return;
@@ -54,6 +55,11 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit, intro }: Pr
     try {
       const patient = await resolvePatient(code);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+      setFound(true);
+      if (!reduced) {
+        pulse.value = withSequence(withTiming(1, { duration: 140, easing: Easing.out(Easing.quad) }), withTiming(0.6, { duration: 220 }));
+        await new Promise((resolve) => setTimeout(resolve, 360));
+      }
       onPatient(patient);
     } catch (e) {
       setError(friendlyError(e));
@@ -109,13 +115,16 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit, intro }: Pr
         onBarcodeScanned={busy ? undefined : onScanned}
       />
       <View className="flex-1 items-center justify-center">
-        <View className="rounded-3xl border-2 border-white" style={{ width: frame, height: frame }} />
+        <Animated.View style={[{ width: frame, height: frame }, frameStyle]}>
+          <View className="absolute inset-0 rounded-3xl border-2 border-white" />
+          <Animated.View className="absolute inset-0 rounded-3xl border-4 border-accent" style={foundStyle} />
+        </Animated.View>
       </View>
       <View className="w-full max-w-xl self-center px-4" style={{ paddingBottom: insets.bottom + 16 }}>
         <Card>
           <Card.Body className="gap-3">
             <View className="flex-row items-center gap-3">
-              <Mascot mood={busy ? 'thinking' : 'photo'} size={56} />
+              <Mascot mood={found ? 'happy' : busy ? 'thinking' : 'photo'} size={56} />
               <View className="flex-1 gap-1">
                 <Card.Title>{title}</Card.Title>
                 {hint && <Card.Description>{hint}</Card.Description>}
@@ -135,7 +144,7 @@ export function ScanScreen({ title, hint, onPatient, onCancel, exit, intro }: Pr
                 </Typography>
               </View>
             )}
-            {busy && <Spinner />}
+            {busy && reduced && <Spinner />}
             {error && <Notice status="danger">{error}</Notice>}
           </Card.Body>
           {(onCancel || exit) && <Card.Footer className="flex-row gap-2">{exits}</Card.Footer>}

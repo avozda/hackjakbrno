@@ -1,9 +1,9 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { Alert } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 
 import type { PhotoFile } from './api';
 import { t } from './i18n';
+import { choose } from './ChoiceDialog';
 
 // Long edge of the uploaded image. Enough for a plate, keeps uploads to a few hundred KB.
 const MAX_EDGE = 1280;
@@ -40,18 +40,10 @@ export function registerTrayCameraHandler(handler: (req: TrayCameraRequest) => P
 // photo or pick a file. Production builds go straight to the camera.
 function askSource(): Promise<PhotoSource | null> {
   if (!__DEV__) return Promise.resolve('camera');
-  return new Promise((resolve) => {
-    Alert.alert(
-      t('camera.title'),
-      undefined,
-      [
-        { text: t('camera.sourceCamera'), onPress: () => resolve('camera') },
-        { text: t('camera.sourceFile'), onPress: () => resolve('library') },
-        { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(null) },
-      ],
-      { cancelable: true, onDismiss: () => resolve(null) },
-    );
-  });
+  return choose<PhotoSource>(t('camera.title'), [
+    { value: 'camera', label: t('camera.sourceCamera'), icon: 'camera', tone: 'primary' },
+    { value: 'library', label: t('camera.sourceFile'), icon: 'list' },
+  ]);
 }
 
 // Resolves to null if the user cancels. Without `source`, asks first (development only).

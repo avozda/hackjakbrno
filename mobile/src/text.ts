@@ -44,6 +44,6 @@ export function trayIssue(tray: TrayMatch): { title: string; retake: boolean } |
   if (tray.ok) return null;
   const w = tray.warnings.join(' | ');
   if (/disagree|plate looks like/i.test(w)) return { title: t('tray.mismatch'), retake: true };
-  if (/no menu entry/i.test(w)) return { title: t('tray.notInMenu'), retake: false };
+  if (/no menu entry/i.test(w)) return { title: t('tray.notInMenu'), retake: true };
   return { title: t('tray.unreadable'), retake: true };
 }
