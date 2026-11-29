@@ -71,8 +71,8 @@ export default defineRailway(() => {
   // from mobile/ (mobile/Dockerfile.web: `expo export --platform web`, then a static SPA).
   const web = service("web", {
     source: github(REPO, { branch: "main", rootDirectory: "mobile", checkSuites: true }),
-    // No watch patterns: they would also filter `railway up mobile --path-as-root` uploads.
-    build: { builder: "DOCKERFILE", dockerfilePath: "Dockerfile.web" },
+    // "**": a narrower pattern (mobile/**) made Railway skip `railway up` builds of this service.
+    build: { builder: "DOCKERFILE", dockerfilePath: "Dockerfile.web", watchPatterns: ["**"] },
     replicas: { [REGION]: 1 },
     deploy: { restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 5 },
     env: {

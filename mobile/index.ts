@@ -1,3 +1,4 @@
+import './src/platformShim'; // must stay first: patches Platform on web before HeroUI loads
 import { registerRootComponent } from 'expo';
 
 import App from './App';

@@ -11,5 +11,5 @@ ENV EXPO_PUBLIC_API_URL=$EXPO_PUBLIC_API_URL CI=1
 RUN npx expo export --platform web --output-dir dist
 
 FROM caddy:2-alpine
-COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/dist /srv

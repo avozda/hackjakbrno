@@ -1,6 +1,10 @@
-# `railway up` uploads only what the api image needs (the Dockerfile + .dockerignore pick from it).
+# `railway up` uploads only what the api image (Dockerfile + .dockerignore) and the web service
+# (root directory mobile/, mobile/Dockerfile.web) need.
 submodules/
-mobile/
+mobile/node_modules/
+mobile/.expo/
+mobile/dist/
+mobile/.dev-shots/
 wristband/
 docs/
 eval_results/

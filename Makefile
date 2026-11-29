@@ -96,7 +96,7 @@ modal-deploy:    ## Deploy the tag model (vLLM, Qwen3-VL-2B) to Modal; MIN_CONTA
 	MIN_CONTAINERS=$(or $(MIN_CONTAINERS),0) .venv/bin/modal deploy deploy/modal/tag_model.py
 
 web-deploy:      ## Deploy the web build of the app (react-native-web) to Railway's `web` service; Railway builds it
-	PATH=$$HOME/.railway/bin:$$PATH railway up mobile --path-as-root --service web --ci
+	PATH=$$HOME/.railway/bin:$$PATH railway up --service web --detach  # from the repo root: the service builds from mobile/
 
 test:            ## Run the unit tests
 	$(PY) -m pytest -q tests
